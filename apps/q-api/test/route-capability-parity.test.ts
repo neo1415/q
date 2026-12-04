@@ -896,6 +896,11 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
     exempt(
       "the person's own run and its waiting approval, both already read by the run and approval routes; folded here so Work and a phone ask once",
     ),
+  // Mobile: a reply Q drafted, read without deciding its approval.
+  "q-api/http/q-run-prepared.ts GET `${Q_RUNS_PATH}/:runId${Q_RUN_REPLY_DRAFT_SUFFIX}`":
+    exempt(
+      "the person's own run, approval queue and one approval's bound content, all already read by the run and approval routes; folded here so the conversation's Draft a reply and a phone ask once (it decides nothing)",
+    ),
   // Owner 14 Nov 2026: the account digest every Q turn already reads.
   "q-api/http/q-account-digest.ts GET Q_ACCOUNT_DIGEST_PATH": exempt(
     "the person's own account digest, which every Q turn is already given before it answers; read here only for the resume opening",

@@ -440,6 +440,22 @@ function operations(c) {
         200: ["QRunPrepared", "QRunPreparedSchema", "Where the run stands."],
       },
     },
+    {
+      service: "q-api",
+      method: "get",
+      path: `${runPath}${need(c, "Q_RUN_REPLY_DRAFT_SUFFIX")}`,
+      operationId: "getQRunReplyDraft",
+      summary:
+        "A reply Q was asked to draft: working, ready (the message body, and the waiting approval holding Q's prepared copy, which the client declines through the approval rejection route), or failed. Reads only.",
+      parameters: [uuidParam("runId", "The run.")],
+      responses: {
+        200: [
+          "QRunReplyDraft",
+          "QRunReplyDraftSchema",
+          "Where the draft stands.",
+        ],
+      },
+    },
     // ---- q-api: a Q room card (what Q brings into the room) -------------
     {
       service: "q-api",

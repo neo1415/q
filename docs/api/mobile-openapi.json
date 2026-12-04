@@ -1510,6 +1510,65 @@
         }
       }
     },
+    "/v1/q/runs/{runId}/reply-draft": {
+      "servers": [
+        {
+          "url": "{qApiOrigin}",
+          "description": "Capital Q Q API (apps/q-api)",
+          "variables": {
+            "qApiOrigin": {
+              "default": "https://q-api.example.invalid"
+            }
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getQRunReplyDraft",
+        "summary": "A reply Q was asked to draft: working, ready (the message body, and the waiting approval holding Q's prepared copy, which the client declines through the approval rejection route), or failed. Reads only.",
+        "tags": [
+          "q-api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "description": "The run.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where the draft stands.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QRunReplyDraft"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/q/room/cards/{object}/{id}": {
       "servers": [
         {
@@ -9417,6 +9476,61 @@
             "additionalProperties": false
           }
         ]
+      },
+      "QRunReplyDraft": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "WORKING",
+              "READY",
+              "FAILED"
+            ]
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvalId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conversationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "text",
+          "approvalId",
+          "conversationId"
+        ],
+        "additionalProperties": false
       },
       "QRunSummary": {
         "type": "object",

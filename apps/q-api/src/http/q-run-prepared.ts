@@ -1,7 +1,14 @@
-import type { FastifyInstance } from "fastify";
+import type {
+  FastifyInstance,
+  RawReplyDefaultExpression,
+  RawRequestDefaultExpression,
+  RawServerDefault,
+  RouteHandlerMethod,
+} from "fastify";
 
 import {
   ApiProblemError,
+  getQApproval,
   getQRun,
   listPendingQApprovals,
   type ApiSession,
@@ -10,10 +17,12 @@ import {
   createProblemDetails,
   PROBLEM_CONTENT_TYPE,
   Q_RUN_PREPARED_SUFFIX,
+  Q_RUN_REPLY_DRAFT_SUFFIX,
   Q_RUNS_PATH,
   QRunPreparedSchema,
+  QRunReplyDraftSchema,
 } from "@capital-q/contracts";
-import { preparedOf } from "@capital-q/q-core/arrival";
+import { preparedOf, replyDraftOf } from "@capital-q/q-core/arrival";
 import type { ApplicationIdentityLookup } from "@capital-q/security/postgres";
 import { extractBearerToken } from "@capital-q/security/supabase";
 
@@ -32,6 +41,13 @@ import { injectFetch } from "./q-arrival-briefing.js";
  * for any caller: another person's run is the run route's 404.
  *
  * `GET /v1/q/runs/:runId/prepared` (reads and changes nothing)
+ *
+ * A reply Q was asked to draft in a conversation (mobile, owner 4 Dec
+ * 2026) is the same kind of read with q-core's `replyDraftOf`. It names the
+ * waiting approval that holds Q's prepared copy of the message and never
+ * decides it: the client declines it through the approval rejection route.
+ *
+ * `GET /v1/q/runs/:runId/reply-draft` (reads and changes nothing)
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -48,9 +64,17 @@ export function registerQRunPreparedRoutes(
       ? requireActorContextHook(dependencies)
       : requireActorContextOrPersonalHook({ ...dependencies, identity });
   const ownFetch = injectFetch(app);
-  app.get<{ Params: { runId: string } }>(
-    `${Q_RUNS_PATH}/:runId${Q_RUN_PREPARED_SUFFIX}`,
-    { onRequest: withContext },
+  type Params = { Params: { runId: string } };
+  /** One handler shape for both reads; each route stays its own call. */
+  const handle =
+    (
+      answer: (q: ApiSession, runId: string) => Promise<unknown>,
+    ): RouteHandlerMethod<
+      RawServerDefault,
+      RawRequestDefaultExpression,
+      RawReplyDefaultExpression,
+      Params
+    > =>
     async (request, reply) => {
       void reply.header("Cache-Control", "no-store");
       const header = request.headers.authorization;
@@ -86,10 +110,7 @@ export function registerQRunPreparedRoutes(
         ...(typeof selected === "string" ? { organisationId: selected } : {}),
       };
       try {
-        const summary = await getQRun(q, request.params.runId);
-        return QRunPreparedSchema.parse(
-          await preparedOf(summary, () => listPendingQApprovals(q)),
-        );
+        return await answer(q, request.params.runId);
       } catch (error: unknown) {
         // The run route's own refusal (not found, not theirs) is answered
         // as it was given; anything else is this route's failure.
@@ -101,6 +122,31 @@ export function registerQRunPreparedRoutes(
         }
         throw error;
       }
-    },
+    };
+  app.get<Params>(
+    `${Q_RUNS_PATH}/:runId${Q_RUN_PREPARED_SUFFIX}`,
+    { onRequest: withContext },
+    handle(async (q, runId) =>
+      QRunPreparedSchema.parse(
+        await preparedOf(await getQRun(q, runId), () =>
+          listPendingQApprovals(q),
+        ),
+      ),
+    ),
+  );
+  // Reads only: the approval queue and one approval's bound content, both
+  // the approval routes' own (the requested approver's). Nothing decided.
+  app.get<Params>(
+    `${Q_RUNS_PATH}/:runId${Q_RUN_REPLY_DRAFT_SUFFIX}`,
+    { onRequest: withContext },
+    handle(async (q, runId) =>
+      QRunReplyDraftSchema.parse(
+        await replyDraftOf(await getQRun(q, runId), {
+          pending: () => listPendingQApprovals(q),
+          approval: (approvalId) =>
+            getQApproval(q, approvalId).catch(() => null),
+        }),
+      ),
+    ),
   );
 }

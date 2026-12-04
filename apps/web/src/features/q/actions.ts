@@ -17,6 +17,7 @@ import {
   getQArtifactVersion,
   getQConversation,
   getQRun,
+  getQRunReplyDraft,
   listPendingQApprovals,
   listQConversations,
   type ApiSession,
@@ -34,6 +35,7 @@ import {
   type QConversationDetail,
   type QApprovalView,
   type QPendingApproval,
+  type QRunReplyDraft,
   type QRunSummary,
 } from "@capital-q/contracts";
 
@@ -440,6 +442,21 @@ export async function readQRunAction(
     return failure("I couldn't find that conversation.");
   }
   return run((session) => getQRun(session, runId.data));
+}
+
+/**
+ * Where a reply Q was asked to draft stands, as the Q API reads it (mobile:
+ * `GET /v1/q/runs/:runId/reply-draft`). A read: it never decides the
+ * approval it names.
+ */
+export async function readQRunReplyDraftAction(
+  rawRunId: string,
+): Promise<QActionResult<QRunReplyDraft>> {
+  const runId = RunIdSchema.safeParse(rawRunId);
+  if (!runId.success) {
+    return failure("I couldn't find that conversation.");
+  }
+  return run((session) => getQRunReplyDraft(session, runId.data));
 }
 
 /**

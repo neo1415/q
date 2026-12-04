@@ -3,6 +3,8 @@ import {
   QMeContextSchema,
   qRunPreparedPath,
   QRunPreparedSchema,
+  qRunReplyDraftPath,
+  QRunReplyDraftSchema,
   qRoomCardPath,
   QRoomCardViewSchema,
   type QRoomObject,
@@ -40,4 +42,13 @@ export function getRoomCard(
   },
 ) {
   return call(session, "GET", qRoomCardPath(card), QRoomCardViewSchema);
+}
+
+/**
+ * A reply Q was asked to draft (mobile): working, ready (the body, and the
+ * waiting approval holding Q's prepared copy, if any), or failed. Reads
+ * only; the client declines that approval itself. A Q API session.
+ */
+export function getQRunReplyDraft(session: ApiSession, runId: string) {
+  return call(session, "GET", qRunReplyDraftPath(runId), QRunReplyDraftSchema);
 }
