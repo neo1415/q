@@ -41,19 +41,7 @@ import {
   unavailableAppEmailSender,
   createGoogleKeySource,
   platformGoogleHttp,
-  createTavusKeyPool,
-  createTokenCipher,
-  SecretToken,
-  tavusKeysFrom,
 } from "@capital-q/integrations";
-import { createGateqInterviewPorts } from "./gateq/interview-plan.js";
-import { createTavusGateqVideoProvider } from "./gateq/video-provider.js";
-import { createHash } from "node:crypto";
-import type { Server as HttpServer } from "node:http";
-import { createDeepgramGateqVoiceProvider } from "./gateq/voice-provider.js";
-import { createElevenLabsGateqVoice } from "./gateq/voice-providers/elevenlabs.js";
-import { selectGateqVoiceProvider } from "./gateq/voice-providers/select.js";
-import { createGateqDialBackHandlers } from "./gateq/voice-dial-back.js";
 import { requireSupabaseAuthConfig } from "@capital-q/config/supabase-auth";
 import { loadWebPushConfig } from "@capital-q/config/web-push";
 import {
@@ -61,11 +49,8 @@ import {
   createPostgresSecurityEventWriter,
 } from "@capital-q/audit";
 import { readinessProbes, requestDatabase } from "./request-database.js";
+import { composeGateqInterviews } from "./composition/gateq-interviews.js";
 import {
-  GATEQ_VIDEO_BRIDGE_PATH,
-  GATEQ_VOICE_BRIDGE_PATH,
-  GATEQ_VOICE_WS_PATH,
-  GATEQ_VIDEO_EVENTS_PATH,
   CorrelationIdSchema,
   type AdminUsageDto,
   NO_RAISE_VIEW,
@@ -252,16 +237,9 @@ import {
   createPostgresApplicationFounders,
   gateqInboxActionsPort,
   ownGatewayIdFrom,
-  createGateqVideoInterview,
   createDossierSynthesis,
   createPostgresSynthesisStore,
   gateqSynthesisMaxAttempts,
-  createPostgresGateqVideoSessions,
-  gateqVideoConfigFrom,
-  createGateqInterviewModes,
-  createGateqVoiceInterview,
-  createPostgresGateqVoiceSessions,
-  gateqVoiceConfigFrom,
 } from "@capital-q/gateq-intake";
 import {
   createDailySpendCap,
@@ -939,228 +917,6 @@ if (
         synthesising = false;
       });
   }, 30_000).unref();
-}
-
-/**
- * C3: the GateQ video interview. Off unless CQ_GATEQ_VIDEO_INTERVIEW=1,
- * a Tavus key, this API's public URL and a 32-byte seal key are all
- * configured; otherwise the service answers "not available" and typing is
- * the interview. Limits come from CQ_GATEQ_VIDEO_* (lead defaults).
- */
-function composeGateqVideo(
-  apply: {
-    readonly intake: Parameters<typeof createGateqVideoInterview>[0]["intake"];
-    readonly conversation: Parameters<
-      typeof createGateqVideoInterview
-    >[0]["conversation"];
-  },
-  ports: ReturnType<typeof createGateqInterviewPorts>,
-) {
-  const config = gateqVideoConfigFrom(process.env);
-  const keys = tavusKeysFrom({
-    CQ_TAVUS_API_KEYS: process.env["CQ_TAVUS_API_KEYS"],
-    TAVUS_API_KEY: process.env["TAVUS_API_KEY"],
-  });
-  // This API's own public origin (the provider calls the bridge here).
-  const publicBaseUrl = (process.env["API_PUBLIC_URL"]?.trim() ?? "").replace(
-    /\/+$/u,
-    "",
-  );
-  const sealKey = process.env["CQ_GATEQ_VIDEO_SEAL_KEY"]?.trim() ?? "";
-  const cipher = (() => {
-    try {
-      return sealKey === "" ? null : createTokenCipher(sealKey);
-    } catch {
-      return null;
-    }
-  })();
-  const provider =
-    config.enabled && keys.length > 0 && publicBaseUrl !== "" && cipher !== null
-      ? createTavusGateqVideoProvider({
-          pool: createTavusKeyPool({
-            keys,
-            onKeyFailure: ({ keyIndex, kind, status }) => {
-              teamLogger.warn(
-                { keyIndex, kind, status },
-                "gateq video: Tavus account refused",
-              );
-            },
-          }),
-          publicBaseUrl,
-          faceId:
-            process.env["CQ_GATEQ_VIDEO_FACE_ID"]?.trim() || "rdd4c86e5e1a",
-          keyCount: keys.length,
-        })
-      : null;
-  const BOUND = "gateq-video.v1";
-  const interview = createGateqVideoInterview({
-    config,
-    store: createPostgresGateqVideoSessions({
-      sql: database.sql,
-      transactions: database.transactions,
-    }),
-    provider,
-    sealer: {
-      seal: (plain) => {
-        if (cipher === null) throw new Error("gateq video seal key missing");
-        return cipher.encrypt(new SecretToken(plain), BOUND).toString("base64");
-      },
-      open: (sealed) => {
-        if (cipher === null) throw new Error("gateq video seal key missing");
-        return cipher.decrypt(Buffer.from(sealed, "base64"), BOUND).reveal();
-      },
-    },
-    intake: apply.intake,
-    conversation: apply.conversation,
-    bridgePath: GATEQ_VIDEO_BRIDGE_PATH,
-    eventsPath: GATEQ_VIDEO_EVENTS_PATH,
-    // B12: the version's permitted modes and the organisation's plan.
-    interviewOptions: ports.options,
-    videoPlan: ports.videoPlan,
-    // Q's tile names the fund it interviews for (its public display name).
-    fundFor: async (gatewayId) => {
-      const gateway = await gateqGateways.findById(
-        gatewayId as Parameters<typeof gateqGateways.findById>[0],
-      );
-      if (gateway === null) return null;
-      return (
-        (await gateq.publicGateway(gateway.publicId))
-          ?.organisationDisplayName ?? null
-      );
-    },
-  });
-  // Rooms past their deadline are ended even after a restart; the
-  // provider's own max_call_duration is the backstop behind this.
-  if (provider !== null) {
-    setInterval(() => {
-      void interview.sweep().catch(() => undefined);
-    }, 30_000).unref();
-  }
-  return interview;
-}
-
-/**
- * The GateQ voice line's dial-back channel, attached to the HTTP server
- * once it listens (the Speech Engine connects to it). Set by
- * composeGateqVoice only when ElevenLabs carries the interview.
- */
-let attachGateqVoiceChannel: ((server: HttpServer) => void) | undefined;
-
-/**
- * Directive 2026-11-14 item 4: the GateQ voice-only interview. Off unless
- * CQ_GATEQ_VOICE_INTERVIEW=1, a speech provider and a 32-byte seal key are
- * configured; otherwise the service answers "not offered" and typing is
- * the interview. Limits come from CQ_GATEQ_VOICE_*.
- *
- * Owner directive 2026-11-14 (reuse the existing voice providers): Q's
- * ElevenLabs Speech Engine carries it by default (ELEVENLABS_API_KEY, the
- * key q-api already holds, and ELEVENLABS_GATEQ_SPEECH_ENGINE_ID); the
- * Deepgram agent only when CQ_GATEQ_VOICE_PROVIDER=deepgram says so.
- */
-function composeGateqVoice(
-  apply: {
-    readonly intake: Parameters<typeof createGateqVoiceInterview>[0]["intake"];
-    readonly conversation: Parameters<
-      typeof createGateqVoiceInterview
-    >[0]["conversation"];
-  },
-  ports: ReturnType<typeof createGateqInterviewPorts>,
-) {
-  const voiceConfig = gateqVoiceConfigFrom(process.env);
-  const choice = selectGateqVoiceProvider(process.env);
-  const voiceLogger = createLogger(apiServiceIdentity(config), {
-    level: config.observability.logLevel,
-  });
-  // Its own seal key when given, else the video interview's: the sealed
-  // guest credential is bound to this purpose either way.
-  const sealKey =
-    process.env["CQ_GATEQ_VOICE_SEAL_KEY"]?.trim() ||
-    (process.env["CQ_GATEQ_VIDEO_SEAL_KEY"]?.trim() ?? "");
-  const cipher = (() => {
-    try {
-      return sealKey === "" ? null : createTokenCipher(sealKey);
-    } catch {
-      return null;
-    }
-  })();
-  // Dial-back line bearers are derived under a secret of their own,
-  // separated from the seal key by purpose; never sent anywhere.
-  const lineSecret =
-    sealKey === ""
-      ? undefined
-      : createHash("sha256")
-          .update(`gateq-voice-line-secret.v1:${sealKey}`)
-          .digest("base64url");
-  const usable = voiceConfig.enabled && cipher !== null;
-  const elevenLabs =
-    usable && choice.kind === "elevenlabs"
-      ? createElevenLabsGateqVoice({
-          apiKey: choice.apiKey,
-          speechEngineId: choice.speechEngineId,
-        })
-      : null;
-  const provider =
-    elevenLabs !== null
-      ? elevenLabs.provider
-      : usable && choice.kind === "deepgram"
-        ? createDeepgramGateqVoiceProvider({
-            apiKey: choice.apiKey,
-            publicBaseUrl: choice.publicBaseUrl,
-          })
-        : null;
-  if (voiceConfig.enabled)
-    voiceLogger.info(
-      {
-        gateqVoiceProvider: provider === null ? "none" : choice.kind,
-        ...(choice.kind === "none" ? { missing: choice.missing } : {}),
-        sealKey: cipher === null ? "missing" : "configured",
-      },
-      "gateq voice interview provider",
-    );
-  const BOUND = "gateq-voice.v1";
-  const interview = createGateqVoiceInterview({
-    config: voiceConfig,
-    lineSecret,
-    store: createPostgresGateqVoiceSessions({
-      sql: database.sql,
-      transactions: database.transactions,
-    }),
-    provider,
-    sealer: {
-      seal: (plain) => {
-        if (cipher === null) throw new Error("gateq voice seal key missing");
-        return cipher.encrypt(new SecretToken(plain), BOUND).toString("base64");
-      },
-      open: (sealed) => {
-        if (cipher === null) throw new Error("gateq voice seal key missing");
-        return cipher.decrypt(Buffer.from(sealed, "base64"), BOUND).reveal();
-      },
-    },
-    intake: apply.intake,
-    conversation: apply.conversation,
-    bridgePath: GATEQ_VOICE_BRIDGE_PATH,
-    interviewOptions: ports.options,
-  });
-  // Sessions past their end are closed even after a restart; the bridge
-  // already refuses every line after the end.
-  if (provider !== null) {
-    setInterval(() => {
-      void interview.sweep().catch(() => undefined);
-    }, 30_000).unref();
-  }
-  if (elevenLabs !== null) {
-    const handlers = createGateqDialBackHandlers({
-      voice: interview,
-      logger: voiceLogger,
-    });
-    attachGateqVoiceChannel = (server) => {
-      const channel = elevenLabs.attach(server, GATEQ_VOICE_WS_PATH, handlers);
-      server.once("close", () => {
-        void channel.close().catch(() => undefined);
-      });
-    };
-  }
-  return interview;
 }
 
 const gateqApply =
@@ -2984,21 +2740,21 @@ const memoryCorrection = createMemoryCorrection(
   }),
 );
 
-// B12: interview options from the application's own gateway version, and
-// the gateway organisation's plan for paid video interviews.
-const gateqInterviewPorts = createGateqInterviewPorts({
-  gateways: gateqGateways,
-  versions: gateqVersions,
-  entitlements,
-});
-const gateqVideoInterview =
+// The GateQ interviews: video, voice and B12's options and modes.
+const gateqInterviews =
   gateqApply === undefined
     ? undefined
-    : composeGateqVideo(gateqApply, gateqInterviewPorts);
-const gateqVoiceInterview =
-  gateqApply === undefined
-    ? undefined
-    : composeGateqVoice(gateqApply, gateqInterviewPorts);
+    : composeGateqInterviews({
+        env: process.env,
+        sql: database.sql,
+        transactions: database.transactions,
+        logger: teamLogger,
+        apply: gateqApply,
+        gateways: gateqGateways,
+        versions: gateqVersions,
+        gateq,
+        entitlements,
+      });
 
 const { app, logger } = createApp(config, security, {
   // RECOVERY F4 (A-04): readiness answers 503 when the database is down.
@@ -3607,25 +3363,9 @@ const { app, logger } = createApp(config, security, {
         )
       )?.investorOrganisationId ?? null,
   }),
-  gateqVideo:
-    gateqVideoInterview === undefined
-      ? undefined
-      : { video: gateqVideoInterview },
-  gateqVoice:
-    gateqVoiceInterview === undefined
-      ? undefined
-      : { voice: gateqVoiceInterview },
-  gateqInterviewModes:
-    gateqApply === undefined
-      ? undefined
-      : {
-          modes: createGateqInterviewModes({
-            intake: gateqApply.intake,
-            options: gateqInterviewPorts.options,
-            video: gateqVideoInterview,
-            voice: gateqVoiceInterview,
-          }),
-        },
+  gateqVideo: gateqInterviews && { video: gateqInterviews.video },
+  gateqVoice: gateqInterviews && { voice: gateqInterviews.voice },
+  gateqInterviewModes: gateqInterviews && { modes: gateqInterviews.modes },
   gateqApply,
   // Live D5 (2026-11-13): every visit by a signed-in founder made a new
   // draft. Their own unsent draft at the gateway is reopened instead; a new
@@ -4063,7 +3803,7 @@ await app.listen({
   host: config.network.host,
 });
 // The GateQ voice line's Speech Engine dials back on this server.
-attachGateqVoiceChannel?.(app.server);
+gateqInterviews?.attachVoiceChannel?.(app.server);
 
 // Safe startup metadata only. The configuration object is never logged.
 logger.info(
