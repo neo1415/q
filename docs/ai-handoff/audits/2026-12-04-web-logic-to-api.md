@@ -23,13 +23,14 @@ Priority for LOGIC weights the mobile MVP (sign-in, Discover, company profile, Q
 
 - `askQAction` (`features/q/actions.ts`) is **THIN**, verified: it validates and makes one `createQRun` call. The stale-conversation rule already lives in q-api (`ifConversationUnavailable`).
 - Every `app/api/q-*` route is **THIN**: each relays to one q-api path under the person's token (`q-ask` through `askQAction`). The voice relays (`q-voice-live`, `q-voice-duplex`) and `q-stream` only re-validate against the shared contracts. A phone calls the q-api paths directly.
-- The one LOGIC item every screen needs was the **own context** (`features/q/context.ts`: founder or investor, journey, setup state). **Moved in this batch** (below).
+- The one LOGIC item every screen needs was the **own context** (`features/q/context.ts`: founder or investor, journey, setup state). **Moved in this batch** (below), with Work's `preparedAction`. Counts above are before the batch; after it, 12 LOGIC remain.
 
 ## Moved in this batch
 
 | Old (web)                                                                                                                                               | New                                                                                                                                                                                                                                                | Notes                                                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `features/q/context.ts`: founder/investor lookups, absence rule, `ownJourneyOf`, `resolveOnboardingState` (and its copy in q-api's arrival composition) | Rule: `@capital-q/q-core/arrival` (`resolveOwnContextFrom`, `onboardingStateOf`, `ownJourneyOf`, `journeyOf`). Route: q-api `GET /v1/q/me/context` (`QMeContextSchema`). Client: `getMeContext`. Absence classifier: api-client `isAbsenceProblem` | One rule for web pages, the arrival briefing and a phone. The web keeps its direct per-request reads (no extra q-api hop on every page) but applies the shared rule; behaviour unchanged (its 14 own-context tests pass unchanged). In the mobile OpenAPI snapshot. |
+| `features/work/work-page-actions.ts` `preparedAction`: run status plus pending approvals folded into WORKING / APPROVAL / ANSWER / FAILED               | Rule: q-core `preparedOf`. Route: q-api `GET /v1/q/runs/:runId/prepared` (`QRunPreparedSchema`), reading q-api's own run and approval routes in process under the caller's token. Client: `getQRunPrepared`                                        | The web action is a thin caller; it keeps only its own words for an answer without text. In the mobile OpenAPI snapshot.                                                                                                                                            |
 
 ## Route handlers (`apps/web/app/**/route.ts`)
 
@@ -92,7 +93,7 @@ LOGIC and WEB-ONLY first, then THIN.
 | `features/q/room/room-actions.ts`                                            | LOGIC    | Q room cards: ~20 reads (readiness, deck, data room, fit compare, gates, GateQ inbox…) turned into card views                | q-api `GET /v1/q/room/cards/:object/:id` (composition in q-core, card view contract)                   | P1  |
 | `features/discover/feed/mandate-actions.ts`                                  | LOGIC    | "Start Discover with my mandate so far": if no ACTIVE mandate, activates the single DRAFT                                    | app action `investor.mandate.start_discover` in `packages/app-actions` (consequential write, ADR 0040) | P1  |
 | `features/chat/reply-draft-actions.ts`                                       | LOGIC    | Q reply draft: asks Q, then extracts the prepared chat text from the run or its pending approval (and rejects that approval) | q-api `GET /v1/q/runs/:runId/reply-draft`; the approval rejection needs design (side effect on read)   | P2  |
-| `features/work/work-page-actions.ts`                                         | LOGIC    | `preparedAction`: run status plus pending approvals, folded into WORKING / APPROVAL / ANSWER / FAILED                        | q-api `GET /v1/q/runs/:runId/prepared`                                                                 | P2  |
+| `features/work/work-page-actions.ts` (moved, see above)                      | LOGIC    | `preparedAction`: run status plus pending approvals, folded into WORKING / APPROVAL / ANSWER / FAILED                        | q-api `GET /v1/q/runs/:runId/prepared`                                                                 | P2  |
 | `features/relationships/relationships-actions.ts` (+ `relationship-data.ts`) | LOGIC    | Relationship digests: list plus briefs, ledger, commitments, reminders, unread; next step and order                          | api `GET /v1/relationships/digests` (composition in the relationships package)                         | P2  |
 | `features/work/report-actions.ts`                                            | LOGIC    | Work report step: checks `stepBlocked`, sends the chat message, stops the lane on PASS                                       | app action `work.report.step` (consequential)                                                          | P2  |
 | `features/search/search-actions.ts`                                          | LOGIC    | Search palette: name matches, network pitches, public card fields, connect link by own context                               | q-api or api `GET /v1/search/palette?q=`                                                               | P3  |
@@ -120,12 +121,11 @@ THIN (73): each export validates input and makes one (rarely two or three indepe
 ## Remaining LOGIC, in priority order
 
 1. P1 `q/room/room-actions.ts`: Q room cards (Q chat on a phone shows them).
-2. P1 `discover/feed/mandate-actions.ts`: start Discover with the draft mandate (an app action; it adds a Q tool, so the eval phrasings and capability matrix change with it).
+2. P1 `discover/feed/mandate-actions.ts`: start Discover with the draft mandate. Until it moves, a phone can apply the rule itself over the existing routes (list ACTIVE, else activate the single DRAFT). Moving it means a new app action, which adds a Q tool, its eval phrasings and a capability-matrix change.
 3. P2 `relationships/relationships-actions.ts` with `relationship-data.ts`: relationship digests.
-4. P2 `work/work-page-actions.ts` `preparedAction`: a run's prepared outcome.
-5. P2 `chat/reply-draft-actions.ts`: Q reply draft (the approval rejection inside a read needs a design decision first).
-6. P2 `work/report-actions.ts`: work report steps.
-7. P3 `search/search-actions.ts`, `profile/founder-background-actions.ts`, `gateq/gateway-actions.ts`, `gateq/page/gateq-actions.ts` (interview options), `gateq/apply-actions.ts` (visitor limit), `capital/export`, `admin/attribution.csv`.
+4. P2 `chat/reply-draft-actions.ts`: Q reply draft (the approval rejection inside a read needs a design decision first). It can build on `GET /v1/q/runs/:runId/prepared`.
+5. P2 `work/report-actions.ts`: work report steps.
+6. P3 `search/search-actions.ts`, `profile/founder-background-actions.ts`, `gateq/gateway-actions.ts`, `gateq/page/gateq-actions.ts` (interview options), `gateq/apply-actions.ts` (visitor limit), `capital/export`, `admin/attribution.csv`.
 
 ## Beyond this scope
 
