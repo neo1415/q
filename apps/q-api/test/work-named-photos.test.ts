@@ -168,3 +168,45 @@ describe("Work rows carry the named counterpart's picture", () => {
     await app.close();
   });
 });
+
+describe("GET /v1/q/work?counterpartId= (mobile page loaders)", () => {
+  it("only the person's jobs with a lane for that counterpart, with only those lanes", async () => {
+    const { app, asked } = build();
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/q/work?counterpartId=${COMPANY}`,
+    });
+    expect(response.statusCode).toBe(200);
+    const body = response.json<{ items: QWorkDto[] }>();
+    expect(body.items.map((item) => item.id)).toEqual([WORK.id]);
+    expect(body.items[0]?.lanes.map((item) => item.counterpart)).toEqual([
+      { kind: "COMPANY", id: COMPANY, photoUrl: LOGO },
+    ]);
+    expect(asked).toEqual([[{ subjectType: "COMPANY", subjectId: COMPANY }]]);
+    await app.close();
+  });
+
+  it("a counterpart no lane names is an empty list, and nothing is signed", async () => {
+    const { app, asked } = build();
+    const response = await app.inject({
+      method: "GET",
+      url: `/v1/q/work?counterpartId=${INVESTOR}`,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json<{ items: QWorkDto[] }>().items).toEqual([]);
+    expect(asked.flat()).toEqual([]);
+    await app.close();
+  });
+
+  it("422 on a malformed or extra parameter", async () => {
+    const { app } = build();
+    for (const query of ["counterpartId=nope", "limit=5"]) {
+      const response = await app.inject({
+        method: "GET",
+        url: `/v1/q/work?${query}`,
+      });
+      expect(response.statusCode, query).toBe(422);
+    }
+    await app.close();
+  });
+});

@@ -34,7 +34,7 @@ import {
 import type { ActorContext } from "@capital-q/security";
 
 import { getActorContext } from "../security/actor-context.js";
-import { ownReader } from "./relationship-digests.js";
+import { ownReader } from "./own-reads.js";
 
 /**
  * `GET /v1/companies/:companyId/profile/viewer` (mobile page loaders,

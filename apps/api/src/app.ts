@@ -129,6 +129,7 @@ import {
   type NetworkInterestRoutesDependencies,
 } from "./http/network-interests.js";
 import { registerRelationshipDigestRoutes } from "./http/relationship-digests.js";
+import { registerRelationshipRecordRoutes } from "./http/relationship-record.js";
 import { incomingInterestInvestorViews } from "./http/investor-founder-view.js";
 import {
   registerVisibilityRoutes,
@@ -1172,6 +1173,11 @@ export function createApp(
     // Mobile (2026-12-04): the list cards' facts, composed by the Network
     // context over the routes above, as the caller.
     registerRelationshipDigestRoutes(app, {
+      authenticator: security.authenticator,
+      resolver: security.resolver,
+    });
+    // Mobile (5 Dec 2026): one relationship's record from either side.
+    registerRelationshipRecordRoutes(app, {
       authenticator: security.authenticator,
       resolver: security.resolver,
     });

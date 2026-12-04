@@ -1204,6 +1204,8 @@ export {
   QWorkLaneDtoSchema,
   qWorkLanePath,
   QWorkListDtoSchema,
+  QWorkListQuerySchema,
+  type QWorkListQuery,
   QWorkSlotSchema,
   QWorkStepDtoSchema,
   Q_WORK_STEP_ACTORS,

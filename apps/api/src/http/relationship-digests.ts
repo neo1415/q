@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 
 import {
   COMPANIES_PATH,
@@ -24,6 +24,7 @@ import {
   type RelationshipDigestReads,
 } from "@capital-q/network/digests";
 
+import { ownReader, replyOwnRefusal, segment } from "./own-reads.js";
 import {
   requireActorContextHook,
   type ActorContextDependencies,
@@ -42,48 +43,6 @@ import {
  *
  * Reads and changes nothing.
  */
-
-/** A read of this app's own route refused or failed. */
-export class OwnReadError extends Error {
-  readonly status: number;
-  readonly body: string;
-  readonly contentType: string | undefined;
-  constructor(status: number, body: string, contentType: string | undefined) {
-    super(`OWN_READ_${String(status)}`);
-    this.name = "OwnReadError";
-    this.status = status;
-    this.body = body;
-    this.contentType = contentType;
-  }
-}
-
-/** Only the caller's own credentials and selection are carried in. */
-const CARRIED = ["authorization", "x-organisation-id"] as const;
-
-export function ownReader(app: FastifyInstance, request: FastifyRequest) {
-  const headers: Record<string, string> = {};
-  for (const name of CARRIED) {
-    const value = request.headers[name];
-    if (typeof value === "string") headers[name] = value;
-  }
-  return async <T>(
-    url: string,
-    schema: { readonly parse: (value: unknown) => T },
-  ): Promise<T> => {
-    const reply = await app.inject({ method: "GET", url, headers });
-    if (reply.statusCode !== 200) {
-      const type = reply.headers["content-type"];
-      throw new OwnReadError(
-        reply.statusCode,
-        reply.body,
-        typeof type === "string" ? type : undefined,
-      );
-    }
-    return schema.parse(JSON.parse(reply.body));
-  };
-}
-
-const segment = (value: string) => encodeURIComponent(value);
 
 export function registerRelationshipDigestRoutes(
   app: FastifyInstance,
@@ -160,13 +119,7 @@ export function registerRelationshipDigestRoutes(
       } catch (error: unknown) {
         // The own list's refusal (a company not theirs, no organisation)
         // is answered as that route gave it; anything else is this one's.
-        if (error instanceof OwnReadError && error.status < 500) {
-          return reply
-            .status(error.status)
-            .type(error.contentType ?? PROBLEM_CONTENT_TYPE)
-            .send(error.body);
-        }
-        throw error;
+        return replyOwnRefusal(reply, error);
       }
     },
   );
