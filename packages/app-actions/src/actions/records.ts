@@ -59,6 +59,7 @@ import {
   type AppActionContext,
 } from "../define.js";
 import type { AppActionPorts } from "../ports.js";
+import { FOUNDER_BACKGROUND_SAVE } from "./founder-background.js";
 
 /**
  * Profile and records (ADR 0040 checklist, first L area). Each screen
@@ -1132,4 +1133,6 @@ export const PROFILE_AND_RECORDS: readonly AnyAppAction[] = [
       },
     },
   }),
+  // Mobile (2026-12-04): the profile's background Save, in one step.
+  FOUNDER_BACKGROUND_SAVE,
 ];

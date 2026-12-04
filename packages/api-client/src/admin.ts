@@ -1,4 +1,5 @@
 import {
+  ADMIN_ATTRIBUTION_EXPORT_PATH,
   ADMIN_ATTRIBUTION_PATH,
   ADMIN_DISPUTES_PATH,
   ADMIN_OVERVIEW_PATH,
@@ -9,9 +10,10 @@ import {
   DisputeListDtoSchema,
   PausedListDtoSchema,
   ReinstatedDtoSchema,
+  CSV_CONTENT_TYPE,
 } from "@capital-q/contracts";
 
-import { call, type ApiSession } from "./request.js";
+import { call, callText, type ApiSession } from "./request.js";
 
 /** Capital Q's admin console; a 404 for anyone but a platform admin. */
 export function getAdminOverview(session: ApiSession) {
@@ -20,6 +22,11 @@ export function getAdminOverview(session: ApiSession) {
 
 export function getAdminAttribution(session: ApiSession) {
   return call(session, "GET", ADMIN_ATTRIBUTION_PATH, AttributionListDtoSchema);
+}
+
+/** The attribution ledger as a CSV file; a 404 for anyone but an operator. */
+export function exportAdminAttribution(session: ApiSession): Promise<string> {
+  return callText(session, ADMIN_ATTRIBUTION_EXPORT_PATH, CSV_CONTENT_TYPE);
 }
 
 export function getAdminDisputes(session: ApiSession) {

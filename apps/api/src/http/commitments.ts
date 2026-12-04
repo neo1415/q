@@ -14,6 +14,9 @@ import {
   CapitalRoundHistoryDtoSchema,
   COMPANY_CAPITAL_LEDGER_PATH,
   COMPANY_CAPITAL_ROUND_HISTORY_PATH,
+  COMPANY_FUNDRAISING_EXPORT_FILE_NAME,
+  COMPANY_FUNDRAISING_EXPORT_PATH,
+  CSV_CONTENT_TYPE,
   MyCommitmentsDtoSchema,
   NETWORK_MY_COMMITMENTS_PATH,
   createProblemDetails,
@@ -32,11 +35,13 @@ import {
   StateCommitmentRequestSchema,
   UuidSchema,
 } from "@capital-q/contracts";
-import type {
-  CommitmentLedger,
-  CommitmentOutcome,
-  CommitmentService,
+import {
+  fundraisingExportRows,
+  type CommitmentLedger,
+  type CommitmentOutcome,
+  type CommitmentService,
 } from "@capital-q/network";
+import { reportCsvRows } from "@capital-q/results";
 
 import {
   getActorContext,
@@ -483,6 +488,33 @@ export function registerCommitmentRoutes(
       });
       void reply.header("Cache-Control", "no-store");
       return FundraisingDtoSchema.parse(view);
+    },
+  );
+
+  // The raise as a CSV (mobile, 4 Dec 2026; was the web's capital/export):
+  // the same fundraising view, so Network's own check decides: a company
+  // that is not the caller's is the same 404 as one that does not exist.
+  // The target only shapes totals, which the file does not carry.
+  app.get(
+    COMPANY_FUNDRAISING_EXPORT_PATH,
+    { onRequest: withContext },
+    async (request, reply) => {
+      const companyId = paramOf(request, "companyId");
+      if (companyId === null) return reply.callNotFound();
+      const view = await commitments.fundraising({
+        actor: getActorContext(request),
+        companyId: CompanyIdSchema.parse(companyId),
+        target: null,
+      });
+      return reply
+        .header("Cache-Control", "no-store")
+        .header("Content-Type", CSV_CONTENT_TYPE)
+        .header(
+          "Content-Disposition",
+          `attachment; filename="${COMPANY_FUNDRAISING_EXPORT_FILE_NAME}"`,
+        )
+        .header("X-Content-Type-Options", "nosniff")
+        .send(reportCsvRows(fundraisingExportRows(view)));
     },
   );
 }

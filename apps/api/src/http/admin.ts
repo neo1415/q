@@ -10,6 +10,8 @@ import {
   ADMIN_ACCOUNT_PATH,
   ADMIN_ACCOUNT_SUSPENSION_PATH,
   ADMIN_ACCOUNTS_PATH,
+  ADMIN_ATTRIBUTION_EXPORT_FILE_NAME,
+  ADMIN_ATTRIBUTION_EXPORT_PATH,
   ADMIN_ATTRIBUTION_PATH,
   ADMIN_AUDIT_PATH,
   ADMIN_BREAK_GLASS_CHAT_PATH,
@@ -109,9 +111,11 @@ import {
   AdminReviewDecisionRequestSchema,
   AdminReviewListDtoSchema,
   // end ADMIN-3 block
+  CSV_CONTENT_TYPE,
 } from "@capital-q/contracts";
 import {
   ADMIN_PERMISSIONS_VERSION,
+  attributionExportRows,
   isKillSwitch,
   isMonitorWindow,
   permissionsOf,
@@ -119,6 +123,7 @@ import {
   type AdminPermission,
   type PlatformAdmin,
 } from "@capital-q/platform-admin";
+import { reportCsvRows } from "@capital-q/results";
 import type { AuthenticatedPrincipal } from "@capital-q/security";
 
 import type { ApplicationIdentityLookup } from "@capital-q/security/postgres";
@@ -394,6 +399,29 @@ export function registerAdminRoutes(
       return AttributionListDtoSchema.parse({
         rows: await admin.attribution(grant),
       });
+    },
+  );
+
+  // The same ledger as a CSV file (mobile, 4 Dec 2026; was the web's
+  // attribution.csv route): the same ledger.read grant, the same rows.
+  app.get(
+    ADMIN_ATTRIBUTION_EXPORT_PATH,
+    { onRequest: withContext },
+    async (request, reply) => {
+      const grant = await guard(request, reply, "ledger.read");
+      if (grant === null) return reply;
+      const { rows } = AttributionListDtoSchema.parse({
+        rows: await admin.attribution(grant),
+      });
+      return reply
+        .header("Cache-Control", "no-store")
+        .header("Content-Type", CSV_CONTENT_TYPE)
+        .header(
+          "Content-Disposition",
+          `attachment; filename="${ADMIN_ATTRIBUTION_EXPORT_FILE_NAME}"`,
+        )
+        .header("X-Content-Type-Options", "nosniff")
+        .send(reportCsvRows(attributionExportRows(rows)));
     },
   );
 

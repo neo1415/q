@@ -299,6 +299,7 @@ export {
   type LedgerCommitment,
   type LedgerSum,
 } from "./application/commitments.js";
+export { fundraisingExportRows } from "./application/fundraising-export.js";
 export { COMMITMENT_STEPS, type CommitmentStep } from "./events/index.js";
 export {
   reapproachAfterPass,

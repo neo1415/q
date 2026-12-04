@@ -94,6 +94,13 @@ describe("the action registry", () => {
       ],
       ["q_card.handle.claim", "claim_q_card_handle", "CONSEQUENTIAL"],
       ["q_card.update", "update_q_card", "CONSEQUENTIAL"],
+      // Mobile (2026-12-04): the profile's background Save; Q changes the
+      // bio and the title through their own tools, each on a card.
+      [
+        "company.founder_background.me.save",
+        "via:update_my_founder_profile",
+        "CONSEQUENTIAL",
+      ],
       ["capital.objective.change", "change_my_raise", "CONSEQUENTIAL"],
       ["capital.objective.create", "via:change_my_raise", "CONSEQUENTIAL"],
       ["capital.objective.update", "via:change_my_raise", "CONSEQUENTIAL"],

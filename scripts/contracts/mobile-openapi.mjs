@@ -416,6 +416,17 @@ function operations(c) {
         ],
       },
     },
+    // ---- api: the raise as a CSV file ------------------------------------
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "COMPANY_FUNDRAISING_EXPORT_PATH"),
+      operationId: "exportCompanyFundraising",
+      summary:
+        "The founder's own raise as a CSV file (investor, amount, currency, level, confirmed or soft). Another company's id is a 404.",
+      parameters: [companyId],
+      csv: true,
+    },
     // ---- api: native push devices --------------------------------------
     {
       service: "api",
@@ -694,6 +705,14 @@ export async function buildMobileOpenApi(root = REPO_ROOT) {
           [op.audio]: {
             schema: { type: "string", contentMediaType: op.audio },
           },
+        },
+      };
+    }
+    if (op.csv) {
+      responses[200] = {
+        description: "The CSV file: every cell quoted, formulas neutralised.",
+        content: {
+          [need(c, "CSV_CONTENT_TYPE")]: { schema: { type: "string" } },
         },
       };
     }

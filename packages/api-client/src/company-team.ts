@@ -1,4 +1,8 @@
 import {
+  companyFounderBackgroundMePath,
+  IDEMPOTENCY_KEY_HEADER,
+  SaveFounderBackgroundResponseSchema,
+  type SaveFounderBackgroundRequest,
   COMPANIES_PATH,
   COMPANY_FOUNDER_PROFILE_ME_SUFFIX,
   COMPANY_TEAM_FACTS_SUFFIX,
@@ -93,5 +97,25 @@ export function updateCompanyTeamFacts(
     {
       body: input,
     },
+  );
+}
+
+/**
+ * `PUT /v1/companies/:id/founder-background/me` -- the caller's own title,
+ * previous roles and education in one save (the profile's Save). Key
+ * generated once per press.
+ */
+export function saveMyFounderBackground(
+  session: ApiSession,
+  companyId: string,
+  input: SaveFounderBackgroundRequest,
+  idempotencyKey: string,
+) {
+  return call(
+    session,
+    "PUT",
+    companyFounderBackgroundMePath(companyId),
+    SaveFounderBackgroundResponseSchema,
+    { body: input, headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey } },
   );
 }

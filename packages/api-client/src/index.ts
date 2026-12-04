@@ -59,6 +59,7 @@ export {
   getMyFounderProfile,
   updateCompanyTeamFacts,
   updateMyFounderProfile,
+  saveMyFounderBackground,
   upsertMyCompanyMembership,
 } from "./company-team.js";
 
@@ -346,6 +347,7 @@ export {
   disputeCommitment,
   confirmCommitment,
   getCompanyFundraising,
+  exportCompanyFundraising,
   getRelationshipCommitments,
   stateCommitment,
   withdrawCommitment,
@@ -412,6 +414,7 @@ export {
 } from "./gateq.js";
 export {
   getAdminAttribution,
+  exportAdminAttribution,
   getAdminDisputes,
   getAdminOverview,
   getAdminPaused,

@@ -1025,3 +1025,40 @@ describe("console billing changes are audited with their reason", () => {
   });
 });
 // end BILLING block
+
+describe("the attribution ledger as a CSV (mobile, 4 Dec 2026)", () => {
+  const url = "/v1/admin/attribution/export";
+  const exportOf = (userId: string) =>
+    call(userId, { method: "GET", url, permission: "ledger.read" });
+
+  it("is the same 404 for a non-admin and for a role without ledger.read", async () => {
+    const nobody = await exportOf(USERS.nobody);
+    expect(nobody.statusCode).toBe(404);
+    expect(nobody.json<{ code: string }>().code).toBe("RESOURCE_NOT_FOUND");
+    for (const role of [
+      "platform_owner",
+      "operator",
+      "trust_and_safety",
+      "support",
+      "analyst",
+    ] as const) {
+      if (roleHolds(role, "ledger.read")) continue;
+      expect((await exportOf(idFor(role, true))).statusCode, role).toBe(404);
+    }
+  });
+
+  it("sends a holder the ledger's columns as a CSV file", async () => {
+    const holder = ADMIN_PERMISSIONS["ledger.read"].roles[0];
+    if (holder === undefined) throw new Error("no holder");
+    const response = await exportOf(idFor(holder, true));
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toBe("text/csv; charset=utf-8");
+    expect(response.headers["content-disposition"]).toBe(
+      'attachment; filename="capital-q-attribution.csv"',
+    );
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body.split("\r\n")[0]).toBe(
+      '"Relationship","Company","Investor","Origin","Began","Connected","Calls held","Recording declined","Q heard","Disputed","Confirmed","Last activity"',
+    );
+  });
+});
