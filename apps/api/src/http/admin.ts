@@ -96,6 +96,7 @@ import {
   UuidSchema,
   type CorrelationId,
   type KnownErrorCode,
+  ADMIN_EXPORT_PATH,
   // ADMIN-3 block
   ADMIN_KYB_DOCUMENT_PATH,
   ADMIN_REVIEW_DECISION_PATH,
@@ -124,6 +125,11 @@ import {
   requireActorContextHook,
   type ActorContextDependencies,
 } from "../security/actor-context.js";
+import {
+  EXPORT_DATASET_PERMISSION,
+  parseExport,
+  runExport,
+} from "./admin-exports.js";
 import {
   getOnboardingActor,
   requireOnboardingActorHook,
@@ -860,6 +866,46 @@ export function registerAdminRoutes(
       return AdminAuditPageDtoSchema.parse(
         await admin.searchAudit(grant, { ...query, actionPrefix: action }),
       );
+    },
+  );
+
+  // --- exports (decision 109) -----------------------------------------------
+
+  app.get(
+    ADMIN_EXPORT_PATH,
+    { onRequest: withContext },
+    async (request, reply) => {
+      // exports.read first, so a role without it learns nothing about the
+      // dataset; then the dataset's own read, under which rows are read.
+      const exportGrant = await guard(request, reply, "exports.read");
+      if (exportGrant === null) return reply;
+      const parsed = parseExport(
+        (request.params as { dataset?: unknown }).dataset,
+        request.query,
+      );
+      if (parsed === null) {
+        return send(request, reply, "VALIDATION_FAILED", "Check the filters.");
+      }
+      const datasetGrant = await guard(
+        request,
+        reply,
+        EXPORT_DATASET_PERMISSION[parsed.dataset],
+      );
+      if (datasetGrant === null) return reply;
+      const { rendered } = await runExport(
+        admin,
+        { exportGrant, datasetGrant },
+        parsed,
+      );
+      return reply
+        .header("Cache-Control", "no-store")
+        .header("Content-Type", rendered.contentType)
+        .header(
+          "Content-Disposition",
+          `attachment; filename="${rendered.fileName}"`,
+        )
+        .header("X-Content-Type-Options", "nosniff")
+        .send(rendered.body);
     },
   );
 

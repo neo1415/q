@@ -17,6 +17,7 @@ import {
   type AuditResourceKind,
 } from "@/features/admin/audit-names";
 import { auditFiltersFrom } from "@/features/admin/audit-filters";
+import { ExportLinks } from "@/features/admin/export-links";
 import { ROLE_WORDS, when, words } from "@/features/admin/words";
 import { serverT } from "@/features/i18n/server";
 
@@ -157,13 +158,17 @@ export default async function AdminAuditPage({
             <button type="submit" className={buttonClassName("secondary")}>
               {t("Filter")}
             </button>
-            <a
-              href={`/admin/audit/audit.csv?${query.toString()}`}
-              className={buttonClassName("quiet")}
-              download
-            >
-              {t("Download CSV")}
-            </a>
+            {context.can("exports.read") ? (
+              <ExportLinks
+                dataset="audit"
+                filters={Object.fromEntries(
+                  Object.entries(filters).map(([key, value]) => [
+                    key,
+                    value === undefined ? undefined : String(value),
+                  ]),
+                )}
+              />
+            ) : null}
           </div>
         </form>
         {page === null ? (

@@ -854,3 +854,43 @@ export const AdminTeamRevokeRequestSchema = z
 export const AdminTeamChangedDtoSchema = z
   .object({ userId: UuidSchema })
   .strict();
+
+// --- exports (decision 109) ---------------------------------------------------
+
+/**
+ * One permissioned, audited bulk download of a console list, in the format
+ * asked for. The response is the file itself (CSV, JSON or an Excel
+ * workbook), not a JSON envelope; the filters are the list's own.
+ */
+export const ADMIN_EXPORT_PATH = "/v1/admin/exports/:dataset" as const;
+export const ADMIN_EXPORT_DATASETS = [
+  "accounts",
+  "organisations",
+  "audit",
+] as const;
+export const AdminExportDatasetSchema = z.enum(ADMIN_EXPORT_DATASETS);
+export type AdminExportDataset = z.infer<typeof AdminExportDatasetSchema>;
+export const ADMIN_EXPORT_FORMATS = ["csv", "json", "xlsx"] as const;
+export const AdminExportFormatSchema = z.enum(ADMIN_EXPORT_FORMATS);
+export type AdminExportFormat = z.infer<typeof AdminExportFormatSchema>;
+
+/** Accounts and organisations: the list's search and order. */
+export const AdminListExportQuerySchema = z
+  .object({
+    format: AdminExportFormatSchema,
+    q: z.string().max(100).optional(),
+    sort: AdminListSortSchema.optional(),
+  })
+  .strict();
+export type AdminListExportQuery = z.infer<typeof AdminListExportQuerySchema>;
+
+/** The audit log: the audit page's filters. */
+export const AdminAuditExportQuerySchema = AdminAuditQuerySchema.omit({
+  cursor: true,
+  limit: true,
+})
+  .extend({ format: AdminExportFormatSchema })
+  .strict();
+export type AdminAuditExportQuery = z.infer<
+  typeof AdminAuditExportQuerySchema
+>;

@@ -470,6 +470,14 @@ export type PlatformAdmin = ReturnType<typeof createPlatformAdmin>;
 
 export * from "./permissions.js";
 export {
+  ADMIN_EXPORT_MAX_ROWS,
+  renderExport,
+  storedZip,
+  type ExportMeta,
+  type ExportTable,
+  type RenderedExport,
+} from "./exports.js";
+export {
   freshAuthenticationOf,
   type AdminAccess,
   type AdminActionRecord,

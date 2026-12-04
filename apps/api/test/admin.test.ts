@@ -601,6 +601,13 @@ const ROUTES: readonly Route[] = [
     permission: "companies.publish",
     body: { publicExternal: true, reason: "Public real-company profile" },
   },
+  // Decision 109: bulk exports (JSON here, so the holder test can read it).
+  {
+    method: "GET",
+    url: "/v1/admin/exports/audit?format=json",
+    permission: "exports.read",
+    listOk: true,
+  },
 ];
 
 const USERS = {
@@ -749,6 +756,70 @@ describe("admin console RBAC (every route)", () => {
       body: { accessToken: "x".repeat(40) },
     });
     expect(unverified.statusCode).toBe(401);
+  });
+});
+
+describe("console exports (decision 109)", () => {
+  const exportOf = (userId: string, url: string) =>
+    call(userId, { method: "GET", url, permission: "exports.read" });
+
+  it("needs the dataset's own read as well as exports.read", async () => {
+    // The analyst may export but may not read accounts: no account export.
+    const analystAccounts = await exportOf(
+      idFor("analyst", false),
+      "/v1/admin/exports/accounts?format=csv",
+    );
+    expect(analystAccounts.statusCode).toBe(404);
+    const analystAudit = await exportOf(
+      idFor("analyst", false),
+      "/v1/admin/exports/audit?format=csv",
+    );
+    expect(analystAudit.statusCode).toBe(200);
+    // Support reads accounts one at a time but takes no bulk download.
+    const support = await exportOf(
+      idFor("support", false),
+      "/v1/admin/exports/accounts?format=csv",
+    );
+    expect(support.statusCode).toBe(404);
+    const nobody = await exportOf(
+      USERS.nobody,
+      "/v1/admin/exports/organisations?format=csv",
+    );
+    expect(nobody.statusCode).toBe(404);
+  });
+
+  it("sends the file in the format asked for and audits it first", async () => {
+    const before = AUDITED.length;
+    const response = await exportOf(
+      idFor("operator", false),
+      "/v1/admin/exports/organisations?format=xlsx&q=fixture&sort=name_asc",
+    );
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toBe(
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    expect(response.headers["content-disposition"]).toMatch(
+      /^attachment; filename="capital-q-organisations-\d{4}-\d{2}-\d{2}\.xlsx"$/u,
+    );
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.rawPayload.readUInt32LE(0)).toBe(0x04034b50);
+    expect(AUDITED.slice(before)).toEqual([
+      { actionType: "export.created", resourceId: "organisations" },
+    ]);
+  });
+
+  it("refuses an unknown dataset or format without auditing", async () => {
+    const before = AUDITED.length;
+    for (const url of [
+      "/v1/admin/exports/accounts?format=pdf",
+      "/v1/admin/exports/relationships?format=csv",
+      "/v1/admin/exports/accounts",
+      "/v1/admin/exports/accounts?format=csv&cursor=abc",
+    ]) {
+      const response = await exportOf(idFor("platform_owner", false), url);
+      expect(response.statusCode, url).toBe(422);
+    }
+    expect(AUDITED.length).toBe(before);
   });
 });
 

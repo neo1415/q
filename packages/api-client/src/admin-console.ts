@@ -6,6 +6,8 @@ import {
   ADMIN_ACCOUNTS_PATH,
   ADMIN_AUDIT_PATH,
   ADMIN_CONSOLE_OVERVIEW_PATH,
+  ADMIN_EXPORT_PATH,
+  type AdminExportDataset,
   Q_API_OPS_POOL_PATH,
   QApiOpsPoolDtoSchema,
   ADMIN_BREAK_GLASS_CHAT_PATH,
@@ -57,6 +59,7 @@ import {
   type AdminAuditQuery,
 } from "@capital-q/contracts";
 
+import { ApiProblemError } from "./problem.js";
 import { call, type ApiSession } from "./request.js";
 
 /**
@@ -357,3 +360,51 @@ export const revokeAdminRole = (
     AdminTeamChangedDtoSchema,
     { body: { reason } },
   );
+
+/**
+ * Decision 109: one audited bulk export, as the file's bytes. `params` are
+ * the list's own filters plus `format`; the API validates them, checks
+ * exports.read and the dataset's read, and records the export. Any refusal
+ * is an error the caller turns into its 404.
+ */
+export async function downloadAdminExport(
+  session: ApiSession,
+  dataset: AdminExportDataset,
+  params: Readonly<Record<string, string>>,
+): Promise<{
+  readonly fileName: string;
+  readonly contentType: string;
+  readonly bytes: ArrayBuffer;
+}> {
+  const doFetch = session.fetch ?? fetch;
+  const search = new URLSearchParams(params).toString();
+  const response = await doFetch(
+    `${session.baseUrl.replace(/\/$/, "")}${ADMIN_EXPORT_PATH.replace(":dataset", dataset)}?${search}`,
+    {
+      method: "GET",
+      headers: {
+        authorization: `Bearer ${session.accessToken}`,
+        ...(session.organisationId === undefined
+          ? {}
+          : { "x-organisation-id": session.organisationId }),
+      },
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) {
+    throw new ApiProblemError(
+      "The export is not available.",
+      response.status,
+      "NOT_FOUND",
+    );
+  }
+  const disposition = response.headers.get("content-disposition") ?? "";
+  return {
+    fileName:
+      /filename="([^"]+)"/.exec(disposition)?.[1] ??
+      `capital-q-${dataset}.csv`,
+    contentType:
+      response.headers.get("content-type") ?? "application/octet-stream",
+    bytes: await response.arrayBuffer(),
+  };
+}

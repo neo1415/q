@@ -263,7 +263,7 @@ export default async function ConsoleReviewPage({
                 title="Organisations"
                 noun="organisations"
                 basePath="/dev/console-nav"
-                csvPath="/admin/organisations.csv"
+                exportDataset="organisations"
                 columns={ORG_COLUMNS}
                 rows={ORGANISATIONS}
                 rowKey={(row) => row.organisationId}
@@ -285,7 +285,7 @@ export default async function ConsoleReviewPage({
                 title="Accounts"
                 noun="accounts"
                 basePath="/dev/console-nav"
-                csvPath="/admin/accounts.csv"
+                exportDataset="accounts"
                 columns={ACCOUNT_COLUMNS}
                 rows={ACCOUNTS}
                 rowKey={(row) => row.userId}
@@ -309,7 +309,7 @@ export default async function ConsoleReviewPage({
                 title="Organisations"
                 noun="organisations"
                 basePath="/dev/console-nav"
-                csvPath="/admin/organisations.csv"
+                exportDataset="organisations"
                 columns={ORG_COLUMNS}
                 rows={[]}
                 rowKey={(row) => row.organisationId}
