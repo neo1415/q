@@ -12,6 +12,7 @@
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "dependencies": {
+    "@capital-q/api-client": "workspace:*",
     "@capital-q/app-actions": "workspace:*",
     "@capital-q/audit": "workspace:*",
     "@capital-q/billing": "workspace:*",
@@ -25,8 +26,8 @@
     "@capital-q/database": "workspace:*",
     "@capital-q/deck-render": "workspace:*",
     "@capital-q/discovery": "workspace:*",
-    "@capital-q/engagement": "workspace:*",
     "@capital-q/email": "workspace:*",
+    "@capital-q/engagement": "workspace:*",
     "@capital-q/eventing": "workspace:*",
     "@capital-q/evidence": "workspace:*",
     "@capital-q/founder-onboarding": "workspace:*",
@@ -69,7 +70,6 @@
     "zod": "4.5.4"
   },
   "devDependencies": {
-    "@capital-q/api-client": "workspace:*",
     "@types/node": "^24.13.3",
     "typescript": "5.9.3"
   }

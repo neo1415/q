@@ -189,6 +189,9 @@ importers:
 
   apps/q-api:
     dependencies:
+      '@capital-q/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@capital-q/app-actions':
         specifier: workspace:*
         version: link:../../packages/app-actions
@@ -355,9 +358,6 @@ importers:
         specifier: 4.5.4
         version: 4.5.4
     devDependencies:
-      '@capital-q/api-client':
-        specifier: workspace:*
-        version: link:../../packages/api-client
       '@types/node':
         specifier: ^24.13.3
         version: 24.13.3
