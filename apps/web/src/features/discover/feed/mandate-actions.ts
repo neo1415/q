@@ -1,9 +1,8 @@
 "use server";
 
-import {
-  activateInvestorMandate,
-  listInvestorMandates,
-} from "@capital-q/api-client";
+import { randomUUID } from "node:crypto";
+
+import { startDiscoverWithMandate } from "@capital-q/api-client";
 
 import { apiSession, resolveOwnContext } from "@/features/q/context";
 
@@ -19,7 +18,10 @@ export type StartDiscoverResult =
  * answers keep refining the same mandate; nothing is inferred or filled in.
  *
  * The organisation comes from the server's own resolution of who they
- * are, never from the browser.
+ * are, never from the browser. The rule (no active mandate and exactly one
+ * draft: activate it) is the investors package's, behind api's app action
+ * `investor.mandate.start_discover` (2026-12-04, the same route a phone
+ * calls); this is a thin caller that keeps only its own words.
  */
 export async function startDiscoverWithMandateSoFarAction(): Promise<StartDiscoverResult> {
   const [context, session] = await Promise.all([
@@ -33,32 +35,19 @@ export async function startDiscoverWithMandateSoFarAction(): Promise<StartDiscov
     return { ok: false, message: "Discover ranks companies for investors." };
   }
   try {
-    const active = await listInvestorMandates(
+    const result = await startDiscoverWithMandate(
       session,
       context.investorOrganisationId,
-      { status: "ACTIVE", limit: 1 },
+      randomUUID(),
     );
-    if (active.items.length > 0) return { ok: true };
-    const drafts = await listInvestorMandates(
-      session,
-      context.investorOrganisationId,
-      { status: "DRAFT", limit: 2 },
-    );
-    const draft = drafts.items[0];
-    // Several drafts: which one to switch on is theirs to say, in setup.
-    if (draft === undefined || drafts.items.length > 1) {
-      return {
-        ok: false,
-        message: "Choose which mandate to use in your setup first.",
-      };
+    if (result.outcome === "ACTIVATED" || result.outcome === "ALREADY_ACTIVE") {
+      return { ok: true };
     }
-    await activateInvestorMandate(
-      session,
-      context.investorOrganisationId,
-      draft.id,
-      { expectedVersion: draft.version },
-    );
-    return { ok: true };
+    // Several drafts, or none: which one to switch on is theirs to say, in setup.
+    return {
+      ok: false,
+      message: "Choose which mandate to use in your setup first.",
+    };
   } catch {
     return {
       ok: false,

@@ -79,6 +79,7 @@ export {
   createInvestorMandate,
   getInvestorMandate,
   listInvestorMandates,
+  startDiscoverWithMandate,
   updateInvestorMandate,
 } from "./investor-mandates.js";
 

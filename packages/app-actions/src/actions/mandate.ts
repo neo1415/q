@@ -7,11 +7,14 @@ import {
   IdempotencyKeyHeaderSchema,
   INVESTOR_MANDATE_ACTIVATE_SUFFIX,
   INVESTOR_MANDATE_CLOSE_SUFFIX,
+  INVESTOR_MANDATE_START_DISCOVER_SUFFIX,
   INVESTOR_MANDATES_SUFFIX,
   INVESTORS_PATH,
   InvestorMandateDtoSchema,
   InvestorMandateTransitionRequestSchema,
   MandateChequeRangeSchema,
+  StartDiscoverWithMandateRequestSchema,
+  StartDiscoverWithMandateResponseSchema,
   UpdateInvestorMandateRequestSchema,
   type QSubjectRef,
 } from "@capital-q/contracts";
@@ -19,8 +22,10 @@ import {
   chequeRangeOf,
   InvestorMandateIdSchema,
   InvestorOrganisationIdSchema,
+  startDiscoverWithMandateSoFar,
   toInvestorMandateDto,
   type InvestorMandate,
+  type StartDiscoverWithMandateResult,
 } from "@capital-q/investors";
 
 import {
@@ -538,7 +543,72 @@ async function whichMandate(
   );
 }
 
-export const MANDATE_ACTIONS: readonly AnyAppAction[] = defineAppActionFamily<
+const StartDiscover = z
+  .object({
+    investorOrganisationId: InvestorOrganisationIdSchema,
+    idempotencyKey: IdempotencyKeyHeaderSchema,
+    input: StartDiscoverWithMandateRequestSchema,
+  })
+  .strict();
+
+/**
+ * "Show me companies now" (owner 2026-10-28), moved from the web
+ * (2026-12-04) so a phone takes the same step: with no active mandate and
+ * exactly one draft, that draft becomes active; otherwise nothing changes
+ * and the outcome says why (the investors package's rule). The person's
+ * own tap on Discover is the declaration. Q has no separate tool for it:
+ * Q activates a mandate through change_my_mandate (ACTIVATE), on a card
+ * the person approves.
+ */
+const START_DISCOVER = defineAppAction<
+  z.infer<typeof StartDiscover>,
+  StartDiscoverWithMandateResult
+>({
+  name: "investor.mandate.start_discover",
+  consequence: "COMMITMENT",
+  short: "start Discover with the mandate",
+  area: "mandate",
+  classification: "CONSEQUENTIAL",
+  does: "Switches Discover on with the mandate defined so far: their one draft becomes active when none is, as Discover's button does.",
+  input: StartDiscover,
+  output: serviceResult(),
+  authorize: servicesDecide,
+  run: (ports, context, input) =>
+    startDiscoverWithMandateSoFar(investors(ports), {
+      actor: context.actor,
+      investorOrganisationId: input.investorOrganisationId,
+      correlationId: context.correlationId,
+    }),
+  targets: onInvestor,
+  card: () => ({
+    summary: "Start Discover with your mandate so far",
+    preview:
+      "If you have one draft mandate and none active, it becomes active and your Discover feed uses it.",
+  }),
+  done: (out) =>
+    out.outcome === "ACTIVATED"
+      ? "Done. Your mandate is active; your feed uses it."
+      : out.outcome === "ALREADY_ACTIVE"
+        ? "Your feed already uses your active mandate."
+        : out.outcome === "SEVERAL_DRAFTS"
+          ? "You have several draft mandates: choose which to use in your setup first."
+          : "You have no mandate yet: define one in your setup first.",
+  succeeded: (out) =>
+    out.outcome === "ACTIVATED" || out.outcome === "ALREADY_ACTIVE",
+  http: {
+    method: "POST",
+    path: `${base}${INVESTOR_MANDATE_START_DISCOVER_SUFFIX}`,
+    fromRequest: (params, body, headers) => ({
+      investorOrganisationId: params["investorOrganisationId"],
+      idempotencyKey: headers[IDEMPOTENCY_KEY_HEADER],
+      input: body,
+    }),
+    respond: (out) => StartDiscoverWithMandateResponseSchema.parse(out),
+  },
+  viaTool: "change_my_mandate",
+});
+
+const MANDATE_FAMILY: readonly AnyAppAction[] = defineAppActionFamily<
   z.infer<typeof MandateTool>
 >({
   name: "investor.mandate.change",
@@ -725,3 +795,8 @@ export const MANDATE_ACTIONS: readonly AnyAppAction[] = defineAppActionFamily<
     },
   },
 });
+
+export const MANDATE_ACTIONS: readonly AnyAppAction[] = [
+  ...MANDATE_FAMILY,
+  START_DISCOVER,
+];

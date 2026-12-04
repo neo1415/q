@@ -1137,6 +1137,86 @@
         }
       }
     },
+    "/v1/investors/{investorOrganisationId}/mandates/start-discover": {
+      "servers": [
+        {
+          "url": "{apiOrigin}",
+          "description": "Capital Q API (apps/api)",
+          "variables": {
+            "apiOrigin": {
+              "default": "https://api.example.invalid"
+            }
+          }
+        }
+      ],
+      "post": {
+        "operationId": "startDiscoverWithMandate",
+        "summary": "Switch Discover on with the mandate so far: the one draft becomes active when none is; otherwise the outcome says why nothing changed.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "investorOrganisationId",
+            "in": "path",
+            "required": true,
+            "description": "The caller's own investor organisation (from GET /v1/q/me/context).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": true,
+            "description": "A fresh key per logical action; a retry with the same key returns the original result.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartDiscoverWithMandateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outcome, and the mandate Discover uses.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartDiscoverWithMandateResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/push/devices": {
       "servers": [
         {
@@ -9737,6 +9817,40 @@
         },
         "required": [
           "items"
+        ],
+        "additionalProperties": false
+      },
+      "StartDiscoverWithMandateRequest": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "StartDiscoverWithMandateResult": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ALREADY_ACTIVE",
+              "ACTIVATED",
+              "NO_DRAFT",
+              "SEVERAL_DRAFTS"
+            ]
+          },
+          "mandateId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputShared0"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "outcome",
+          "mandateId"
         ],
         "additionalProperties": false
       }

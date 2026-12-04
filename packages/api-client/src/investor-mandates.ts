@@ -2,10 +2,12 @@ import {
   IDEMPOTENCY_KEY_HEADER,
   INVESTOR_MANDATE_ACTIVATE_SUFFIX,
   INVESTOR_MANDATE_CLOSE_SUFFIX,
+  INVESTOR_MANDATE_START_DISCOVER_SUFFIX,
   INVESTOR_MANDATES_SUFFIX,
   INVESTORS_PATH,
   InvestorMandateDtoSchema,
   ListInvestorMandatesResponseSchema,
+  StartDiscoverWithMandateResponseSchema,
   type CreateInvestorMandateRequest,
   type InvestorMandateStatus,
   type InvestorMandateTransitionRequest,
@@ -144,5 +146,30 @@ export function closeInvestorMandate(
     ),
     InvestorMandateDtoSchema,
     { body: input },
+  );
+}
+
+/**
+ * `POST .../mandates/start-discover` -- Discover with the mandate so far:
+ * the one draft becomes active when none is; otherwise the outcome says
+ * why nothing changed. Key generated once per tap.
+ */
+export function startDiscoverWithMandate(
+  session: ApiSession,
+  investorOrganisationId: string,
+  idempotencyKey: string,
+) {
+  return call(
+    session,
+    "POST",
+    mandatesPath(
+      investorOrganisationId,
+      INVESTOR_MANDATE_START_DISCOVER_SUFFIX,
+    ),
+    StartDiscoverWithMandateResponseSchema,
+    {
+      body: {},
+      headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+    },
   );
 }

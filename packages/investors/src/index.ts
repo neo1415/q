@@ -209,4 +209,12 @@ export {
   createPostgresInvestorTeamRead,
 } from "./infrastructure/postgres-team-read.js";
 
+export {
+  discoverMandateChoice,
+  startDiscoverWithMandateSoFar,
+  type DiscoverMandateChoice,
+  type StartDiscoverWithMandateCommand,
+  type StartDiscoverWithMandateResult,
+} from "./application/start-discover.js";
+
 export const PACKAGE_NAME = "@capital-q/investors" as const;

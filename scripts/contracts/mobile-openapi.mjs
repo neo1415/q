@@ -334,6 +334,33 @@ function operations(c) {
         ],
       },
     },
+    // ---- api: Discover with the mandate so far ---------------------------
+    {
+      service: "api",
+      method: "post",
+      path: `${need(c, "INVESTORS_PATH")}/:investorOrganisationId${need(c, "INVESTOR_MANDATES_SUFFIX")}${need(c, "INVESTOR_MANDATE_START_DISCOVER_SUFFIX")}`,
+      operationId: "startDiscoverWithMandate",
+      summary:
+        "Switch Discover on with the mandate so far: the one draft becomes active when none is; otherwise the outcome says why nothing changed.",
+      parameters: [
+        uuidParam(
+          "investorOrganisationId",
+          "The caller's own investor organisation (from GET /v1/q/me/context).",
+        ),
+        idempotencyKey,
+      ],
+      request: [
+        "StartDiscoverWithMandateRequest",
+        "StartDiscoverWithMandateRequestSchema",
+      ],
+      responses: {
+        200: [
+          "StartDiscoverWithMandateResult",
+          "StartDiscoverWithMandateResponseSchema",
+          "The outcome, and the mandate Discover uses.",
+        ],
+      },
+    },
     // ---- api: native push devices --------------------------------------
     {
       service: "api",

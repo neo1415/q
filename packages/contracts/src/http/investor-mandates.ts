@@ -401,3 +401,44 @@ export type ListInvestorMandatesQuery = z.infer<
 export const INVESTOR_MANDATES_SUFFIX = "/mandates" as const;
 export const INVESTOR_MANDATE_ACTIVATE_SUFFIX = "/activate" as const;
 export const INVESTOR_MANDATE_CLOSE_SUFFIX = "/close" as const;
+
+/**
+ * "Show me companies now" (owner 2026-10-28; mobile 2026-12-04): Discover
+ * switched on with the mandate defined so far. With no ACTIVE mandate and
+ * exactly one DRAFT, that draft is activated; otherwise nothing changes
+ * and the outcome says why. The rule is the investors package's
+ * (`startDiscoverWithMandateSoFar`); the route is the app action
+ * `investor.mandate.start_discover`.
+ */
+export const INVESTOR_MANDATE_START_DISCOVER_SUFFIX =
+  "/start-discover" as const;
+
+export const START_DISCOVER_OUTCOMES = [
+  /** An ACTIVE mandate already shapes Discover: nothing changed. */
+  "ALREADY_ACTIVE",
+  /** Their one DRAFT mandate is now ACTIVE. */
+  "ACTIVATED",
+  /** No mandate to switch on: they define one in setup first. */
+  "NO_DRAFT",
+  /** Several drafts: which one to use is theirs to say, in setup. */
+  "SEVERAL_DRAFTS",
+] as const;
+export const StartDiscoverOutcomeSchema = z.enum(START_DISCOVER_OUTCOMES);
+export type StartDiscoverOutcome = z.infer<typeof StartDiscoverOutcomeSchema>;
+
+/** No fields: the organisation is the path's, the mandate the rule's. */
+export const StartDiscoverWithMandateRequestSchema = z.object({}).strict();
+export type StartDiscoverWithMandateRequest = z.infer<
+  typeof StartDiscoverWithMandateRequestSchema
+>;
+
+export const StartDiscoverWithMandateResponseSchema = z
+  .object({
+    outcome: StartDiscoverOutcomeSchema,
+    /** The mandate Discover uses now; null when nothing changed for want of one. */
+    mandateId: UuidSchema.nullable(),
+  })
+  .strict();
+export type StartDiscoverWithMandateResponse = z.infer<
+  typeof StartDiscoverWithMandateResponseSchema
+>;

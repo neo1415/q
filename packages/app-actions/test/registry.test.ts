@@ -122,6 +122,12 @@ describe("the action registry", () => {
       ["investor.mandate.update", "via:change_my_mandate", "CONSEQUENTIAL"],
       ["investor.mandate.activate", "via:change_my_mandate", "CONSEQUENTIAL"],
       ["investor.mandate.close", "via:change_my_mandate", "CONSEQUENTIAL"],
+      // Mobile (2026-12-04): Discover's "show me companies now".
+      [
+        "investor.mandate.start_discover",
+        "via:change_my_mandate",
+        "CONSEQUENTIAL",
+      ],
       ["company.visibility.set", "hand.set_visibility", "CONSEQUENTIAL"],
       ["investor.visibility.set", "set_investor_visibility", "CONSEQUENTIAL"],
       ["disclosure.raise.share", "share_my_raise", "CONSEQUENTIAL"],
