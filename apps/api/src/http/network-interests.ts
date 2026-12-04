@@ -19,6 +19,7 @@ import {
   NETWORK_CONNECTION_REQUESTS_PATH,
   NETWORK_INVESTOR_CONNECTION_PATH,
   IncomingInterestListDtoSchema,
+  type IncomingInterestInvestorViewDto,
   NETWORK_COMPANY_INCOMING_INTEREST_PATH,
   NETWORK_COMPANY_INTEREST_PATH,
   NETWORK_COMPANY_RELATIONSHIP_PATH,
@@ -117,6 +118,17 @@ export type NetworkInterestRoutesDependencies = ActorContextDependencies & {
   readonly diligence?: DiligenceService | undefined;
   /** The named counterparts' pictures. Absent: every row reads as initials. */
   readonly namedPhotos?: NamedPhotos | undefined;
+  /**
+   * Mobile loaders (audit item 3): what each interested investor publishes,
+   * for investors this founder may see in Discover, in one batch. Absent,
+   * or failing: the inbox items carry no `investorView`.
+   */
+  readonly investorViews?:
+    | ((
+        actor: ActorContext,
+        investorOrganisationIds: readonly string[],
+      ) => Promise<ReadonlyMap<string, IncomingInterestInvestorViewDto>>)
+    | undefined;
   /**
    * The Relationship Brief's readers (R1). Absent: the brief route still
    * answers, with those sources UNAVAILABLE (NOT_COMPOSED).
@@ -732,8 +744,9 @@ export function registerNetworkInterestRoutes(
     NETWORK_COMPANY_INCOMING_INTEREST_PATH,
     { onRequest: withContext },
     async (request, reply) => {
+      const actor = getActorContext(request);
       const incoming = await service.listIncomingInterest({
-        actor: getActorContext(request),
+        actor,
         companyId: companyIdOf(request),
       });
       void reply.header("Cache-Control", "no-store");
@@ -745,14 +758,31 @@ export function registerNetworkInterestRoutes(
           subjectId: interest.investorOrganisationId,
         })),
       );
+      // Asked only after the service authorised the inbox above.
+      const views =
+        dependencies.investorViews === undefined || incoming.length === 0
+          ? new Map<string, IncomingInterestInvestorViewDto>()
+          : await dependencies
+              .investorViews(actor, [
+                ...new Set(
+                  incoming.map(
+                    ({ interest }) => interest.investorOrganisationId,
+                  ),
+                ),
+              ])
+              .catch(() => new Map<string, IncomingInterestInvestorViewDto>());
       return IncomingInterestListDtoSchema.parse({
-        items: incoming.map(({ interest, investor }) => ({
-          ...toIncomingInterestDto(interest, investor),
-          investorPhotoUrl: photo({
-            subjectType: "INVESTOR_ORGANISATION",
-            subjectId: interest.investorOrganisationId,
-          }),
-        })),
+        items: incoming.map(({ interest, investor }) => {
+          const investorView = views.get(interest.investorOrganisationId);
+          return {
+            ...toIncomingInterestDto(interest, investor),
+            investorPhotoUrl: photo({
+              subjectType: "INVESTOR_ORGANISATION",
+              subjectId: interest.investorOrganisationId,
+            }),
+            ...(investorView === undefined ? {} : { investorView }),
+          };
+        }),
       });
     },
   );

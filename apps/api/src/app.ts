@@ -24,7 +24,7 @@ import {
 import { pitchSummary } from "@capital-q/media";
 import { DEFAULT_GENERAL_RATE_LIMITS } from "@capital-q/security";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
-import { CONTRACTS_VERSION } from "@capital-q/contracts";
+import { CONTRACTS_VERSION, type PublicCardDto } from "@capital-q/contracts";
 import { ADMISSIBLE_MIME_TYPES } from "@capital-q/evidence";
 import type { ApiConfig } from "@capital-q/config/api";
 import {
@@ -129,6 +129,7 @@ import {
   type NetworkInterestRoutesDependencies,
 } from "./http/network-interests.js";
 import { registerRelationshipDigestRoutes } from "./http/relationship-digests.js";
+import { incomingInterestInvestorViews } from "./http/investor-founder-view.js";
 import {
   registerVisibilityRoutes,
   type VisibilityRoutesDependencies,
@@ -325,6 +326,9 @@ export type ApiModules = {
         /** QO-42. Absent: no investor carries a published fit. */
         readonly founderFacts?:
           DiscoveryRoutesDependencies["founderFacts"] | undefined;
+        /** Audit item 4: Saved and Passed rows. Absent: identities only. */
+        readonly savedPreviews?:
+          RecommendationInteractionRoutesDependencies["previews"] | undefined;
         /** Explore (E1-E5, ADR 0055). Absent: no Explore route registers. */
         readonly explore?: ExploreRoutesDependencies["explore"] | undefined;
         readonly exploreCompanies?:
@@ -717,10 +721,12 @@ export function createApp(
       mayPlay: modules.discovery.mayPlay,
       founderFacts: modules.discovery.founderFacts,
       namedPhotos: modules.namedPhotos,
+      investorGates: modules.gateqInvestorGates,
       ...(modules.publicIdentity === undefined
         ? {}
         : {
             investorCard: investorCardReader(modules.publicIdentity),
+            investorCards: investorCardsReader(modules.publicIdentity),
           }),
     });
     if (modules.discovery.explore !== undefined) {
@@ -736,6 +742,7 @@ export function createApp(
         authenticator: security.authenticator,
         resolver: security.resolver,
         interactions: modules.discovery.interactions,
+        previews: modules.discovery.savedPreviews,
       });
     }
   }
@@ -1138,6 +1145,7 @@ export function createApp(
       outcomes: modules.outcomes,
       diligence: modules.diligence,
       namedPhotos: modules.namedPhotos,
+      investorViews: incomingInvestorViews(modules),
       gateqApplications: modules.gateqRelationshipApplications,
       pipelineProspects: modules.pipelineImport?.prospects,
       // R1: the Relationship Brief over the same services as the screens.
@@ -1376,6 +1384,44 @@ export function createApp(
   }
 
   return { app, logger };
+}
+
+/** Audit item 3: the inbox's investors as Discover shows them to a founder. */
+function incomingInvestorViews(
+  modules: ApiModules,
+): NetworkInterestRoutesDependencies["investorViews"] {
+  const findInvestors = modules.discovery?.discovery.findInvestors;
+  if (findInvestors === undefined) return undefined;
+  return incomingInterestInvestorViews({
+    findInvestors,
+    investorGates: modules.gateqInvestorGates,
+    founderFacts: modules.discovery?.founderFacts,
+    ...(modules.publicIdentity === undefined
+      ? {}
+      : {
+          investorCard: investorCardReader(modules.publicIdentity),
+          investorCards: investorCardsReader(modules.publicIdentity),
+        }),
+  });
+}
+
+/** Many investors' Q Cards at once, as a participant sees them. */
+function investorCardsReader(
+  publicIdentity: QCardRoutesDependencies["publicIdentity"],
+):
+  | ((
+      investorOrganisationIds: readonly string[],
+    ) => Promise<ReadonlyMap<string, PublicCardDto>>)
+  | undefined {
+  const many = publicIdentity.cardsForSubjects;
+  return many === undefined
+    ? undefined
+    : (investorOrganisationIds) =>
+        many({
+          subjectType: "INVESTOR_ORGANISATION",
+          subjectIds: investorOrganisationIds,
+          audience: "PARTICIPANT",
+        });
 }
 
 /** A founder-side read of an investor's Q Card, as a participant sees it. */

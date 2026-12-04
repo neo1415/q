@@ -1,6 +1,5 @@
 import {
-  type FitBand,
-  type FitConfidence,
+  compareFitProfiles,
   type FitParameterResultDto,
   type FitProfileDto,
 } from "@capital-q/contracts";
@@ -45,38 +44,12 @@ export function chipParameters(profile: FitProfileDto): {
   };
 }
 
-const BAND_ORDER: Readonly<Record<FitBand, number>> = {
-  STRONG_FIT: 0,
-  GOOD_FIT: 1,
-  PARTIAL_FIT: 2,
-  WEAK_FIT: 3,
-  NOT_ENOUGH_INFORMATION: 4,
-  OUTSIDE_MANDATE: 5,
-};
-const CONFIDENCE_ORDER: Readonly<Record<FitConfidence, number>> = {
-  HIGH: 0,
-  MEDIUM: 1,
-  LOW: 2,
-};
-
 /**
  * "Best fit" order for a list: band, then confidence, then the number of
- * strong parameters. Words only reach the screen; this only sorts. A
- * company without a fit goes last, never first and never hidden.
+ * strong parameters (the shared rule in contracts, so the API and every
+ * client sort alike). A company without a fit goes last, never hidden.
  */
-export function compareByFit(
-  a: FitProfileDto | null,
-  b: FitProfileDto | null,
-): number {
-  if (a === null || b === null) return a === null ? (b === null ? 0 : 1) : -1;
-  const strong = (p: FitProfileDto) =>
-    p.parameters.filter((r) => r.applicable && r.outcome === "STRONG").length;
-  return (
-    BAND_ORDER[a.band] - BAND_ORDER[b.band] ||
-    CONFIDENCE_ORDER[a.confidence] - CONFIDENCE_ORDER[b.confidence] ||
-    strong(b) - strong(a)
-  );
-}
+export const compareByFit = compareFitProfiles;
 
 /** "Asked 2 days ago", from the page's own clock so server and browser agree. */
 export function askedAgo(iso: string, now: number): string {

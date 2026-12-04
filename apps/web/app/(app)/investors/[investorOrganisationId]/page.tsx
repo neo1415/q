@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 
 import {
   ApiProblemError,
-  discoverInvestors,
   getConnectionStatus,
   getDiscoveredInvestor,
   getDiscoveredInvestorCard,
@@ -17,7 +16,6 @@ import { PageContainer } from "@/components/app-shell/page-container";
 import { founderFormContext } from "@/features/gateq/form/founder-prefill";
 import { InvestorViewBeacon } from "@/features/engagement/investor-view-beacon";
 import { InvestorProfile } from "@/features/investors/investor-profile";
-import { gateFor, investorGates } from "@/features/investors/investor-reads";
 import { ownRelationships } from "@/features/relationships/relationship-data";
 import { apiSession, resolveOwnContext } from "@/features/q/context";
 import { QSection } from "@/features/q/q-section";
@@ -113,22 +111,19 @@ export default async function InvestorPage({
 
   const id = investor.investorOrganisationId;
   // Every read is the investor's own publication or the founder's own
-  // history, side by side; each failing reads as "not known".
-  const [status, relationships, card, gates, slate, form] = await Promise.all([
+  // history, side by side; each failing reads as "not known". Their gate,
+  // reasons, published fit and focus come on the investor read itself
+  // (audit item 3); the card is read for its handle and verified claims.
+  const [status, relationships, card, form] = await Promise.all([
     getConnectionStatus(session, id).catch(() => null),
     ownRelationships(context),
     getDiscoveredInvestorCard(session, id)
       .then((answer) => answer.card)
       .catch(() => null),
-    investorGates(session, [id]),
-    discoverInvestors(session).catch(() => null),
     founderFormContext().catch(() => null),
   ]);
-  const gate = gateFor(gates, id);
-  const listed = slate?.items.find(
-    (item) => item.investorOrganisationId.toLowerCase() === id.toLowerCase(),
-  );
-  const reasons = listed?.reasons ?? [];
+  const gate = investor.gate ?? null;
+  const reasons = investor.reasons ?? [];
   const record = (relationships ?? []).find(
     (item) =>
       item.counterpart.kind === "INVESTOR_ORGANISATION" &&
@@ -150,7 +145,7 @@ export default async function InvestorPage({
             card,
             gate,
             reasons,
-            publishedFit: listed?.publishedFit,
+            publishedFit: investor.publishedFit,
             record,
             prefill: form?.prefill ?? null,
           }}

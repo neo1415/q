@@ -1,78 +1,46 @@
-import type {
-  DiscoveryReasonDto,
-  InvestorGateFitDto,
-  PublicCardDto,
-  PublicCardField,
-  PublishedFitDto,
+import {
+  investorDimensionMatches,
+  investorReachOf,
+  NO_PUBLISHED_FOCUS,
+  publishedFocusOf,
+  type DiscoveryReasonDto,
+  type InvestorDimensionMatchesDto,
+  type InvestorGateFitDto,
+  type InvestorReach,
+  type PublicCardDto,
+  type PublishedFitDto,
+  type PublishedFocusDto,
 } from "@capital-q/contracts";
-
-import { cardListItems, fieldsForAudience } from "../q-card/card-content";
 
 import type { MatchState } from "./match-marks";
 
 /**
  * What an investor publishes, read for a founder (ADR 0023; app prototypes
- * "investors" and "investor", 2026-10-20). Built ONLY from:
- *
- * - the investor's own Q Card, as a signed-in participant reads it: the
- *   mandate fields the investor chose to put on it (stages, sectors,
- *   geographies, models, customers, what they look for, typical cheque);
- * - their published GateQ criteria with the founder's own standing, as the
- *   API computed it; and Discover's public-profile reasons.
- *
- * The private mandate never reaches this code: there is no field here
- * that could carry it. Absent stays absent: an empty list is "not
+ * "investors" and "investor", 2026-10-20). The API composes it (mobile
+ * loaders, audit item 3: `publishedFocus`, `gate`, `matches` and `reach`
+ * on every founder-facing investor read), from the investor's Q Card as a
+ * participant reads it, their published GateQ criteria with the founder's
+ * own standing, and Discover's declared-profile reasons. The rules live in
+ * contracts (discovery-reads.ts) so the server and every client agree;
+ * this file only words them. Absent stays absent: an empty list is "not
  * published", never "none", and an unanswered criterion is "not known
  * yet", never a no.
  */
 
-export type PublishedMandate = {
-  readonly stages: readonly string[];
-  readonly sectors: readonly string[];
-  readonly geographies: readonly string[];
-  readonly businessModels: readonly string[];
-  readonly customerTypes: readonly string[];
-  readonly lookFor: readonly string[];
-  /** As the card states it, with its currency ("USD 250,000"). */
-  readonly cheque: string | null;
-  /** Their `/@handle`, when they have a live card. */
-  readonly handle: string | null;
-};
+export type PublishedMandate = PublishedFocusDto;
 
-export const NOTHING_PUBLISHED: PublishedMandate = {
-  stages: [],
-  sectors: [],
-  geographies: [],
-  businessModels: [],
-  customerTypes: [],
-  lookFor: [],
-  cheque: null,
-  handle: null,
-};
+export const NOTHING_PUBLISHED: PublishedMandate = NO_PUBLISHED_FOCUS;
 
+/** The focus as the API sent it; nothing composed reads as nothing published. */
+export function focusOf(
+  published: PublishedFocusDto | undefined,
+): PublishedMandate {
+  return published ?? NOTHING_PUBLISHED;
+}
+
+/** For a design fixture holding a card: the same rule the API applies. */
 export function publishedMandate(card: PublicCardDto | null): PublishedMandate {
-  if (card === null || card.subjectType !== "INVESTOR_ORGANISATION") {
-    return NOTHING_PUBLISHED;
-  }
-  // The projection already decided the audience; this is the second layer.
-  const fields = fieldsForAudience(card);
-  const field = (key: PublicCardField["key"]) =>
-    fields.find((candidate) => candidate.key === key);
-  const list = (key: PublicCardField["key"]) => {
-    const found = field(key);
-    return found === undefined ? [] : cardListItems(found);
-  };
-  const cheque = field("mandateTypicalCheque")?.value.trim() ?? "";
-  return {
-    stages: list("mandateStages"),
-    sectors: list("mandateSectors"),
-    geographies: list("mandateGeographies"),
-    businessModels: list("mandateBusinessModels"),
-    customerTypes: list("mandateCustomerTypes"),
-    lookFor: list("mandateLookFor"),
-    cheque: cheque.length === 0 ? null : cheque,
-    handle: card.handle,
-  };
+  return publishedFocusOf(card);
 }
 
 /** True when the investor has put any of their focus on their card. */
@@ -124,88 +92,43 @@ export const DIMENSION_WORDS: Readonly<Record<MatchDimension, string>> = {
   GEOGRAPHY: "Geography",
 };
 
-type GateDimension = InvestorGateFitDto["criteria"][number]["dimension"];
-const OF_GATE: Readonly<Partial<Record<GateDimension, MatchDimension>>> = {
-  STAGE: "STAGE",
-  TAXONOMY: "SECTOR",
-  EXCLUDED_TAXONOMY: "SECTOR",
-  GEOGRAPHY: "GEOGRAPHY",
-};
-const OF_REASON: Readonly<
-  Partial<Record<DiscoveryReasonDto["kind"], MatchDimension>>
-> = {
-  STAGE_IN_RANGE: "STAGE",
-  SECTOR_MATCH: "SECTOR",
-  GEOGRAPHY_MATCH: "GEOGRAPHY",
-};
+const MARK: Readonly<Record<InvestorDimensionMatchesDto["stage"], MatchState>> =
+  {
+    MET: "ok",
+    NOT_MET: "no",
+    PARTLY: "part",
+    UNKNOWN: "unk",
+  };
 
-const OF_PUBLISHED: Readonly<Record<MatchDimension, keyof PublishedFitDto>> = {
-  STAGE: "stage",
-  SECTOR: "sector",
-  GEOGRAPHY: "geography",
-};
+/** The API's three standings as marks; not composed reads as not known. */
+export function matchMarks(
+  matches: InvestorDimensionMatchesDto | undefined,
+): Readonly<Record<MatchDimension, MatchState>> {
+  return {
+    STAGE: MARK[matches?.stage ?? "UNKNOWN"],
+    SECTOR: MARK[matches?.sector ?? "UNKNOWN"],
+    GEOGRAPHY: MARK[matches?.geography ?? "UNKNOWN"],
+  };
+}
 
-/**
- * Stage, sector and geography in four words each. A dimension the gate
- * checks reads from the founder's standing on its criteria: all met is a
- * match, none met is not, some met is partly, and any criterion the
- * founder's profile cannot answer (with none failed) is not known yet. A
- * dimension the gate does not check reads from what their Q Card
- * publishes against the founder's own company, as the API compared it
- * (QO-42), else from Discover's public-profile reasons; anything else is
- * not known yet.
- */
+/** For a design fixture: the same rule the API applies, as marks. */
 export function dimensionMatches(
   gate: InvestorGateFitDto | null,
   reasons: readonly DiscoveryReasonDto[],
   published?: PublishedFitDto,
 ): Readonly<Record<MatchDimension, MatchState>> {
-  const out: Record<MatchDimension, MatchState> = {
-    STAGE: "unk",
-    SECTOR: "unk",
-    GEOGRAPHY: "unk",
-  };
-  for (const dimension of MATCH_DIMENSIONS) {
-    const standings = (gate?.criteria ?? [])
-      .filter((criterion) => OF_GATE[criterion.dimension] === dimension)
-      .map((criterion) => criterion.standing);
-    if (standings.length > 0) {
-      const met = standings.filter((s) => s === "MET").length;
-      const notMet = standings.filter((s) => s === "NOT_MET").length;
-      out[dimension] =
-        notMet === 0
-          ? met === standings.length
-            ? "ok"
-            : "unk"
-          : met === 0
-            ? "no"
-            : "part";
-      continue;
-    }
-    const onCard = published?.[OF_PUBLISHED[dimension]] ?? "UNKNOWN";
-    if (onCard !== "UNKNOWN") {
-      out[dimension] = onCard === "MET" ? "ok" : "no";
-      continue;
-    }
-    if (reasons.some((reason) => OF_REASON[reason.kind] === dimension)) {
-      out[dimension] = "ok";
-    }
-  }
-  return out;
+  return matchMarks(investorDimensionMatches(gate, reasons, published));
 }
 
 /** How a founder can reach them, from their own choices only. */
-export type Reach = "GATE" | "OPEN" | "QUALIFIED" | "CLOSED" | "NOT_STATED";
+export type Reach = InvestorReach;
 
+/** For a design fixture: the same rule the API applies. */
 export function reachOf(
   inbound: "CLOSED" | "QUALIFIED" | "OPEN" | null | undefined,
   gate: InvestorGateFitDto | null,
 ): Reach {
-  if (inbound === "CLOSED") return "CLOSED";
-  if (gate !== null && gate.acceptingApplications) return "GATE";
-  if (inbound === "OPEN") return "OPEN";
-  if (inbound === "QUALIFIED") return "QUALIFIED";
-  return "NOT_STATED";
+  return investorReachOf(inbound, gate);
 }
 
 export const REACH_WORDS: Readonly<Record<Reach, string>> = {

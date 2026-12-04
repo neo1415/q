@@ -367,9 +367,50 @@ export const FitComparisonDtoSchema = z
       })
       .strict(),
     computedAt: UtcTimestampSchema,
+    /**
+     * `GET /v1/fit/top` only (mobile loaders, audit item 4): NO_MANDATE
+     * when nothing was considered because the reader's organisation has
+     * no active mandate, so a client need not read the mandates itself.
+     * READY otherwise. Absent from an older server and on other reads.
+     */
+    state: z.enum(["READY", "NO_MANDATE"]).optional(),
   })
   .strict();
 export type FitComparisonDto = z.infer<typeof FitComparisonDtoSchema>;
+
+const FIT_BAND_ORDER: Readonly<Record<FitBand, number>> = {
+  STRONG_FIT: 0,
+  GOOD_FIT: 1,
+  PARTIAL_FIT: 2,
+  WEAK_FIT: 3,
+  NOT_ENOUGH_INFORMATION: 4,
+  OUTSIDE_MANDATE: 5,
+};
+const FIT_CONFIDENCE_ORDER: Readonly<Record<FitConfidence, number>> = {
+  HIGH: 0,
+  MEDIUM: 1,
+  LOW: 2,
+};
+
+/**
+ * "Best fit" order for a list (Saved, requests): band, then confidence,
+ * then the number of strong parameters. Shared so every client sorts the
+ * same way; it only sorts, and a company without a fit goes last, never
+ * first and never hidden. Deterministic: viewing and saving never move it.
+ */
+export function compareFitProfiles(
+  a: FitProfileDto | null,
+  b: FitProfileDto | null,
+): number {
+  if (a === null || b === null) return a === null ? (b === null ? 0 : 1) : -1;
+  const strong = (p: FitProfileDto) =>
+    p.parameters.filter((r) => r.applicable && r.outcome === "STRONG").length;
+  return (
+    FIT_BAND_ORDER[a.band] - FIT_BAND_ORDER[b.band] ||
+    FIT_CONFIDENCE_ORDER[a.confidence] - FIT_CONFIDENCE_ORDER[b.confidence] ||
+    strong(b) - strong(a)
+  );
+}
 
 /** `GET /v1/fit/companies?ids=a,b` — the reader's own fit with each company. */
 export const FIT_COMPANIES_PATH = "/v1/fit/companies" as const;

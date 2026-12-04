@@ -254,6 +254,8 @@ describe("GET /v1/discovery/investors with what each card publishes", () => {
     expect(
       DiscoveryInvestorSlateDtoSchema.parse(response.json()).items[0],
     ).not.toHaveProperty("publishedFit");
-    expect(askedFor).toEqual([]);
+    // The card is still read once, at the participant audience, for what
+    // it publishes (audit item 3); only the fit needs the founder's company.
+    expect(askedFor).toEqual(["PARTICIPANT"]);
   });
 });

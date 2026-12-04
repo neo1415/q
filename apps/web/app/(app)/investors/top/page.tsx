@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { getFitTop, listInvestorMandates } from "@capital-q/api-client";
+import { getFitTop } from "@capital-q/api-client";
 
 import { PageContainer } from "@/components/app-shell/page-container";
 import { FitTopView, type FitTopState } from "@/features/fit/fit-top-view";
-import {
-  apiSession,
-  qApiSession,
-  resolveOwnContext,
-} from "@/features/q/context";
+import { qApiSession, resolveOwnContext } from "@/features/q/context";
 import { QSection } from "@/features/q/q-section";
 import { serverT } from "@/features/i18n/server";
 import { BackLink } from "@/features/company/back-link";
@@ -31,45 +27,22 @@ export default async function FitTopPage() {
     <PageContainer>
       <QSection id="top" kind="COMPANY_LIST" label={t("your top companies")}>
         <BackLink fallbackHref="/investors" label={t("Company requests")} />
-        <FitTopView state={await topState(context.investorOrganisationId)} />
+        <FitTopView state={await topState()} />
       </QSection>
     </PageContainer>
   );
 }
 
-async function topState(investorOrganisationId: string): Promise<FitTopState> {
+async function topState(): Promise<FitTopState> {
   const session = await qApiSession();
   if (session === null) return { kind: "ERROR" };
   try {
     const comparison = await getFitTop(session, 3);
-    if (
-      comparison.considered === 0 &&
-      (await hasNoActiveMandate(investorOrganisationId))
-    ) {
-      return { kind: "NO_MANDATE" };
-    }
-    return { kind: "READY", comparison };
+    // The Q API says NO_MANDATE itself (audit item 4).
+    return comparison.state === "NO_MANDATE"
+      ? { kind: "NO_MANDATE" }
+      : { kind: "READY", comparison };
   } catch {
     return { kind: "ERROR" };
-  }
-}
-
-async function hasNoActiveMandate(
-  investorOrganisationId: string,
-): Promise<boolean> {
-  const session = await apiSession();
-  if (session === null) return false;
-  try {
-    const mandates = await listInvestorMandates(
-      session,
-      investorOrganisationId,
-      {
-        status: "ACTIVE",
-        limit: 1,
-      },
-    );
-    return mandates.items.length === 0;
-  } catch {
-    return false;
   }
 }

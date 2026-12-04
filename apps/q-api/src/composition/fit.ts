@@ -68,6 +68,9 @@ export type FitQViews = {
   }) => Promise<QViewDto>;
 };
 
+/** True: an active mandate (one or more); null: not an investor. */
+export type FitActiveMandate = (actor: ActorContext) => Promise<boolean | null>;
+
 export type FitCompositionDependencies = {
   readonly sql: DatabaseExecutor;
   readonly unicornPotential?:
@@ -128,6 +131,7 @@ export function createFitComposition(
 ): {
   readonly fit: FitService;
   readonly qViews: FitQViews;
+  readonly hasActiveMandate: FitActiveMandate;
 } {
   const identity = async (raw: string) => {
     const id = CompanyIdSchema.safeParse(raw);
@@ -487,7 +491,24 @@ export function createFitComposition(
     },
   };
 
-  return { fit: withRankCache(fit), qViews };
+  // Audit item 4: whether the reader's own organisation has an active
+  // mandate, through the eligibility context's own ports (resolved from
+  // the verified actor). Null: not an investor, or not readable.
+  const hasActiveMandate: FitActiveMandate = async (actor) => {
+    const subject =
+      await dependencies.eligibilityPorts.investorSubject.investorOrganisationFor(
+        actor,
+      );
+    if (subject === null) return null;
+    const found = await dependencies.eligibilityPorts.mandates.activeMandate({
+      tenantId: actor.tenantId,
+      investorOrganisationId: subject.investorOrganisationId,
+      mandateId: null,
+    });
+    return found.kind !== "NONE";
+  };
+
+  return { fit: withRankCache(fit), qViews, hasActiveMandate };
 }
 
 /** How long one person's network ranking is reused. */

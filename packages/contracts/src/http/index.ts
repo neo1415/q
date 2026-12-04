@@ -1613,9 +1613,9 @@ export * from "./gateq-appearance.js";
 export * from "./gateq-find.js";
 // Deal close (2026-10-08): terms, signature, close and stage reports.
 export * from "./deal-close.js";
-
 export * from "./relationship-pipeline.js";
 export * from "./relationship-views.js";
+export * from "./discovery-reads.js";
 export * from "./board.js";
 export * from "./relationship-notes.js";
 export * from "./pipeline-import.js";

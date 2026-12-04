@@ -44,6 +44,7 @@ import {
   MATCH_DIMENSIONS,
   REACH_WORDS,
   dimensionMatches,
+  matchMarks,
   publishedMandate,
   reachOf,
   type MatchDimension,
@@ -96,14 +97,19 @@ export async function InvestorProfile({
   const t = await serverT();
   const { investor, status, card, gate, reasons, record, prefill } = reads;
   const id = investor.investorOrganisationId;
-  const mandate = publishedMandate(card);
-  const matches = dimensionMatches(gate, reasons, reads.publishedFit);
+  // The API composes these on the investor read (audit item 3); a design
+  // fixture without them is composed by the same rules here.
+  const mandate = investor.publishedFocus ?? publishedMandate(card);
+  const matches =
+    investor.matches === undefined
+      ? dimensionMatches(gate, reasons, reads.publishedFit)
+      : matchMarks(investor.matches);
   const cta = connectCta(record);
   const recordHref = `/relationships/investor/${encodeURIComponent(id)}`;
   const where = countryLabel(investor.hqCountry);
   const deployment = deploymentLabel(investor.deploymentState);
   const type = investorTypeLabel(investor.investorType);
-  const reach = reachOf(investor.inboundPreference, gate);
+  const reach = investor.reach ?? reachOf(investor.inboundPreference, gate);
 
   const overview = (
     <>

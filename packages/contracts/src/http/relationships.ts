@@ -4,6 +4,7 @@ import { CorrelationIdSchema, UuidSchema } from "../common/ids.js";
 import { UtcTimestampSchema } from "../common/time.js";
 import { MarketplaceVisibilitySchema } from "./companies.js";
 import { RelationshipMySideSummarySchema } from "./relationship-side-details.js";
+import { IncomingInterestInvestorViewDtoSchema } from "./discovery-reads.js";
 
 /**
  * Relationship contracts (CQ-NET-001).
@@ -459,6 +460,12 @@ export const IncomingInterestDtoSchema = z
     response: InterestResponseStatusSchema,
     respondedAt: UtcTimestampSchema.nullable(),
     connection: ConnectionDtoSchema.nullable(),
+    /**
+     * Mobile loaders (audit item 3): what this investor publishes, read
+     * as this founder may see them in Discover. Absent for one they may
+     * not see, and from an older API.
+     */
+    investorView: IncomingInterestInvestorViewDtoSchema.optional(),
   })
   .strict();
 export type IncomingInterestDto = z.infer<typeof IncomingInterestDtoSchema>;

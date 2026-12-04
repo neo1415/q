@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import {
-  discoverInvestors,
-  listIncomingInterest,
-  type ApiSession,
-} from "@capital-q/api-client";
+import { listIncomingInterest } from "@capital-q/api-client";
+import type { IncomingInterestDto } from "@capital-q/contracts";
 import { buttonClassName } from "@capital-q/ui/button";
 import { EmptyState } from "@capital-q/ui/states";
 
@@ -15,15 +12,8 @@ import {
 } from "@/components/app-shell/page-container";
 import { deploymentLabel } from "@/features/investors/investor-labels";
 import {
-  gateFor,
-  investorCards,
-  investorGates,
-  investorProfiles,
-} from "@/features/investors/investor-reads";
-import {
-  dimensionMatches,
   looksForSentence,
-  publishedMandate,
+  matchMarks,
 } from "@/features/investors/published-focus";
 import {
   InterestCards,
@@ -120,10 +110,7 @@ export default async function InvestorInterestPage() {
   const incoming = await listIncomingInterest(session, context.companyId).catch(
     () => null,
   );
-  const facts = await interestFacts(
-    session,
-    (incoming?.items ?? []).map((item) => item.investorOrganisationId),
-  );
+  const facts = interestFacts(incoming?.items ?? []);
   return (
     <PageContainer>
       <div className="max-w-[820px]">
@@ -168,44 +155,29 @@ export default async function InvestorInterestPage() {
 }
 
 /**
- * What each interested investor publishes, read as this founder may see
- * it: their declared deployment, what their Q Card says they look for, and
+ * What each interested investor publishes, as this founder may see it:
+ * their declared deployment, what their Q Card says they look for, and
  * stage, sector and geography against their published gate and Discover's
- * public-profile reasons. An investor the founder may not see in Discover
- * answers nothing here: the card then says "not known yet".
+ * declared-profile reasons. The API composes it on each item
+ * (`investorView`, audit item 3); an investor the founder may not see in
+ * Discover carries none, and the card then says "not known yet".
  */
-async function interestFacts(
-  session: ApiSession,
-  ids: readonly string[],
-): Promise<ReadonlyMap<string, InterestFacts>> {
-  if (ids.length === 0) return new Map();
-  const [profiles, cards, gates, slate] = await Promise.all([
-    investorProfiles(session, ids),
-    investorCards(session, ids),
-    investorGates(session, ids),
-    discoverInvestors(session).catch(() => null),
-  ]);
-  const listed = new Map(
-    (slate?.items ?? []).map((item) => [
-      item.investorOrganisationId.toLowerCase(),
-      item,
-    ]),
-  );
+function interestFacts(
+  items: readonly IncomingInterestDto[],
+): ReadonlyMap<string, InterestFacts> {
   return new Map(
-    ids.map((id) => {
-      const profile = profiles.get(id) ?? null;
+    items.flatMap((item) => {
+      const view = item.investorView;
+      if (view === undefined) return [];
       return [
-        id,
-        {
-          deployment:
-            profile === null ? null : deploymentLabel(profile.deploymentState),
-          looksFor: looksForSentence(publishedMandate(cards.get(id) ?? null)),
-          matches: dimensionMatches(
-            gateFor(gates, id),
-            listed.get(id.toLowerCase())?.reasons ?? [],
-            listed.get(id.toLowerCase())?.publishedFit,
-          ),
-        },
+        [
+          item.investorOrganisationId,
+          {
+            deployment: deploymentLabel(view.deploymentState),
+            looksFor: looksForSentence(view.publishedFocus),
+            matches: matchMarks(view.matches),
+          },
+        ] as const,
       ];
     }),
   );

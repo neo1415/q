@@ -8,6 +8,7 @@ import {
   parseContract,
   RecordInteractionRequestSchema,
   SavedCompaniesDtoSchema,
+  type SavedCompanyPreviewDto,
 } from "@capital-q/contracts";
 import type {
   InteractionCommand,
@@ -42,9 +43,43 @@ import {
 export type RecommendationInteractionRoutesDependencies =
   ActorContextDependencies & {
     readonly interactions: InteractionSignalService;
+    /**
+     * Mobile loaders (audit item 4): Saved and Passed as preview rows,
+     * read in one batch under the company's network-preview rule. Absent,
+     * or failing: identities only, as before.
+     */
+    readonly previews?:
+      | ((
+          actor: ReturnType<typeof getActorContext>,
+          companyIds: readonly string[],
+        ) => Promise<ReadonlyMap<string, SavedCompanyPreviewDto>>)
+      | undefined;
   };
 
 const SAVED_DEFAULT_LIMIT = 50;
+
+/** The ids, then the rows the reader may still see, in the same order. */
+async function savedAnswer(
+  previews: RecommendationInteractionRoutesDependencies["previews"],
+  actor: ReturnType<typeof getActorContext>,
+  companyIds: readonly string[],
+): Promise<unknown> {
+  const rows =
+    previews === undefined
+      ? null
+      : await previews(actor, companyIds).catch(() => null);
+  return SavedCompaniesDtoSchema.parse({
+    companyIds: [...companyIds],
+    ...(rows === null
+      ? {}
+      : {
+          items: companyIds.flatMap((id) => {
+            const row = rows.get(id);
+            return row === undefined ? [] : [row];
+          }),
+        }),
+  });
+}
 
 /** One shape for every answer, so no route leaks what another refuses. */
 function answer(
@@ -134,12 +169,13 @@ export function registerRecommendationInteractionRoutes(
     DISCOVERY_SAVED_PATH,
     { onRequest: withContext },
     async (request, reply) => {
+      const actor = getActorContext(request);
       const companyIds = await interactions.savedCompanyIds({
-        actor: getActorContext(request),
+        actor,
         limit: SAVED_DEFAULT_LIMIT,
       });
       void reply.header("Cache-Control", "no-store");
-      return SavedCompaniesDtoSchema.parse({ companyIds: [...companyIds] });
+      return savedAnswer(dependencies.previews, actor, companyIds);
     },
   );
 
@@ -149,12 +185,13 @@ export function registerRecommendationInteractionRoutes(
     DISCOVERY_PASSED_PATH,
     { onRequest: withContext },
     async (request, reply) => {
+      const actor = getActorContext(request);
       const companyIds = await interactions.passedCompanyIds({
-        actor: getActorContext(request),
+        actor,
         limit: SAVED_DEFAULT_LIMIT,
       });
       void reply.header("Cache-Control", "no-store");
-      return SavedCompaniesDtoSchema.parse({ companyIds: [...companyIds] });
+      return savedAnswer(dependencies.previews, actor, companyIds);
     },
   );
 }

@@ -1,37 +1,33 @@
 import "server-only";
 
 import {
-  getCompanyNetworkPreview,
   getFitCompare,
   getFitProfiles,
   getFitTop,
-  listInvestorMandates,
   listPassedCompanies,
   listSavedCompanies,
 } from "@capital-q/api-client";
 import {
+  compareFitProfiles,
   FIT_IDS_MAX,
   FitCompareQuerySchema,
-  type CompanyNetworkPreview,
   type FitBand,
   type FitComparisonDto,
   type FitProfileDto,
+  type SavedCompaniesDto,
+  type SavedCompanyPreviewDto,
 } from "@capital-q/contracts";
 
 import { countryLabel, stageLabel } from "@/features/company/declared-labels";
-import { compareByFit } from "@/features/fit/fit-words";
-import {
-  apiSession,
-  qApiSession,
-  resolveOwnContext,
-} from "@/features/q/context";
+import { apiSession, qApiSession } from "@/features/q/context";
 
 /**
  * Saved, Passed and Compare in one place (app prototype "shortlist",
- * option 1): the investor's own interaction state, each company read back
- * through the ordinary company path (which re-checks disclosure, so one no
- * longer discoverable is simply absent), its fit with the investor's own
- * mandate from the Q API, and the top three as the fit model orders them.
+ * option 1): the investor's own interaction state, its rows as the API
+ * previews them (the network-preview rule, so one no longer discoverable
+ * is simply absent; audit item 4), its fit with the investor's own mandate
+ * from the Q API in one batch, and the top three as the fit model orders
+ * them, with the API's own NO_MANDATE answer.
  * Q does not choose: the order is the fit model's, and nothing watched or
  * skipped changes it. Every read is under the investor's own session.
  */
@@ -62,7 +58,7 @@ export type Shortlist = {
 };
 
 function row(
-  company: CompanyNetworkPreview,
+  company: SavedCompanyPreviewDto,
   profile: FitProfileDto | null,
 ): ShortlistRow {
   const facts = [
@@ -78,85 +74,64 @@ function row(
   };
 }
 
+/** The API's rows; an older API's bare ids read as "could not be read". */
+function previewRows(
+  list: SavedCompaniesDto | null,
+): readonly SavedCompanyPreviewDto[] | null {
+  return list?.items ?? null;
+}
+
 export async function loadShortlist(compareIds?: string): Promise<Shortlist> {
-  const [session, q, context] = await Promise.all([
-    apiSession(),
-    qApiSession(),
-    resolveOwnContext(),
-  ]);
+  const [session, q] = await Promise.all([apiSession(), qApiSession()]);
   const query =
     compareIds === undefined
       ? null
       : FitCompareQuerySchema.safeParse({ ids: compareIds });
-  const [savedIds, passedIds, top, picked] = await Promise.all([
+  const [savedList, passedList, top, picked] = await Promise.all([
     session === null
       ? Promise.resolve(null)
-      : listSavedCompanies(session)
-          .then((list) => list.companyIds)
-          .catch(() => null),
+      : listSavedCompanies(session).catch(() => null),
     session === null
       ? Promise.resolve(null)
-      : listPassedCompanies(session)
-          .then((list) => list.companyIds)
-          .catch(() => null),
-    topState(
-      q,
-      context.kind === "INVESTOR" ? context.investorOrganisationId : null,
-    ),
+      : listPassedCompanies(session).catch(() => null),
+    topState(q),
     query === null || !query.success || q === null
       ? Promise.resolve(null)
       : getFitCompare(q, query.data.ids).catch(() => null),
   ]);
-  const ids = [...new Set([...(savedIds ?? []), ...(passedIds ?? [])])];
-  const [previews, fits] = await Promise.all([
-    session === null
-      ? Promise.resolve(new Map<string, CompanyNetworkPreview>())
-      : Promise.all(
-          ids.map((id) =>
-            getCompanyNetworkPreview(session, id).catch(() => null),
-          ),
-        ).then(
-          (found) =>
-            new Map(
-              found
-                .filter((company) => company !== null)
-                .map((company) => [company.companyId, company]),
-            ),
-        ),
-    q === null || (savedIds ?? []).length === 0
-      ? Promise.resolve(new Map<string, FitProfileDto>())
-      : getFitProfiles(q, (savedIds ?? []).slice(0, FIT_IDS_MAX))
+  const savedRows = previewRows(savedList);
+  const savedIds = (savedRows ?? []).map((company) => company.companyId);
+  const fits =
+    q === null || savedIds.length === 0
+      ? new Map<string, FitProfileDto>()
+      : await getFitProfiles(q, savedIds.slice(0, FIT_IDS_MAX))
           .then(
             (found) =>
               new Map(
                 found.items.map((item) => [item.companyId, item.profile]),
               ),
           )
-          .catch(() => new Map<string, FitProfileDto>()),
-  ]);
-  const rows = (list: readonly string[] | null) =>
+          .catch(() => new Map<string, FitProfileDto>());
+  const rows = (list: readonly SavedCompanyPreviewDto[] | null) =>
     list === null
       ? null
-      : list.flatMap((id) => {
-          const company = previews.get(id);
-          return company === undefined
-            ? []
-            : [row(company, fits.get(id) ?? null)];
-        });
-  const saved = rows(savedIds);
+      : list.map((company) =>
+          row(company, fits.get(company.companyId) ?? null),
+        );
+  const saved = rows(savedRows);
   return {
     // Best fit first: band, then confidence, then strong parameters; a
-    // company without a fit goes last, never hidden (fit-words.ts).
+    // company without a fit goes last, never hidden (the shared rule).
     saved:
       saved === null
         ? null
         : [...saved].sort((a, b) =>
-            compareByFit(
+            compareFitProfiles(
               fits.get(a.companyId) ?? null,
               fits.get(b.companyId) ?? null,
             ),
           ),
-    passed: rows(passedIds),
+    passed: rows(previewRows(passedList)),
     top,
     picked,
     pickedAsked: query !== null,
@@ -165,37 +140,15 @@ export async function loadShortlist(compareIds?: string): Promise<Shortlist> {
 
 async function topState(
   q: Awaited<ReturnType<typeof qApiSession>>,
-  investorOrganisationId: string | null,
 ): Promise<TopState> {
   if (q === null) return { kind: "ERROR" };
   try {
     const comparison = await getFitTop(q, 3);
-    if (
-      comparison.considered === 0 &&
-      investorOrganisationId !== null &&
-      (await hasNoActiveMandate(investorOrganisationId))
-    ) {
-      return { kind: "NO_MANDATE" };
-    }
-    return { kind: "READY", comparison };
+    // The Q API says NO_MANDATE itself (audit item 4).
+    return comparison.state === "NO_MANDATE"
+      ? { kind: "NO_MANDATE" }
+      : { kind: "READY", comparison };
   } catch {
     return { kind: "ERROR" };
-  }
-}
-
-async function hasNoActiveMandate(
-  investorOrganisationId: string,
-): Promise<boolean> {
-  const session = await apiSession();
-  if (session === null) return false;
-  try {
-    const mandates = await listInvestorMandates(
-      session,
-      investorOrganisationId,
-      { status: "ACTIVE", limit: 1 },
-    );
-    return mandates.items.length === 0;
-  } catch {
-    return false;
   }
 }

@@ -140,6 +140,18 @@ export type PublicIdentityService = {
     readonly subject: QCardSubject;
     readonly audience: CardAudience;
   }) => Promise<PublicCardDto | null>;
+  /**
+   * `cardForSubject` for many subjects of one type (mobile loaders, audit
+   * item 3): one read finds which have an active card, and only those are
+   * projected, a bounded few at a time. Absent from the map: no live card
+   * or not readable. The caller decides whether the reader may know of
+   * each subject at all, exactly as for `cardForSubject`.
+   */
+  readonly cardsForSubjects?: (input: {
+    readonly subjectType: QCardSubject["subjectType"];
+    readonly subjectIds: readonly string[];
+    readonly audience: CardAudience;
+  }) => Promise<ReadonlyMap<string, PublicCardDto>>;
   /** A QR short code: where it points, counted once (aggregate only). */
   readonly resolveCode: (
     code: string,
@@ -170,6 +182,11 @@ export type PublicIdentityService = {
 function dayOf(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
+
+/** The most subjects one `cardsForSubjects` call reads. */
+const CARDS_FOR_SUBJECTS_MAX = 50;
+/** Card projections in flight at once for one call. */
+const CARD_PROJECTIONS_AT_ONCE = 8;
 
 export function createPublicIdentityService(
   dependencies: PublicIdentityServiceDependencies,
@@ -518,6 +535,39 @@ export function createPublicIdentityService(
       if (active === null) return null;
       const found = await resolveHandle({ handle: active.handle, audience });
       return found !== null && found.kind === "CARD" ? found : null;
+    },
+
+    cardsForSubjects: async ({ subjectType, subjectIds, audience }) => {
+      const out = new Map<string, PublicCardDto>();
+      const ids = [...new Set(subjectIds)].slice(0, CARDS_FOR_SUBJECTS_MAX);
+      if (ids.length === 0) return out;
+      // One read for the many with no card at all (the common case), so
+      // only a live card costs a projection.
+      const carded = (await repository.findCards(sql, subjectType, ids))
+        .filter((card) => card.status === "ACTIVE")
+        .map((card) => card.subjectId);
+      for (let at = 0; at < carded.length; at += CARD_PROJECTIONS_AT_ONCE) {
+        const batch = carded.slice(at, at + CARD_PROJECTIONS_AT_ONCE);
+        const projected = await Promise.all(
+          batch.map(async (subjectId) => {
+            const active = await repository.findActiveForSubject(sql, {
+              subjectType,
+              subjectId,
+            });
+            if (active === null) return null;
+            const found = await resolveHandle({
+              handle: active.handle,
+              audience,
+            }).catch(() => null);
+            return found !== null && found.kind === "CARD" ? found : null;
+          }),
+        );
+        batch.forEach((subjectId, index) => {
+          const card = projected[index];
+          if (card !== null && card !== undefined) out.set(subjectId, card);
+        });
+      }
+      return out;
     },
 
     resolveCode: async (code) => {

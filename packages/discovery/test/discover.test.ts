@@ -394,3 +394,57 @@ describe("paging", () => {
     expect(whole.nextCursor).toBeNull();
   });
 });
+
+describe("findInvestors (mobile loaders, audit item 3)", () => {
+  const A = "bbbbbbbb-0000-4000-8000-00000000000a";
+  const B = "bbbbbbbb-0000-4000-8000-00000000000b";
+
+  it("reads many in one batch, one disclosure call, each with its slate reasons", async () => {
+    const batches: string[][] = [];
+    const decided: string[][] = [];
+    const deploying = investor(A, { deploymentState: "ACTIVELY_DEPLOYING" });
+    const service = createDiscoveryService({
+      repository: {
+        ...repository({}),
+        discoverableInvestor: () =>
+          Promise.reject(new Error("asked one at a time")),
+        discoverableInvestorsByIds: (_actor, ids) => {
+          batches.push([...ids]);
+          return Promise.resolve([deploying, investor(B)]);
+        },
+      },
+      disclosure: {
+        permitted: (_actor, resources) => {
+          decided.push(resources.map((resource) => resource.id));
+          return Promise.resolve(
+            resources.map((resource) => resource.id === A),
+          );
+        },
+      },
+    });
+    const found = await service.findInvestors?.(ACTOR, [A, B, A]);
+    expect(batches).toEqual([[A, B]]);
+    expect(decided).toEqual([[A, B]]);
+    // The one disclosure refuses is absent, never zeroed.
+    expect([...(found?.keys() ?? [])]).toEqual([A]);
+    expect(found?.get(A)?.reasons).toEqual([
+      ...declaredProfileFit(deploying).reasons,
+    ]);
+  });
+
+  it("a repository without the batch read is asked one id at a time", async () => {
+    const asked: string[] = [];
+    const service = createDiscoveryService({
+      repository: {
+        ...repository({}),
+        discoverableInvestor: (_actor, id) => {
+          asked.push(id);
+          return Promise.resolve(id === B ? investor(B) : null);
+        },
+      },
+    });
+    const found = await service.findInvestors?.(ACTOR, [A, B]);
+    expect(asked).toEqual([A, B]);
+    expect([...(found?.keys() ?? [])]).toEqual([B]);
+  });
+});

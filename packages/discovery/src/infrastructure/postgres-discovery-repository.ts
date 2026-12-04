@@ -55,6 +55,9 @@ const CompanyRow = z.object({
     .nullable(),
 });
 
+/** An id that cannot be a uuid is not asked for (it would fail the cast). */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
 const InvestorRow = z.object({
   id: z.string().uuid(),
   display_name: z.string(),
@@ -207,6 +210,34 @@ export function createPostgresDiscoveryRepository(options: {
                 or i.organisation_id <> ${ownOrganisation}::uuid)`;
       const parsed = InvestorRow.safeParse(rows[0]);
       return parsed.success ? toCandidateInvestor(parsed.data) : null;
+    },
+
+    discoverableInvestorsByIds: async (actor, investorOrganisationIds) => {
+      const ids = [
+        ...new Set(investorOrganisationIds.filter((id) => UUID.test(id))),
+      ];
+      if (ids.length === 0) return [];
+      const ownOrganisation = actor.organisationId ?? null;
+      const rows = await sql`
+        select i.id,
+               i.display_name,
+               i.investor_type,
+               i.website_url,
+               i.hq_country,
+               i.public_description,
+               i.deployment_state,
+               i.inbound_preference
+          from core.investor_organisations i
+         where i.id = any(${ids}::uuid[])
+           and i.marketplace_visibility = 'network_visible'
+           and (${ownOrganisation}::uuid is null
+                or i.organisation_id <> ${ownOrganisation}::uuid)`;
+      const candidates: CandidateInvestor[] = [];
+      for (const raw of rows) {
+        const parsed = InvestorRow.safeParse(raw);
+        if (parsed.success) candidates.push(toCandidateInvestor(parsed.data));
+      }
+      return candidates;
     },
 
     ownSide: async (actor) => {

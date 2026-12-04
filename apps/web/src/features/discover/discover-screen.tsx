@@ -12,12 +12,11 @@ import {
   investorTypeLabel,
 } from "@/features/investors/investor-labels";
 import {
-  dimensionMatches,
   focusLine,
+  focusOf,
   gateHref,
   looksForSentence,
-  publishedMandate,
-  reachOf,
+  matchMarks,
 } from "@/features/investors/published-focus";
 
 import type {
@@ -26,7 +25,6 @@ import type {
   DiscoveryNoteDto,
   DiscoveryReasonDto,
   InvestorGateFitDto,
-  PublicCardDto,
 } from "@capital-q/contracts";
 import { buttonClassName } from "@capital-q/ui/button";
 import { Building2, Globe, ICON_SIZE, Info } from "@capital-q/ui/icons";
@@ -198,20 +196,15 @@ export function DiscoverCompanies({
 export function DiscoverInvestors({
   items,
   notes,
-  gates = new Map(),
-  cards = new Map(),
   translate,
 }: {
   /** The reader's language, from the page. */
   readonly translate?: ((english: string) => string) | undefined;
+  /** Each with what they publish, composed by the API (audit item 3). */
   readonly items: readonly DiscoveredInvestorDto[];
   readonly notes: readonly DiscoveryNoteDto[];
-  /** Q.05: published gates checked for the founder's own company. */
-  readonly gates?: ReadonlyMap<string, InvestorGateFitDto>;
-  /** Each investor's Q Card as a participant reads it (what they publish). */
-  readonly cards?: ReadonlyMap<string, PublicCardDto | null>;
 }) {
-  const entries = directoryEntries(items, gates, cards);
+  const entries = directoryEntries(items);
   return (
     <div className="flex flex-col gap-4" data-qp-anchor="fdr.03.discover.list">
       <p className="cq-body text-(--cq-text-secondary)">
@@ -226,15 +219,19 @@ export function DiscoverInvestors({
 }
 
 /**
- * The directory's cards from what each investor publishes, in the
- * server's order. Exported so the design review (/dev/discovery-review)
- * builds its cards exactly as Discover does.
+ * The directory's cards from what each investor publishes (the API's
+ * `publishedFocus`, `gate`, `matches` and `reach`), in the server's
+ * order. Exported so the design review (/dev/discovery-review) builds its
+ * cards exactly as Discover does.
  */
 export function directoryEntries(
   items: readonly DiscoveredInvestorDto[],
-  gates: ReadonlyMap<string, InvestorGateFitDto>,
-  cards: ReadonlyMap<string, PublicCardDto | null>,
 ): DirectoryEntry[] {
+  const gates = new Map<string, InvestorGateFitDto>(
+    items.flatMap((item) =>
+      item.gate == null ? [] : [[item.investorOrganisationId, item.gate]],
+    ),
+  );
   // Q Pitch v6 (founder track): the three closest matches on what each
   // investor publishes, marked so the tour can light them in turn.
   const matches = closestMatches(
@@ -244,10 +241,8 @@ export function directoryEntries(
   // ADR 0023: each card opens a sheet with what they look for and the one
   // way to reach them. Order is the server's; nothing here ranks.
   return items.map((item) => {
-    const gate = gates.get(item.investorOrganisationId) ?? null;
-    const mandate = publishedMandate(
-      cards.get(item.investorOrganisationId) ?? null,
-    );
+    const gate = item.gate ?? null;
+    const mandate = focusOf(item.publishedFocus);
     const where =
       mandate.geographies.length > 0
         ? mandate.geographies.join(", ")
@@ -261,8 +256,8 @@ export function directoryEntries(
       focus: focusLine(mandate),
       looksFor: looksForSentence(mandate),
       cheque: mandate.cheque,
-      matches: dimensionMatches(gate, item.reasons, item.publishedFit),
-      reach: reachOf(item.inboundPreference, gate),
+      matches: matchMarks(item.matches),
+      reach: item.reach ?? "NOT_STATED",
       gateHref: gateHref(gate),
       where,
       anchor: matches.get(item.investorOrganisationId),

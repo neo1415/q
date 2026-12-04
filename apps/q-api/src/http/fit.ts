@@ -19,7 +19,7 @@ import {
 } from "@capital-q/contracts";
 import { FIT_CONFIG_CURRENT, type FitService } from "@capital-q/discovery";
 import { createCorrelationId } from "@capital-q/observability";
-import type { FitQViews } from "../composition/fit.js";
+import type { FitActiveMandate, FitQViews } from "../composition/fit.js";
 
 import {
   getActorContext,
@@ -43,6 +43,8 @@ import {
 export type FitRoutesDependencies = ActorContextDependencies & {
   readonly fit: FitService;
   readonly qViews: FitQViews;
+  /** Audit item 4: NO_MANDATE on /v1/fit/top. Absent: no `state` sent. */
+  readonly hasActiveMandate?: FitActiveMandate | undefined;
 };
 
 type Params = { readonly companyId?: string | undefined };
@@ -56,6 +58,18 @@ const EMPTY_COMPARISON = (computedAt: string): FitComparisonDto => ({
   leftOut: { outsideMandate: 0, notEnoughInformation: 0 },
   computedAt,
 });
+
+async function topState(
+  kind: "OK" | "NOT_INVESTOR" | "NO_MANDATE",
+  considered: number,
+  hasActiveMandate: () => Promise<boolean | null | undefined>,
+): Promise<"READY" | "NO_MANDATE" | undefined> {
+  if (kind === "NO_MANDATE") return "NO_MANDATE";
+  if (kind === "NOT_INVESTOR" || considered > 0) return "READY";
+  const active = await hasActiveMandate();
+  if (active === undefined) return undefined;
+  return active === false ? "NO_MANDATE" : "READY";
+}
 
 export function registerFitRoutes(
   app: FastifyInstance,
@@ -153,15 +167,26 @@ export function registerFitRoutes(
 
   app.get(FIT_TOP_PATH, { onRequest: withContext }, async (request, reply) => {
     const query = FitTopQuerySchema.safeParse(request.query ?? {});
+    const actor = getActorContext(request);
     const result = await dependencies.fit.top(
-      getActorContext(request),
+      actor,
       query.success ? query.data.limit : 3,
     );
     void reply.header("Cache-Control", "no-store");
-    return FitComparisonDtoSchema.parse(
+    const comparison =
       result.kind === "OK"
         ? result.comparison
-        : EMPTY_COMPARISON(new Date().toISOString()),
+        : EMPTY_COMPARISON(new Date().toISOString());
+    // Audit item 4 (was the web's shortlist rule): nothing considered and
+    // no active mandate is NO_MANDATE, not "no candidates". A mandate read
+    // that fails says nothing rather than guess.
+    const state = await topState(result.kind, comparison.considered, () =>
+      dependencies.hasActiveMandate === undefined
+        ? Promise.resolve(undefined)
+        : dependencies.hasActiveMandate(actor).catch(() => undefined),
+    );
+    return FitComparisonDtoSchema.parse(
+      state === undefined ? comparison : { ...comparison, state },
     );
   });
 }

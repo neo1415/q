@@ -7,6 +7,10 @@ import { StageCodeSchema } from "./companies.js";
 import { CompanyRaiseViewSchema } from "./company-raise.js";
 import { PitchSummaryDtoSchema } from "./media.js";
 import { PublicCardDtoSchema } from "./public-identity.js";
+import {
+  InvestorFounderViewFields,
+  SavedCompanyPreviewDtoSchema,
+} from "./discovery-reads.js";
 import { MoneySchema } from "../common/money.js";
 import {
   EvidenceStatusSchema,
@@ -508,6 +512,12 @@ export const DiscoveredInvestorDtoSchema = z
     reasons: z.array(DiscoveryReasonDtoSchema).max(8),
     /** QO-42; absent for a reader with no company of their own, or an older API. */
     publishedFit: PublishedFitDtoSchema.optional(),
+    /**
+     * Mobile loaders (audit item 3): their published focus, gate, the
+     * three dimension standings and how to reach them, composed on the
+     * server (discovery-reads.ts). Absent from an older API.
+     */
+    ...InvestorFounderViewFields,
   })
   .strict();
 export type DiscoveredInvestorDto = z.infer<typeof DiscoveredInvestorDtoSchema>;
@@ -552,7 +562,14 @@ export type DiscoveredInvestorCardDto = z.infer<
 >;
 
 export const DiscoveredInvestorProfileDtoSchema =
-  DiscoveredInvestorDtoSchema.omit({ reasons: true });
+  DiscoveredInvestorDtoSchema.omit({ reasons: true }).extend({
+    /**
+     * Discover's declared-profile reasons for this one investor (the same
+     * as its slate item's), so a client need not re-read the slate.
+     * Absent from an older API.
+     */
+    reasons: z.array(DiscoveryReasonDtoSchema).max(8).optional(),
+  });
 export type DiscoveredInvestorProfileDto = z.infer<
   typeof DiscoveredInvestorProfileDtoSchema
 >;
@@ -806,9 +823,13 @@ export type InteractionRecordedDto = z.infer<
   typeof InteractionRecordedDtoSchema
 >;
 
-/** The Saved section: identities only; the reader re-checks disclosure. */
+/** The Saved section: identities, then the rows the reader may still see. */
 export const SavedCompaniesDtoSchema = z
-  .object({ companyIds: z.array(UuidSchema).max(200) })
+  .object({
+    companyIds: z.array(UuidSchema).max(200),
+    /** In `companyIds` order, visible ones only. Absent from an older API. */
+    items: z.array(SavedCompanyPreviewDtoSchema).max(200).optional(),
+  })
   .strict();
 export type SavedCompaniesDto = z.infer<typeof SavedCompaniesDtoSchema>;
 

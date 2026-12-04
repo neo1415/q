@@ -16,6 +16,12 @@ import {
   type InvestorProfileReads,
 } from "@/features/investors/investor-profile";
 import { QSection } from "@/features/q/q-section";
+import {
+  investorDimensionMatches,
+  investorReachOf,
+  publishedFocusOf,
+  type DiscoveredInvestorDto,
+} from "@capital-q/contracts";
 
 import {
   BRIGHTFOLD,
@@ -272,7 +278,7 @@ async function ReviewView({
           <PageHeader title={t("Discover")} />
           <ReviewDirectory
             state={state as DirectoryState}
-            entries={directoryEntries(INVESTORS, GATES, CARDS)}
+            entries={directoryEntries(withPublished(INVESTORS))}
           />
         </PageContainer>
       );
@@ -353,4 +359,22 @@ function section(id: string, children: ReactNode) {
       </QSection>
     </PageContainer>
   );
+}
+
+/** The fixtures as the API composes them (audit item 3), by its own rules. */
+function withPublished(
+  items: readonly DiscoveredInvestorDto[],
+): DiscoveredInvestorDto[] {
+  return items.map((item) => {
+    const gate = GATES.get(item.investorOrganisationId) ?? null;
+    return {
+      ...item,
+      publishedFocus: publishedFocusOf(
+        CARDS.get(item.investorOrganisationId) ?? null,
+      ),
+      gate,
+      matches: investorDimensionMatches(gate, item.reasons, item.publishedFit),
+      reach: investorReachOf(item.inboundPreference, gate),
+    };
+  });
 }

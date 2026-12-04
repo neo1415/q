@@ -23,8 +23,8 @@ import {
   DiscoveredInvestorPhotoDtoSchema,
   DISCOVERY_INVESTOR_CARD_PATH,
   DiscoveredInvestorCardDtoSchema,
+  type InvestorGateFitDto,
   type PublicCardDto,
-  type PublishedFitDto,
   type YourCompanyLabel,
   type YourCompanyPitchItemDto,
   type FeedCompanySummaryDto,
@@ -44,15 +44,13 @@ import {
 import { namedImageKey, type NamedImages } from "@capital-q/public-identity";
 import type { ActorContext } from "@capital-q/security";
 
-import {
-  publishedFitOf,
-  type FounderFacts,
-} from "@capital-q/investor-onboarding";
+import type { FounderFacts } from "@capital-q/investor-onboarding";
 import {
   getActorContext,
   requireActorContextHook,
   type ActorContextDependencies,
 } from "../security/actor-context.js";
+import { investorFounderViews } from "./investor-founder-view.js";
 import { photoLookup, type NamedPhotos } from "./named-photos.js";
 
 /**
@@ -160,10 +158,27 @@ export type DiscoveryRoutesDependencies = ActorContextDependencies & {
    */
   readonly founderFacts?:
     ((actor: ActorContext) => Promise<FounderFacts | null>) | undefined;
+  /**
+   * Many investors' live cards at the participant audience in one call
+   * (mobile loaders, audit item 3). Absent: `investorCard` one at a time.
+   */
+  readonly investorCards?:
+    | ((
+        investorOrganisationIds: readonly string[],
+      ) => Promise<ReadonlyMap<string, PublicCardDto>>)
+    | undefined;
+  /**
+   * Q.05: published gates checked for the reader's OWN company, one batch
+   * per page, asked only for investors already found visible. Absent: no
+   * gate is sent.
+   */
+  readonly investorGates?:
+    | ((
+        actor: ActorContext,
+        investorOrganisationIds: readonly string[],
+      ) => Promise<readonly InvestorGateFitDto[]>)
+    | undefined;
 };
-
-/** Card reads at once for one slate page (each is a projection read). */
-const CARD_READS_AT_ONCE = 8;
 
 /**
  * Whether this viewer may play this pitch: the media service's own
@@ -632,37 +647,14 @@ export function registerDiscoveryRoutes(
     }
   };
 
-  // QO-42: each investor's published card against the founder's own
-  // company, only for investors this slate already returned to them.
-  const publishedFits = async (
-    actor: ActorContext,
-    investorOrganisationIds: readonly string[],
-  ): Promise<ReadonlyMap<string, PublishedFitDto>> => {
-    const { founderFacts, investorCard } = dependencies;
-    if (
-      founderFacts === undefined ||
-      investorCard === undefined ||
-      investorOrganisationIds.length === 0
-    ) {
-      return new Map();
-    }
-    const founder = await founderFacts(actor).catch(() => null);
-    if (founder === null) return new Map();
-    const fits = new Map<string, PublishedFitDto>();
-    for (
-      let at = 0;
-      at < investorOrganisationIds.length;
-      at += CARD_READS_AT_ONCE
-    ) {
-      const ids = investorOrganisationIds.slice(at, at + CARD_READS_AT_ONCE);
-      const cards = await Promise.all(
-        ids.map((id) => investorCard(id).catch(() => null)),
-      );
-      ids.forEach((id, index) => {
-        fits.set(id, publishedFitOf(cards[index] ?? null, founder));
-      });
-    }
-    return fits;
+  // QO-42 and audit item 3: what each investor publishes (card, gate)
+  // against the founder's own company, only for investors the discovery
+  // service already returned to them.
+  const viewPorts = {
+    investorCards: dependencies.investorCards,
+    investorCard: dependencies.investorCard,
+    investorGates: dependencies.investorGates,
+    founderFacts: dependencies.founderFacts,
   };
 
   app.get(
@@ -676,19 +668,13 @@ export function registerDiscoveryRoutes(
         limit: page.limit,
         cursor: page.cursor,
       });
-      const fits = await publishedFits(
-        actor,
-        slate.items.map((item) => item.investorOrganisationId),
-      );
+      const views = await investorFounderViews(viewPorts, actor, slate.items);
       const items = await Promise.all(
-        slate.items.map(async ({ rank: _rank, ...item }) => {
-          const publishedFit = fits.get(item.investorOrganisationId);
-          return {
-            ...item,
-            ...(await imagesOf(item.investorOrganisationId)),
-            ...(publishedFit === undefined ? {} : { publishedFit }),
-          };
-        }),
+        slate.items.map(async ({ rank: _rank, ...item }) => ({
+          ...item,
+          ...(await imagesOf(item.investorOrganisationId)),
+          ...views.get(item.investorOrganisationId),
+        })),
       );
       void reply.header("Cache-Control", "no-store");
       return DiscoveryInvestorSlateDtoSchema.parse({
@@ -708,12 +694,20 @@ export function registerDiscoveryRoutes(
     async (request, reply) => {
       const raw = (request.params as { investorOrganisationId?: unknown })
         .investorOrganisationId;
-      const investor = await service.findInvestor(
-        getActorContext(request),
-        typeof raw === "string" ? raw : "",
-      );
+      const id = typeof raw === "string" ? raw : "";
+      const actor = getActorContext(request);
+      // The same visibility read as before; with reasons when the service
+      // can give them (the slate item's own), so a client need not re-read
+      // the slate for one investor (audit item 3).
+      const many = service.findInvestors;
+      const withReasons =
+        many === undefined ? null : ((await many(actor, [id])).get(id) ?? null);
+      const found =
+        many === undefined
+          ? await service.findInvestor(actor, id)
+          : withReasons;
       void reply.header("Cache-Control", "no-store");
-      if (investor === null) {
+      if (found === null) {
         const problem = createProblemDetails({
           code: "RESOURCE_NOT_FOUND",
           requestId: request.id,
@@ -723,9 +717,13 @@ export function registerDiscoveryRoutes(
           .type(PROBLEM_CONTENT_TYPE)
           .send(problem);
       }
+      const views = await investorFounderViews(viewPorts, actor, [
+        { ...found, reasons: withReasons?.reasons ?? [] },
+      ]);
       return DiscoveredInvestorProfileDtoSchema.parse({
-        ...investor,
-        ...(await imagesOf(investor.investorOrganisationId)),
+        ...found,
+        ...(await imagesOf(found.investorOrganisationId)),
+        ...views.get(found.investorOrganisationId),
       });
     },
   );

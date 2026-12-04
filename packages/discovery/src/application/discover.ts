@@ -74,6 +74,16 @@ export type DiscoveryService = {
     actor: ActorContext,
     investorOrganisationId: string,
   ) => Promise<Omit<DiscoveredInvestor, "rank" | "reasons"> | null>;
+  /**
+   * Many investors as a founder may see them, each with Discover's
+   * declared-profile reasons (the same reasons its slate item carries):
+   * one read and one disclosure decision batch, not one per id. Absent
+   * from the map: not visible, or not one at all (no difference).
+   */
+  readonly findInvestors?: (
+    actor: ActorContext,
+    investorOrganisationIds: readonly string[],
+  ) => Promise<ReadonlyMap<string, Omit<DiscoveredInvestor, "rank">>>;
 };
 
 function boundedLimit(limit: number | undefined): number {
@@ -123,6 +133,37 @@ export function createDiscoveryService(
         (item) => item.investorOrganisationId,
       );
       return visible ?? null;
+    },
+
+    findInvestors: async (actor, investorOrganisationIds) => {
+      const ids = [...new Set(investorOrganisationIds)].slice(
+        0,
+        DISCOVERY_LIMIT_MAX,
+      );
+      if (ids.length === 0) return new Map();
+      const candidates =
+        repository.discoverableInvestorsByIds === undefined
+          ? (
+              await Promise.all(
+                ids.map((id) => repository.discoverableInvestor(actor, id)),
+              )
+            ).filter((candidate) => candidate !== null)
+          : await repository.discoverableInvestorsByIds(actor, ids);
+      const visible = await permitted(
+        actor,
+        candidates,
+        "investor_organisation",
+        (item) => item.investorOrganisationId,
+      );
+      return new Map(
+        visible.map((candidate) => [
+          candidate.investorOrganisationId,
+          {
+            ...candidate,
+            reasons: [...declaredProfileFit(candidate).reasons],
+          },
+        ]),
+      );
     },
 
     discoverCompanies: async (query) => {

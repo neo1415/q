@@ -52,6 +52,10 @@ import {
 import { readinessProbes, requestDatabase } from "./request-database.js";
 import { composeGateqInterviews } from "./composition/gateq-interviews.js";
 import {
+  founderFactsReader,
+  savedCompanyPreviews,
+} from "./composition/discovery-reads.js";
+import {
   CorrelationIdSchema,
   type AdminUsageDto,
   NO_RAISE_VIEW,
@@ -2772,25 +2776,17 @@ const { app, logger } = createApp(config, security, {
     interactions,
     // QO-42: the reader's own company as GateQ qualifies it, beside what
     // each investor publishes on their card (never their mandate).
-    founderFacts: async (actor) => {
-      if (actor.organisationId === undefined) return null;
-      const company = await companyQuery.findOrganisationCompany?.(
-        actor.tenantId,
-        actor.organisationId,
-      );
-      if (company == null) return null;
-      const projection = await gateqCompanyProjection.projectionFor({
-        tenantId: actor.tenantId,
-        companyId: company.id,
-      });
-      return projection === null
-        ? null
-        : {
-            stageCode: projection.currentStageCode,
-            headquartersCountry: projection.headquartersCountry,
-            classifications: projection.classifications,
-          };
-    },
+    founderFacts: founderFactsReader({
+      findOrganisationCompany: companyQuery.findOrganisationCompany,
+      projectionFor: (input) => gateqCompanyProjection.projectionFor(input),
+    }),
+    // Audit item 4: Saved and Passed as rows, one batch per list.
+    savedPreviews: savedCompanyPreviews({
+      findCanonicalCompanyProfiles: async (ids) =>
+        (await disclosurePorts.companies.findCanonicalCompanyProfiles?.(ids)) ??
+        [],
+      disclosure,
+    }),
     // The feed's one batched pitch read per page (CQ-MEDIA-012), through
     // the Media context's port: discovery never touches media tables.
     pitches: discoverablePitches,

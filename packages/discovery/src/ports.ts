@@ -66,6 +66,15 @@ export type DiscoveryRepository = {
     actor: ActorContext,
     investorOrganisationId: string,
   ) => Promise<CandidateInvestor | null>;
+  /**
+   * Many network-visible investors by id in one read, none the actor's
+   * own; an id that is not one is simply absent. Optional: a repository
+   * without it is asked one id at a time.
+   */
+  readonly discoverableInvestorsByIds?: (
+    actor: ActorContext,
+    investorOrganisationIds: readonly string[],
+  ) => Promise<readonly CandidateInvestor[]>;
   /** The actor's own active mandate, if they have one. */
   readonly ownActiveMandate: (
     actor: ActorContext,

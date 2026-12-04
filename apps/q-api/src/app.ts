@@ -230,7 +230,9 @@ export type QApiModules = {
   readonly recommendationExplanations?:
     RecommendationExplanationRoutesDependencies["explanations"] | undefined;
   /** MATCH block (ADR 0052): fit with the reader's own mandate, and Q's view. */
-  readonly fit?: Pick<FitRoutesDependencies, "fit" | "qViews"> | undefined;
+  readonly fit?:
+    | Pick<FitRoutesDependencies, "fit" | "qViews" | "hasActiveMandate">
+    | undefined;
   /** Investor promises (2026-10-07): compare picked companies; thesis reading. */
   readonly thesis?: InvestorPromiseRoutesDependencies["thesis"] | undefined;
   /** What Q remembers about the person, for them to read and correct. */
@@ -645,6 +647,7 @@ export function createApp(
       resolver: security.resolver,
       fit: modules.fit.fit,
       qViews: modules.fit.qViews,
+      hasActiveMandate: modules.fit.hasActiveMandate,
     });
     // Q.10 / Q.02: the same reads as fit_compare and thesis_reading.
     if (modules.thesis !== undefined) {
