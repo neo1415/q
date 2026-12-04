@@ -853,6 +853,8 @@ export const UI_TEXT_SOURCE: readonly string[] = [
   "Changed who can see the deck",
   "Changes",
   "Changes are kept in the round's history, with what they replaced.",
+  "Changes ask you to confirm it's you",
+  "Changes, exports and opened records are recorded",
   "Chapters",
   "Chapters come once the video is ready and Q has read it.",
   "Chart",

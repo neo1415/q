@@ -34,6 +34,9 @@ export const ADMIN_AR: Readonly<Record<string, string>> = {
   Excel: "Excel",
   JSON: "JSON",
   "Sign-ups": "التسجيلات",
+  "Changes ask you to confirm it's you": "تطلب التغييرات تأكيد هويتك",
+  "Changes, exports and opened records are recorded":
+    "تُسجَّل التغييرات والتصديرات والسجلات المفتوحة",
   "System health": "سلامة النظام",
   "Recent operator activity": "نشاط المشغّلين الأخير",
   "Not ready": "غير جاهز",
