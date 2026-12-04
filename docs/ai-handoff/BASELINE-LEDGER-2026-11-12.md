@@ -1104,3 +1104,16 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
   - **NOT applied:** migration `20261231600300` (`grant cq_app to postgres with inherit false, set true`). The Supabase management token returns 401 (rotated?). Shadow cannot be switched on until it is applied: then set `DATABASE_RLS_CLAIMS=on`, `DATABASE_RLS_SHADOW=workspace` on api and q-api.
   - **Sycophancy eval:** runner `packages/q-evals/src/dev/sycophancy-live.ts` (0ac16f5bb). NOT RUN: no Anthropic key reaches this session (DECISIONS 68: evals on Claude only).
   - **Owner voice session 26 Nov 10:44–10:55 UTC (logs):** follow-ups from context 5–8 s; action / advice / own-records turns 13–21 s on the deep or retrieval path; "context follow-up call failed" warnings are the intended cancel of the early follow-up (mislabelled); pictures fail (Serper/Brave out of credit); workers EVIDENCE_SYNTHESIS refused twice (`paragraphs.2:too_small`). Fixes proposed, awaiting the owner.
+- **59aae8c7a deployed 12:18 UTC on 4 Dec** (gate PASS 12:18:21Z; rollback point `5c7cda4ea`). Migration `20261231600600_communication_push_devices` was applied before the deploy (hosted 321, none pending).
+  - **Shipped:**
+    - the spoken fast lane (voice ACT/ADVISE turns keep web search as a tool rather than a pre-search);
+    - the admin console exports (`exports.read`);
+    - mobile phase 1 (server half);
+    - mobile phase 2: the q-api arrival briefing, the voice-live contracts, push device registration and the OpenAPI snapshot.
+  - **Fixed (found by the gate):** a stale, disputed fact's source line passed 200 characters and broke company-analyst v38 rendering. `factSourceLabel` now always fits and keeps its warnings.
+  - **Live:**
+    - arrival briefing as Savanna and Thames: 200, nine sources read, cold 4.2 s, warm 1.4 s; an extra field gets 422; no token gets 401;
+    - push devices: 201, token never returned, delete 204, another person's device 404;
+    - four routes load at 200;
+    - one typed Q turn: first text 2.7 s.
+  - **Next batch** (branch `batch-b12-mobile`, in progress): B12 interview options (its PUT is becoming an app action; migration 600400 goes before the deploy), the web arrival thin caller, and the web half of mobile phase 1.
