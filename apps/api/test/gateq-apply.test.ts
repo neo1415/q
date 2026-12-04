@@ -5,6 +5,7 @@ import { parseApiConfig } from "@capital-q/config/api";
 import {
   GATEQ_APPLY_SESSION_PATH,
   GATEQ_APPLY_START_PATH,
+  GATEQ_APPLY_VISITOR_HEADER,
   GATEQ_APPLY_SUBMIT_PATH,
   GATEQ_APPLY_TURN_PATH,
   GATEQ_TURN_MAX_CHARS,
@@ -21,6 +22,7 @@ import {
 } from "@capital-q/gateq-intake";
 
 import { createApp, type ApiSecurityDependencies } from "../src/app.js";
+import { visitorKeyOf } from "../src/http/gateq-apply.js";
 
 /**
  * `/v1/gateq/apply` over HTTP (CQ-GATE-002R §2–§5, §23).
@@ -584,5 +586,77 @@ describe("consent (P7): nothing reaches the investor without the founder's Share
     }
     // No submission, so nothing in the organisation's inbox.
     expect(recorded.submits).toEqual([]);
+  });
+});
+
+describe("the per-visitor start limit (moved from the web, mobile logic 2026-12-04)", () => {
+  const startAs = (
+    app: ReturnType<typeof buildApp>["app"],
+    remoteAddress: string,
+    visitor?: string,
+  ) =>
+    app.inject({
+      method: "POST",
+      url: GATEQ_APPLY_START_PATH,
+      remoteAddress,
+      ...(visitor === undefined
+        ? {}
+        : { headers: { [GATEQ_APPLY_VISITOR_HEADER]: visitor } }),
+      payload: { gatewayPublicId: PUBLIC_ID },
+    });
+
+  it("counts a direct caller by its own address; another visitor is unaffected", async () => {
+    const { app, recorded } = buildApp({ throttle: createGuestThrottle() });
+    for (let i = 0; i < GATEQ_GUEST_QUOTAS.VISITOR_START.limit; i += 1) {
+      expect((await startAs(app, "203.0.113.7")).statusCode).toBe(201);
+    }
+    const limited = await startAs(app, "203.0.113.7");
+    expect(limited.statusCode).toBe(429);
+    expect((await startAs(app, "198.51.100.4")).statusCode).toBe(201);
+    expect(recorded.starts).toHaveLength(
+      GATEQ_GUEST_QUOTAS.VISITOR_START.limit + 1,
+    );
+  });
+
+  it("an internet caller cannot pick its own bucket with the visitor header", async () => {
+    const { app } = buildApp({ throttle: createGuestThrottle() });
+    for (let i = 0; i < GATEQ_GUEST_QUOTAS.VISITOR_START.limit; i += 1) {
+      const fresh = `192.0.2.${i + 10}`;
+      expect((await startAs(app, "203.0.113.9", fresh)).statusCode).toBe(201);
+    }
+    expect((await startAs(app, "203.0.113.9", "192.0.2.99")).statusCode).toBe(
+      429,
+    );
+  });
+
+  it("the web server on the private network names each visitor it starts for", async () => {
+    const { app } = buildApp({ throttle: createGuestThrottle() });
+    for (let i = 0; i < GATEQ_GUEST_QUOTAS.VISITOR_START.limit; i += 1) {
+      expect((await startAs(app, "10.0.0.5", "203.0.113.20")).statusCode).toBe(
+        201,
+      );
+    }
+    expect((await startAs(app, "10.0.0.5", "203.0.113.20")).statusCode).toBe(
+      429,
+    );
+    expect((await startAs(app, "10.0.0.5", "203.0.113.21")).statusCode).toBe(
+      201,
+    );
+  });
+
+  it("the key is a digest, never the address", () => {
+    const key = visitorKeyOf({
+      headers: {},
+      ip: "203.0.113.7",
+    } as unknown as Parameters<typeof visitorKeyOf>[0]);
+    expect(key).toMatch(/^visitor:[0-9a-f]{64}$/u);
+    expect(key).not.toContain("203.0.113.7");
+    // A private caller that names nobody is not counted per visitor.
+    expect(
+      visitorKeyOf({
+        headers: {},
+        ip: "10.0.0.5",
+      } as unknown as Parameters<typeof visitorKeyOf>[0]),
+    ).toBeNull();
   });
 });

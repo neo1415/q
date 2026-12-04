@@ -20,6 +20,15 @@ import { VideoAllowanceDtoSchema } from "../common/video-allowance.js";
  */
 
 export const GATEQ_APPLY_START_PATH = "/v1/gateq/apply" as const;
+/**
+ * The visitor a start is counted against (mobile logic, audit 2026-12-04).
+ * The API keeps the per-visitor start limit: a direct caller (a mobile app,
+ * a browser) is counted by its own address. Capital Q's web server, which
+ * starts on an anonymous visitor's behalf from the private network, names
+ * the visitor's address here; the API reads it only from a private-network
+ * caller, so nobody on the internet can choose their own bucket with it.
+ */
+export const GATEQ_APPLY_VISITOR_HEADER = "x-cq-visitor-address" as const;
 export const GATEQ_APPLY_SESSION_PATH = "/v1/gateq/apply/session" as const;
 export const GATEQ_APPLY_TURN_PATH = "/v1/gateq/apply/turn" as const;
 export const GATEQ_APPLY_SUBMIT_PATH = "/v1/gateq/apply/submit" as const;

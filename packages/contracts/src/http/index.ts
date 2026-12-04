@@ -1009,6 +1009,7 @@ export {
   ApplicationTurnResponseSchema,
   GATEQ_APPLY_SESSION_PATH,
   GATEQ_APPLY_START_PATH,
+  GATEQ_APPLY_VISITOR_HEADER,
   GATEQ_APPLY_SUBMIT_PATH,
   GATEQ_APPLY_TURN_PATH,
   GATEQ_SESSION_HEADER,
@@ -1561,6 +1562,7 @@ export {
 } from "./admin.js";
 // B12: GateQ interview options and the applicant's interview modes.
 export * from "./gateq-interview.js";
+export * from "./gateq-own-gateway.js";
 // AUTO block: Web Push, app push devices and notification settings (ADR 0030).
 export * from "./push.js";
 // end AUTO block

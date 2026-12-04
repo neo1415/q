@@ -1,5 +1,7 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+
 import { z } from "zod";
 
 import {
@@ -24,11 +26,9 @@ import {
   confirmClaimCode,
   completeClaimEvidence,
   requestClaimEvidenceUpload,
-  draftGatewayVersion,
   getGatewayInterviewOptions,
   getGatewayPolicy,
-  publishGatewayVersion,
-  setGatewayInterviewOptions,
+  publishGatewayInterviewOptions,
 } from "@capital-q/api-client";
 import {
   ClaimEvidenceUploadRequestSchema,
@@ -553,10 +553,10 @@ export async function interviewOptionsAction(
 }
 
 /**
- * B12: change the options. Like the rules, the change is a new version:
- * a draft of exactly what is published now, with the new options, then
- * published (both by the API's own checks: an admin, and the options
- * valid — typing always on, the default one of those allowed).
+ * B12: change the options. Like the rules, the change is a new version; the
+ * API does all of it (`gateway.interview_options.publish`): a draft of
+ * exactly what is published now, with the new options, then published, by
+ * its own checks (an admin, and the options valid).
  */
 export async function saveInterviewOptionsAction(
   gatewayId: string,
@@ -573,23 +573,14 @@ export async function saveInterviewOptionsAction(
   if (session === null)
     return { ok: false, message: "Sign in again to carry on." };
   try {
-    const policy = await getGatewayPolicy(session, gatewayId);
-    const draft = await draftGatewayVersion(session, gatewayId, {
-      inboundMode: policy.version.inboundMode,
-      publicTitle: policy.version.publicTitle,
-      publicDescription: policy.version.publicDescription,
-      criteria: policy.criteria.map((criterion) => ({
-        position: criterion.position,
-        requiredness: criterion.requiredness,
-        label: criterion.label,
-        config: criterion.config,
-      })),
-    });
-    await setGatewayInterviewOptions(session, gatewayId, draft.id, parsed.data);
-    await publishGatewayVersion(session, gatewayId, draft.id);
     return {
       ok: true,
-      value: await getGatewayInterviewOptions(session, gatewayId, draft.id),
+      value: await publishGatewayInterviewOptions(
+        session,
+        gatewayId,
+        parsed.data,
+        randomUUID(),
+      ),
     };
   } catch {
     return {

@@ -57,6 +57,14 @@ export const GATEQ_GUEST_OPERATIONS = [
    */
   "START",
   /**
+   * Opening a new application, charged to one visitor (mobile logic, audit
+   * 2026-12-04; formerly kept in the web process). START bounds a gateway;
+   * this keeps one visitor on someone's website from spending that ceiling
+   * for everyone. Keyed on a digest of the visitor's address (or, signed
+   * in, of the person), never the address itself.
+   */
+  "VISITOR_START",
+  /**
    * GateQ slice 1: saving the contact sends an email, so it is the tight
    * one; a script must not turn the door into a mail cannon.
    */
@@ -92,6 +100,7 @@ export const GATEQ_GUEST_QUOTAS: Readonly<
   SUBMIT: { limit: 5, windowMs: 10 * 60_000 },
   UPLOAD: { limit: 10, windowMs: 10 * 60_000 },
   START: { limit: 60, windowMs: 10 * 60_000 },
+  VISITOR_START: { limit: 8, windowMs: 10 * 60_000 },
   CONTACT: { limit: 5, windowMs: 10 * 60_000 },
   CONTACT_CONFIRM: { limit: 15, windowMs: 10 * 60_000 },
   TRANSCRIPT: { limit: 120, windowMs: 10 * 60_000 },

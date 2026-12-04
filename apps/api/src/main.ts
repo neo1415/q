@@ -30,6 +30,7 @@ import {
   createApplicationRelationshipJoin,
 } from "./gateq/application-materials.js";
 import { sharedDocumentsPort } from "./gateq/inbox.js";
+import { createGateqOwnGatewayPort } from "./gateq/own-gateway.js";
 import { loadApiConfig } from "@capital-q/config/api";
 import { loadDatabaseConfig } from "@capital-q/config/database";
 import { loadGoogleWorkspaceConfig } from "@capital-q/config/google-workspace";
@@ -693,16 +694,15 @@ const gateqCompanyProjection = createGateQCompanyProjectionPort({
   reference: createPostgresTaxonomyReferenceRepository(),
   capital: createPostgresCapitalObjectiveQueryPort({ sql: database.sql }),
 });
+const gateqOrganisations = createGateQOrganisationDisplayPort({
+  investors: createPostgresInvestorOrganisationQueryPort({ sql: database.sql }),
+});
 const gateq = createGateQService({
   gateways: gateqGateways,
   versions: gateqVersions,
   policies: createPostgresGatewayPolicyPort({ sql: database.sql }),
   companies: gateqCompanyProjection,
-  organisations: createGateQOrganisationDisplayPort({
-    investors: createPostgresInvestorOrganisationQueryPort({
-      sql: database.sql,
-    }),
-  }),
+  organisations: gateqOrganisations,
   authorization,
   transactions: database.transactions,
   audit,
@@ -2711,6 +2711,9 @@ const deal = createDealCloseService({
 // BILLING block (ADR 0034): plans and usage, the fee ledger, and Stripe
 // when (and only when) the founder has configured both secrets.
 const entitlements = createEntitlementService({ sql: database.sql });
+const ownInvestorOrganisationIdOf = async (actor: ActorContext) =>
+  (await slates.eligibilityPorts.investorSubject.investorOrganisationFor(actor))
+    ?.investorOrganisationId ?? null;
 const billingAccounts = createBillingAccounts({
   sql: database.sql,
   transactions: database.transactions,
@@ -3356,12 +3359,14 @@ const { app, logger } = createApp(config, security, {
   gateqGatewayAdmin: gatewayAdminActionsPort({
     admin: gateqAdmin,
     listGateways: (command) => gateq.listGateways(command),
-    ownInvestorOrganisationId: async (actor) =>
-      (
-        await slates.eligibilityPorts.investorSubject.investorOrganisationFor(
-          actor,
-        )
-      )?.investorOrganisationId ?? null,
+    ownInvestorOrganisationId: ownInvestorOrganisationIdOf,
+  }),
+  // Mobile logic (2026-12-04): open the gateway, publish its rules, whole.
+  gateqOwnGateway: createGateqOwnGatewayPort({
+    gateq,
+    ownInvestorOrganisationId: ownInvestorOrganisationIdOf,
+    displayNameFor: (query) => gateqOrganisations.displayNameFor(query),
+    entitlements,
   }),
   gateqVideo: gateqInterviews && { video: gateqInterviews.video },
   gateqVoice: gateqInterviews && { voice: gateqInterviews.voice },
@@ -3375,7 +3380,12 @@ const { app, logger } = createApp(config, security, {
     gateqApply === undefined
       ? undefined
       : async ({ actor, gatewayPublicId, mode, reopenOnly }) => {
+          // The per-visitor start limit, for a signed-in founder their own.
           if (
+            !(await gateqApply.throttle.charge({
+              sessionId: `person:${actor.userId}`,
+              operation: "VISITOR_START",
+            })) ||
             !(await gateqApply.throttle.charge({
               sessionId: `start:${gatewayPublicId}`,
               operation: "START",

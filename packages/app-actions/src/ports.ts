@@ -66,6 +66,7 @@ import type {
   GateQPolicyExtractionPort,
   GateqGatewayAdminPort,
   GateqInterviewOptionsPort,
+  GateqOwnGatewayPort,
 } from "./actions/gateq.js";
 import type { GateqInboxPort } from "./actions/gateq-inbox.js";
 import type {
@@ -103,6 +104,8 @@ export type AppActionPorts = {
   readonly gateqGatewayAdmin?: GateqGatewayAdminPort | undefined;
   /** B12: a draft gateway version's interview options. */
   readonly gateqInterviewOptions?: GateqInterviewOptionsPort | undefined;
+  /** Their organisation's own gateway, opened and its rules published. */
+  readonly gateqOwnGateway?: GateqOwnGatewayPort | undefined;
   /** F4: an investor organisation's GateQ inbox (gateq-intake's inbox service). */
   readonly gateqInbox?: GateqInboxPort | undefined;
   /** F3: a claim to own, or a request to join, a canonical company. */

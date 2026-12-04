@@ -47,33 +47,16 @@ import { effectiveLocale } from "@capital-q/q-core";
 import { resolveQStanding } from "@/features/q/context";
 
 /**
- * Starts per visitor, on this instance (P7). The API caps starts per
- * gateway; this keeps one visitor on someone's website from spending that
- * ceiling for everyone. The address comes from the platform's own
- * forwarding header (Vercel sets it; a client cannot), and is only ever a
- * map key in memory: never logged, stored or sent on.
+ * The visitor this server starts for (P7). The per-visitor start limit is
+ * the API's (mobile logic, audit 2026-12-04): this only names the visitor,
+ * from the platform edge's own forwarding entry (the right-most one, which a
+ * client cannot write), and the API reads it only from the private network.
+ * Never logged or stored here.
  */
-const VISITOR_STARTS = new Map<string, { count: number; resetAt: number }>();
-const VISITOR_START_LIMIT = 8;
-const VISITOR_WINDOW_MS = 10 * 60_000;
-
-async function visitorMayStart(): Promise<boolean> {
+async function visitorAddress(): Promise<string | undefined> {
   const forwarded = (await headers()).get("x-forwarded-for") ?? "";
-  const visitor = forwarded.split(",")[0]?.trim() ?? "";
-  if (visitor === "") return true;
-  const now = Date.now();
-  if (VISITOR_STARTS.size > 10_000) {
-    for (const [key, bucket] of VISITOR_STARTS) {
-      if (bucket.resetAt <= now) VISITOR_STARTS.delete(key);
-    }
-  }
-  const bucket = VISITOR_STARTS.get(visitor);
-  if (bucket === undefined || bucket.resetAt <= now) {
-    VISITOR_STARTS.set(visitor, { count: 1, resetAt: now + VISITOR_WINDOW_MS });
-    return true;
-  }
-  bucket.count += 1;
-  return bucket.count <= VISITOR_START_LIMIT;
+  const visitor = forwarded.split(",").at(-1)?.trim() ?? "";
+  return visitor === "" || visitor.length > 64 ? undefined : visitor;
 }
 
 /**
@@ -157,9 +140,10 @@ export async function startApplicationAction(
   const id = PublicId.safeParse(publicId);
   const url = base();
   if (!id.success || url === null) return { ok: false, message: "Not found." };
-  if (!(await visitorMayStart())) return RATE_LIMITED;
   try {
-    const started = await startApplication(url, id.data);
+    const started = await startApplication(url, id.data, undefined, {
+      visitorAddress: await visitorAddress(),
+    });
     return {
       ok: true,
       sessionToken: started.sessionToken,
@@ -282,7 +266,6 @@ export async function startFormAction(
   const id = PublicId.safeParse(publicId);
   const url = base();
   if (!id.success || url === null) return { ok: false, message: "Not found." };
-  if (!(await visitorMayStart())) return RATE_LIMITED;
   try {
     // Signed in: their own unsent draft here is reopened (live D5), so a
     // visit never leaves another empty draft behind. `reopenOnly` (a page
@@ -292,7 +275,9 @@ export async function startFormAction(
       return { ok: false, message: "Not found." };
     const started =
       account === null
-        ? await startApplication(url, id.data, "form")
+        ? await startApplication(url, id.data, "form", {
+            visitorAddress: await visitorAddress(),
+          })
         : await startAccountApplication(account, id.data, "form", {
             reopenOnly: options.reopenOnly === true,
           });
