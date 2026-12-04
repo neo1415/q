@@ -1189,3 +1189,24 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - `/home`, `/gateq`, `/discover`, `/relationships` and `/work` load at 200.
   - **Not exercised live:** the visitor start limit (it would create applications), and real FCM/APNs sends (no credentials yet).
   - **Account note:** `scripts/handoff/live/browser/who.mjs` `halyard` resolves to a founder whose email is on gmail.com, although it is marked fictional. It was not used; Wardora's fictional-domain founder was used instead.
+- **82d242d23 deployed 22:40 UTC on 4 Dec** (gate PASS 22:40:08Z; rollback point `439d1499f`; no migrations).
+  - **Shipped (P1 page loaders):**
+    - Home's greeting, starters and briefing as a `home` block on q-api `POST /v1/q/arrival/briefing` (`home.only` skips the arrival reads);
+    - `arrival` on `GET /v1/q/me/context`;
+    - the sign-up name copied once by `POST /v1/me/signup-name` (`person.name.adopt_signup`: only an empty name, never overwritten; no longer written during render);
+    - a founder's investor facts (published focus, gate, matches, reach) on `GET /v1/discovery/investors`, `/:id` (plus `reasons`, `publishedFit`) and incoming-interest items, batched server-side (was up to 50 reads per page);
+    - preview rows on `GET /v1/discovery/saved`, and `state` on q-api `GET /v1/fit/top`.
+  - **Three gate runs before the pass:**
+    - d2cebbe51 failed the first-load bundle budget. Browser code took Discover's filter helpers from `contracts/http/discovery.ts`, which now imports the investor-reads schemas. Fix: the helpers moved to `discover-filters.ts`.
+    - b4995de79 failed on a stale bundle. The gate's `turbo run build --only` cache key ignores dependency packages, so it replayed the previous web build. Fix: `scripts/ci-local.sh` runs the app build and typecheck with `--force`.
+  - **Live, using Savanna and the fictional Wardora founder (nothing written):**
+    - Home greeting: 200 `HOME_ONLY`, `RETURNING`;
+    - founder briefing: 200;
+    - me/context: 200 `arrival: HOME`; unknown query key 422;
+    - signup-name with an empty body: 422;
+    - investors: 200, 20 items carrying `publishedFocus`, `matches` and `reach`; profile has `reasons` and `publishedFit`; unknown investor 404;
+    - incoming interest: the founder's own 200; Savanna on Wardora 404;
+    - saved: 200, 5 ids and 5 preview rows;
+    - fit/top: 200 `READY`; 401 without a token;
+    - pages load at 200: `/home` (renders the greeting and starters), `/welcome` (goes to `/home`), `/discover`, `/discover/saved`, `/discover/passed`, `/discover/saved/compare` and `/relationships`.
+  - **Not exercised live:** a real sign-up-name copy (no account with an empty name).
