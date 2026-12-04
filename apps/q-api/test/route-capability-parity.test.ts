@@ -867,6 +867,10 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "q-api/http/q-attention.ts GET Q_ATTENTION_PATH": cap("tool.what_needs_me"),
   "q-api/http/q-arrival-snapshot.ts GET Q_ARRIVAL_SNAPSHOT_PATH":
     cap("tool.what_needs_me"),
+  // Mobile phase 2: the whole arrival briefing, assembled from the same
+  // readers (what needs the person first), read by POST for its device memory.
+  "q-api/http/q-arrival-briefing.ts POST Q_ARRIVAL_BRIEFING_PATH":
+    cap("tool.what_needs_me"),
   // Owner 14 Nov 2026: the account digest every Q turn already reads.
   "q-api/http/q-account-digest.ts GET Q_ACCOUNT_DIGEST_PATH": exempt(
     "the person's own account digest, which every Q turn is already given before it answers; read here only for the resume opening",
@@ -1648,6 +1652,8 @@ const HELD_RETRY: ReadonlySet<string> = new Set([
 const READS_BY_POST: ReadonlySet<string> = new Set([
   "api/http/schedule.ts POST RELATIONSHIP_MEETING_SLOTS_PATH",
   "api/http/schedule.ts POST RELATIONSHIP_MEETING_AVAILABILITY_PATH",
+  // The device's seen and dismissed ids are too many for a query string.
+  "q-api/http/q-arrival-briefing.ts POST Q_ARRIVAL_BRIEFING_PATH",
 ]);
 
 /**
