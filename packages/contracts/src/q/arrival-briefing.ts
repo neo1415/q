@@ -4,6 +4,7 @@ import { NamedPictureSchema } from "../common/named-picture.js";
 import { FitBandSchema } from "../http/fit.js";
 import { ArrivalSnapshotSchema } from "./arrival-snapshot.js";
 import { QAttentionReportSchema } from "./attention.js";
+import { HomeBlockRequestSchema, HomeBlockSchema } from "./home-block.js";
 import { ReadinessFollowUpSchema } from "./readiness.js";
 
 /**
@@ -44,6 +45,11 @@ export const ArrivalBriefingRequestSchema = z
       .max(35)
       .regex(/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/u)
       .optional(),
+    /**
+     * Home's block (greeting facts, starters, Q's briefing facts); absent:
+     * not asked for, and the answer has no `home`.
+     */
+    home: HomeBlockRequestSchema.optional(),
   })
   .strict();
 export type ArrivalBriefingRequest = z.input<
@@ -196,6 +202,14 @@ export const ArrivalBriefingSchema = z
       .optional(),
     /** Founders: Q's first answer after onboarding. */
     start: FounderStartSchema.optional(),
+    /**
+     * HOME_ONLY: the request asked for Home's block alone, so the arrival's
+     * own reads were not made: `activity` null and `cards` empty then say
+     * nothing either way. Absent: the full briefing.
+     */
+    scope: z.literal("HOME_ONLY").optional(),
+    /** Home's block, when the request asked for it. */
+    home: HomeBlockSchema.optional(),
   })
   .strict();
 export type ArrivalBriefing = z.infer<typeof ArrivalBriefingSchema>;

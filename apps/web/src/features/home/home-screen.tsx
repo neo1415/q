@@ -1,26 +1,19 @@
 import { loadWebServerConfig } from "@capital-q/config/web";
 
-import { accountDetails } from "@/auth/account-details";
-import {
-  resolveOwnContext,
-  resolveUnfinishedSetup,
-  type OwnContext,
-} from "@/features/q/context";
+import type { OwnContext } from "@/features/q/context";
 import type { QSurfaceContext } from "@/features/q/q-conversation";
 import type { QStarter } from "@/features/q/q-starters";
-import { loadVerifyNudge } from "@/features/verification/verify-nudge-loader";
 import { warmArrivalSnapshot } from "@/features/briefing/arrival-warm";
 
+import { firstName, returningGreeting } from "./returning";
+import { composeBriefing, type Briefing } from "./briefing";
+import { readHomeBlock } from "./home-block-server";
 import {
-  arrivalFor,
-  firstName,
-  returningGreeting,
-  type ReturningFacts,
-} from "./returning";
-import type { Briefing } from "./briefing";
-import { resolveBriefing } from "./briefing-facts";
-import { resolveReturningFacts } from "./returning-facts";
-import { resolveSetupReminder } from "./setup-reminder";
+  briefingFactsOf,
+  homeStartersOf,
+  ownContextOf,
+  returningFactsOf,
+} from "./home-block-view";
 import { serverUiLanguage } from "@/features/i18n/server";
 
 /**
@@ -111,27 +104,29 @@ export async function resolveHomeQ(
   // Speed lane 2026-10-20: the snapshot Q greets from is built while this
   // page renders and hydrates, not first asked for after hydration.
   if (qConnected) warmArrivalSnapshot();
-  // Which subject Q's questions are about, if Capital Q knows of one. A
-  // server fact, resolved once per render and never asked of the browser.
-  // A setup that was left part-way is offered back, in one tap -- to
-  // somebody whose setup has not named a company yet as well, who is
-  // back rather than new (CQ-WEB-030). Independent reads, side by side.
-  const [language, context, unfinished] = await Promise.all([
+  // Page loaders item 1 (5 Dec 2026): who is arriving, the greeting's
+  // facts, the starters and Q's briefing facts are the Q API's (Home's
+  // block on the arrival briefing), so a phone is told the same; this page
+  // only says them. Q's welcome, once, and only before a conversation: an
+  // open conversation is what they came to Home for, and it is not greeted
+  // over. The briefing (R35) is asked for at once and not awaited: the
+  // page and Q render first, and it streams in when its reads answer.
+  const greet = conversationId === null;
+  const briefingRead =
+    qConnected && greet ? readHomeBlock(["BRIEFING"]) : undefined;
+  const [language, block] = await Promise.all([
     serverUiLanguage(),
-    qConnected
-      ? resolveOwnContext()
-      : Promise.resolve<OwnContext>({ kind: "NONE" }),
-    qConnected ? resolveUnfinishedSetup() : Promise.resolve(null),
+    qConnected ? readHomeBlock(greet ? ["GREETING"] : []) : null,
   ]);
-  const arrival = arrivalFor(context, unfinished);
+  // The Q API not answering is not "nobody": nothing is said as if known.
+  const context: OwnContext =
+    block === null
+      ? qConnected
+        ? { kind: "NONE", unavailable: true }
+        : { kind: "NONE" }
+      : ownContextOf(block.context);
+  const arrival = block?.arrival ?? (qConnected ? "UNKNOWN" : "FIRST_TIME");
 
-  /*
-    Q's welcome, once, and only before a conversation: an open
-    conversation is what they came to Home for, and it is not greeted
-    over. Returning: what Capital Q knows about where they are. First
-    time: who Q is and which side of the table they are on. Otherwise
-    the one line under Q.
-  */
   let welcomeLine: string | undefined = undefined;
   let welcomeLead: string | undefined = undefined;
   // Client 2026-11-05 ("our Q screen should look like ChatGPT"): the empty
@@ -139,79 +134,38 @@ export async function resolveHomeQ(
   // what genuinely waits on the person first (finish setup, verify), then
   // the suggested questions. Q's spoken welcome is unchanged.
   let greeting: string | undefined = undefined;
-  const starters: QStarter[] = [];
+  const starters: QStarter[] =
+    block === null ? [] : homeStartersOf(block.starters);
   let briefing: Promise<Briefing | null> | undefined = undefined;
-  if (conversationId === null) {
+  if (greet && block !== null) {
     if (arrival === "RETURNING") {
-      // Q's briefing (R35) starts now and is not awaited: the page and Q
-      // render first, and the briefing streams in when its reads answer.
-      briefing = context.kind === "NONE" ? undefined : resolveBriefing(context);
-      // Today's setup reminder, read (never claimed) once and given on one
-      // surface only: the briefing's card where there is a briefing, this
-      // welcome otherwise. No reminder today: neither mentions the setup.
-      const [read, reminder, nudge] = await Promise.all([
-        resolveReturningFacts(context, unfinished),
-        unfinished === null ? null : resolveSetupReminder(),
-        loadVerifyNudge().catch(() => null),
-      ]);
-      const facts: ReturningFacts = {
-        ...read,
-        setupReminder:
-          reminder === null
-            ? undefined
-            : briefing === undefined
-              ? "WELCOME"
-              : "BRIEFING",
-      };
-      const spoken = returningGreeting(facts, language);
-      welcomeLine = spoken.spoken;
-      welcomeLead = spoken.headline;
-      greeting = mindLine(firstName(facts.name));
-      if (unfinished !== null) {
-        starters.push({
-          id: "resume-setup",
-          label: "Finish setup with Q",
-          icon: "setup",
-          kind: "GO",
-          href: `/onboarding/${unfinished}?from=home`,
-        });
+      briefing =
+        context.kind === "NONE" || briefingRead === undefined
+          ? undefined
+          : briefingRead.then((read) =>
+              read?.briefing === undefined || read.briefing === null
+                ? null
+                : composeBriefing(briefingFactsOf(read.briefing, context)),
+            );
+      if (block.greeting !== undefined) {
+        // Today's setup reminder is given on one surface only: the
+        // briefing's card where there is a briefing, this welcome otherwise.
+        const facts = returningFactsOf(
+          block,
+          block.greeting,
+          briefing !== undefined,
+        );
+        const spoken = returningGreeting(facts, language);
+        welcomeLine = spoken.spoken;
+        welcomeLead = spoken.headline;
+        greeting = mindLine(firstName(facts.name));
       }
-      if (nudge !== null) {
-        // The verification item, here rather than over the page's top
-        // line (client 2026-11-05: the top was cluttered).
-        starters.push({
-          id: "verify",
-          label: nudge.title,
-          icon: "verify",
-          kind: "GO",
-          href: "/verification",
-        });
-      }
-    } else if (arrival === "FIRST_TIME" && qConnected) {
-      const name = firstName((await accountDetails()).displayName);
+    } else if (arrival === "FIRST_TIME") {
+      const name = firstName(block.signupName);
       welcomeLine = `${name === null ? "Hi, I'm Q." : `Hi ${name}, I'm Q.`} ${FIRST_RUN_QUESTION}`;
       // The one question that decides everything after it, with both
-      // answers as the starters.
+      // answers as the starters (the block's PERSONA starters).
       greeting = FIRST_RUN_QUESTION;
-      // The same two ways in as the persona cards (PERSONAS), written
-      // here because a client module's constants are references on the
-      // server, not values.
-      starters.push(
-        {
-          id: "persona-founder",
-          label: "Raising capital",
-          icon: "persona",
-          kind: "GO",
-          href: "/onboarding/founder",
-        },
-        {
-          id: "persona-investor",
-          label: "Investing",
-          icon: "persona",
-          kind: "GO",
-          href: "/onboarding/investor",
-        },
-      );
     }
   }
 

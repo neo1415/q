@@ -4,8 +4,10 @@ import {
   createProblemDetails,
   PROBLEM_CONTENT_TYPE,
   Q_ME_CONTEXT_PATH,
+  QMeContextQuerySchema,
   QMeContextSchema,
   type QMeContext,
+  type QMeContextQuery,
 } from "@capital-q/contracts";
 import type { ApplicationIdentityLookup } from "@capital-q/security/postgres";
 import { extractBearerToken } from "@capital-q/security/supabase";
@@ -19,14 +21,19 @@ import {
 /**
  * Who the person acts as (mobile phase 2, owner 4 Dec 2026): the first read
  * a phone makes, and the rule every web page applies. The person's own, by
- * the verified token; it takes no query and no body, so nothing a client
- * sends can name another person, company or organisation. A person with
+ * the verified token; it takes no body, and its query carries only what the
+ * device knows for `arrival` (a workspace chosen here, a deliberate return,
+ * a sign-up path's journey), so nothing a client sends can name another
+ * person, company or organisation. A person with
  * no organisation yet is answered too (personal context): that is how a
  * new account learns it is NEW.
  *
  * `GET /v1/q/me/context` (reads and changes nothing)
  */
-export type MeContextRead = (accessToken: string) => Promise<QMeContext>;
+export type MeContextRead = (
+  accessToken: string,
+  query?: QMeContextQuery,
+) => Promise<QMeContext>;
 
 export function registerMeContextRoutes(
   app: FastifyInstance,
@@ -49,12 +56,8 @@ export function registerMeContextRoutes(
       const accessToken = extractBearerToken(
         typeof header === "string" ? header : undefined,
       );
-      const query = request.query;
-      const noQuery =
-        query === undefined ||
-        query === null ||
-        (typeof query === "object" && Object.keys(query).length === 0);
-      if (accessToken === null || !noQuery) {
+      const query = QMeContextQuerySchema.safeParse(request.query ?? {});
+      if (accessToken === null || !query.success) {
         const problem = createProblemDetails({
           code: "VALIDATION_FAILED",
           requestId: request.id,
@@ -65,7 +68,9 @@ export function registerMeContextRoutes(
           .type(PROBLEM_CONTENT_TYPE)
           .send(problem);
       }
-      return QMeContextSchema.parse(await dependencies.read(accessToken));
+      return QMeContextSchema.parse(
+        await dependencies.read(accessToken, query.data),
+      );
     },
   );
 }

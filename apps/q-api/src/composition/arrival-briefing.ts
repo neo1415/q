@@ -42,6 +42,7 @@ import {
 } from "@capital-q/q-core/arrival";
 
 import { signupContextFromToken } from "../voice/interview-steps.js";
+import { assembleHomeBlock, homeReadsFor } from "./home-block.js";
 import {
   boundedFetch,
   createMeContextReader,
@@ -163,11 +164,14 @@ export function arrivalReadsFor(input: {
   readonly q: ApiSession;
   readonly accessToken: string;
   readonly language?: string | undefined;
+  /** The context, when the caller shares one read with Home's block. */
+  readonly context?: (() => Promise<ArrivalOwnContext>) | undefined;
 }): ArrivalReads {
   const { api, q } = input;
   // One context and one readiness read serve every source that needs them.
   let context: Promise<ArrivalOwnContext> | null = null;
-  const contextOnce = () => (context ??= resolveArrivalContext(api));
+  const contextOnce =
+    input.context ?? (() => (context ??= resolveArrivalContext(api)));
   let readiness: Promise<ReadinessDto | null> | null = null;
   const readinessOnce = () =>
     (readiness ??= getReadiness(api)
@@ -308,26 +312,69 @@ export async function assembleArrivalBriefing(
     accessToken: input.accessToken,
     fetch: input.ownFetch,
   };
-  return readArrival(
+  // One context read for the arrival and Home's block.
+  let context: Promise<ArrivalOwnContext> | null = null;
+  const contextOnce = () => (context ??= resolveArrivalContext(api));
+  const homeRequest = input.request.home;
+  const home =
+    homeRequest === undefined
+      ? undefined
+      : assembleHomeBlock(
+          homeReadsFor({
+            api,
+            q,
+            accessToken: input.accessToken,
+            context: contextOnce,
+          }),
+          homeRequest,
+          now,
+        );
+  if (homeRequest?.only === true && home !== undefined) {
+    // Home's block alone: the arrival's own reads are not made, and the
+    // answer says so (`scope`), so empty cards claim nothing.
+    return {
+      firstName: firstNameOf(
+        signupContextFromToken(input.accessToken).displayName,
+      ),
+      timeZone: null,
+      activity: null,
+      hoursAway: hoursAwayOf(requested, now),
+      cards: [],
+      scope: "HOME_ONLY",
+      home: await home,
+    };
+  }
+  const briefing = await readArrival(
     arrivalReadsFor({
       api,
       q,
       accessToken: input.accessToken,
       language: input.request.language,
+      context: contextOnce,
     }),
     {
       now,
       since,
-      hoursAway:
-        requested === null
-          ? null
-          : Math.max(0, (now - Date.parse(requested)) / 3_600_000),
+      hoursAway: hoursAwayOf(requested, now),
       seenMatches: input.request.browser?.seenMatches,
       dismissedHeld: input.request.browser?.dismissedHeld ?? [],
       timings: input.timings,
       readTimeoutMs: input.readTimeoutMs,
     },
   );
+  return home === undefined ? briefing : { ...briefing, home: await home };
+}
+
+function hoursAwayOf(requested: string | null, now: number): number | null {
+  return requested === null
+    ? null
+    : Math.max(0, (now - Date.parse(requested)) / 3_600_000);
+}
+
+/** The first word of a name, for a greeting (as `readArrival` takes it). */
+function firstNameOf(display: string | null): string | null {
+  const first = display?.trim().split(/\s+/u)[0];
+  return first === undefined || first.length === 0 ? null : first.slice(0, 40);
 }
 
 /** The route's assembler, bound to the Capital Q API's base URL. */

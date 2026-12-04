@@ -1,73 +1,43 @@
-import "server-only";
-
-import {
-  discoverCompanies,
-  getMarketplaceReadiness,
-  getRehearsalPartners,
-  listCompanyRelationships,
-  listIncomingInterest,
-  listInvestorRelationships,
-  listPendingQApprovals,
-  listRelationshipBriefs,
-} from "@capital-q/api-client";
 import type {
   DiscoveryCompanySlateDto,
+  HomeBriefingFacts,
+  HomeRelationshipFact,
   IncomingInterestListDto,
   MarketplaceReadinessAssessment,
-  OnboardingBriefingNudgeResponse,
+  OnboardingNudgeView,
   QPendingApprovalList,
   QRehearsalPartnersDto,
   RelationshipBriefList,
   RelationshipListDto,
 } from "@capital-q/contracts";
-import { loadWebServerConfig } from "@capital-q/config/web";
 
-import {
-  apiSession,
-  resolveUnfinishedSetup,
-  type OwnContext,
-} from "@/features/q/context";
-import { relationshipHref } from "@/features/relationships/relationship-words";
-
-import { resolveSetupReminder } from "./setup-reminder";
-
-import {
-  composeBriefing,
-  type ApprovalFact,
-  type Briefing,
-  type BriefingFacts,
-  type ReadinessGapFact,
-  type RelationshipFact,
-  type SetupNudgeFact,
-  type UpcomingCallFact,
-} from "./briefing";
+import type { ArrivalOwnContext } from "./own-context.js";
 
 /**
- * What Q's briefing is built from (R35), read on the server under the
- * person's own session through the ordinary APIs, each of which
- * authorises the read again. Nothing here is authority.
+ * Q's briefing facts on Home (R35; moved from the web, page loaders item
+ * 1), read by the caller under the person's own token through the
+ * ordinary APIs, each of which authorises the read again. Nothing here is
+ * authority, and nothing here is wording: the facts are codes, ids and
+ * what a read returned verbatim; each client says them in its own words.
  *
  * The Context Firewall at this layer is which reads run for whom: an
- * investor's briefing is built only from the investor's own reads (their
- * relationships, their slate, their approvals) and never calls a
- * company's inbox, readiness or anything else founder-private -- so no
- * founder-private fact can reach it, whatever a response carried. Each
- * response is then narrowed to the named fields the composer takes.
+ * investor's facts are built only from the investor's own reads (their
+ * relationships, their slate, their approvals) and never call a company's
+ * inbox, readiness or anything else founder-private, so no founder-private
+ * fact can reach them whatever a response carried. Each response is then
+ * narrowed to the named fields of the contract.
  *
- * Every read is bounded and optional. A read that fails or is slow is
- * absent, and the composer says nothing about it.
+ * Every read is bounded and optional: a read that fails or is slow is
+ * absent, and absent says nothing.
  */
 
-export type BriefingReads = {
+export type HomeBriefingReads = {
   readonly pendingApprovals: () => Promise<QPendingApprovalList>;
   readonly investorRelationships: () => Promise<RelationshipListDto>;
   readonly companyRelationships: (
     companyId: string,
   ) => Promise<RelationshipListDto>;
-  /**
-   * R1: the briefs of the relationships the briefing would speak of, in
-   * one call. Absent or failed: the lines claim nothing about calls.
-   */
+  /** R1: the briefs of the relationships the briefing would speak of. */
   readonly relationshipBriefs?:
     | ((query: {
         readonly companyId?: string | undefined;
@@ -82,12 +52,8 @@ export type BriefingReads = {
   ) => Promise<MarketplaceReadinessAssessment>;
   readonly companySlate: () => Promise<DiscoveryCompanySlateDto>;
   /** Today's setup reminder, if the server's policy gives one (read only). */
-  readonly setupNudge: () => Promise<OnboardingBriefingNudgeResponse>;
-  /**
-   * The journey this person started and has not finished (production
-   * re-test 2026-10-28: the way back read "Continue", because the day's
-   * nudge, once seen, no longer said the setup was open).
-   */
+  readonly setupNudge: () => Promise<OnboardingNudgeView | null>;
+  /** The journey this person started and has not finished. */
   readonly unfinishedSetup?:
     (() => Promise<"founder" | "investor" | null>) | undefined;
   /** REHEARSE: their own upcoming calls, with whom (Q API). */
@@ -96,31 +62,29 @@ export type BriefingReads = {
 };
 
 /** Past this, a read is treated as unanswered rather than waited for. */
-const READ_BUDGET_MS = 1500;
+export const HOME_READ_BUDGET_MS = 1500;
 /** What counts as news: a week, so a weekly visitor misses nothing. */
 const NEWS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-/** Enough of the slate to find a few pitches, never the whole feed. */
-const SLATE_LOOK = 12;
 
 /**
- * The slate's own budget. Investor lane 2026-10-30 (first open, no
- * reload: only the greeting; after a reload, "12 pitches…"): a cold slate
- * read took longer than READ_BUDGET_MS, so the briefing said nothing about
- * pitches until the slate was warm. The briefing streams in beside Q (it
- * is never awaited by the page), so waiting longer for it holds nothing up.
+ * The slate's own budget (investor lane 2026-10-30: a cold slate read took
+ * longer than the general budget, so the briefing said nothing about
+ * pitches until it was warm). The briefing is never awaited by Home's
+ * page, so waiting longer for it holds nothing up.
  */
-const SLATE_BUDGET_MS = 6000;
+export const HOME_SLATE_BUDGET_MS = 6000;
 
-async function within<T>(
+/** A read within its budget; undefined when it failed or ran past it. */
+export async function withinBudget<T>(
   read: () => Promise<T>,
-  budgetMs: number = READ_BUDGET_MS,
+  budgetMs: number = HOME_READ_BUDGET_MS,
 ): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<undefined>((resolve) => {
     timer = setTimeout(() => resolve(undefined), budgetMs);
   });
   try {
-    return await Promise.race([read(), late]);
+    return await Promise.race([Promise.resolve().then(read), late]);
   } catch {
     return undefined;
   } finally {
@@ -128,9 +92,7 @@ async function within<T>(
   }
 }
 
-function approvalFacts(
-  list: QPendingApprovalList | undefined,
-): readonly ApprovalFact[] | undefined {
+function approvalFacts(list: QPendingApprovalList | undefined) {
   return list?.items.map((item) => ({
     approvalId: item.approvalId,
     summary: item.summary,
@@ -138,11 +100,8 @@ function approvalFacts(
   }));
 }
 
-function setupNudgeFact(
-  response: OnboardingBriefingNudgeResponse | undefined,
-): SetupNudgeFact | undefined {
-  const nudge = response?.nudge ?? null;
-  return nudge === null
+function setupNudgeFact(nudge: OnboardingNudgeView | null | undefined) {
+  return nudge === null || nudge === undefined
     ? undefined
     : {
         journeyType: nudge.journeyType,
@@ -155,12 +114,14 @@ function setupNudgeFact(
 
 function relationshipFacts(
   list: RelationshipListDto | undefined,
-): readonly RelationshipFact[] | undefined {
+): readonly HomeRelationshipFact[] | undefined {
   return list?.items.map((item) => ({
     relationshipId: item.relationshipId,
-    counterpartName: item.counterpart.name,
-    counterpartId: item.counterpart.id,
-    href: relationshipHref(item),
+    counterpart: {
+      kind: item.counterpart.kind,
+      id: item.counterpart.id,
+      name: item.counterpart.name,
+    },
     state: item.state,
     stateSince: item.stateSince,
   }));
@@ -168,16 +129,15 @@ function relationshipFacts(
 
 /**
  * The calls behind each newly connected relationship, from the briefs in
- * one call (R1). Only the ones the briefing would speak of are asked for.
- * A brief that came back with its calls unread says so; a read that
+ * one call (R1). A brief whose calls were unread says so; a read that
  * failed leaves the facts as they were (nothing claimed about calls).
  */
 async function withCalls(
-  facts: readonly RelationshipFact[] | undefined,
-  reads: BriefingReads,
+  facts: readonly HomeRelationshipFact[] | undefined,
+  reads: HomeBriefingReads,
   since: string,
   companyId: string | undefined,
-): Promise<readonly RelationshipFact[] | undefined> {
+): Promise<readonly HomeRelationshipFact[] | undefined> {
   const read = reads.relationshipBriefs;
   if (facts === undefined || read === undefined) return facts;
   const ids = facts
@@ -188,7 +148,9 @@ async function withCalls(
     )
     .map((fact) => fact.relationshipId);
   if (ids.length === 0) return facts;
-  const briefs = await within(() => read({ companyId, relationshipIds: ids }));
+  const briefs = await withinBudget(() =>
+    read({ companyId, relationshipIds: ids }),
+  );
   if (briefs === undefined) return facts;
   const byId = new Map(briefs.items.map((b) => [b.relationshipId, b]));
   return facts.map((fact) => {
@@ -207,23 +169,7 @@ async function withCalls(
   });
 }
 
-/** Where each readiness step is done. */
-function readinessHref(requirement: string, companyId: string): string {
-  switch (requirement) {
-    case "DISCOVERY_VISIBILITY_CONFIRMED":
-      return "/company/visibility";
-    case "FOUNDER_IDENTITY_VERIFIED":
-    case "ORGANISATION_VERIFIED":
-      return "/verification";
-    default:
-      return `/company/${encodeURIComponent(companyId)}`;
-  }
-}
-
-function readinessGaps(
-  assessment: MarketplaceReadinessAssessment | undefined,
-  companyId: string,
-): readonly ReadinessGapFact[] | undefined {
+function readinessGaps(assessment: MarketplaceReadinessAssessment | undefined) {
   // Not assessed yet says nothing either way.
   if (assessment === undefined || assessment.state === "not_assessed") {
     return undefined;
@@ -233,18 +179,14 @@ function readinessGaps(
     .map((result) => ({
       requirement: result.requirement,
       description: result.description,
-      href: readinessHref(result.requirement, companyId),
     }));
 }
 
 /** REHEARSE: their own calls in the next week, soonest first. */
-async function partnersWithin(
-  reads: BriefingReads,
-  now: Date,
-): Promise<readonly UpcomingCallFact[] | undefined> {
+async function partnersWithin(reads: HomeBriefingReads, now: Date) {
   const read = reads.rehearsalPartners;
   if (read === undefined) return undefined;
-  const partners = await within(read);
+  const partners = await withinBudget(read);
   if (partners === undefined) return undefined;
   const until = now.getTime() + NEWS_WINDOW_MS;
   return partners.upcoming
@@ -260,11 +202,12 @@ async function partnersWithin(
     }));
 }
 
-export async function readBriefingFacts(
-  context: OwnContext,
-  reads: BriefingReads,
+/** The briefing's facts for this person's side; null with no side. */
+export async function readHomeBriefingFacts(
+  context: ArrivalOwnContext,
+  reads: HomeBriefingReads,
   now: Date,
-): Promise<BriefingFacts | null> {
+): Promise<HomeBriefingFacts | null> {
   const since = new Date(now.getTime() - NEWS_WINDOW_MS).toISOString();
   switch (context.kind) {
     case "FOUNDER": {
@@ -278,15 +221,15 @@ export async function readBriefingFacts(
         partners,
         unfinished,
       ] = await Promise.all([
-        within(reads.pendingApprovals),
-        within(() => reads.companyRelationships(companyId)),
-        within(() => reads.incomingInterest(companyId)),
-        within(() => reads.readiness(companyId)),
-        within(reads.setupNudge),
+        withinBudget(reads.pendingApprovals),
+        withinBudget(() => reads.companyRelationships(companyId)),
+        withinBudget(() => reads.incomingInterest(companyId)),
+        withinBudget(() => reads.readiness(companyId)),
+        withinBudget(reads.setupNudge),
         partnersWithin(reads, now),
         reads.unfinishedSetup === undefined
           ? Promise.resolve(undefined)
-          : within(reads.unfinishedSetup),
+          : withinBudget(reads.unfinishedSetup),
       ]);
       return {
         role: "FOUNDER",
@@ -304,7 +247,7 @@ export async function readBriefingFacts(
             interestId: item.interestId,
             investorName: item.investorName,
           })),
-        readinessGaps: readinessGaps(readiness, companyId),
+        readinessGaps: readinessGaps(readiness),
         setupNudge: setupNudgeFact(nudge),
         setupOpen: unfinished === "founder",
         upcomingCalls: partners,
@@ -313,10 +256,10 @@ export async function readBriefingFacts(
     case "INVESTOR": {
       const [approvals, relationships, slate, nudge, partners] =
         await Promise.all([
-          within(reads.pendingApprovals),
-          within(reads.investorRelationships),
-          within(reads.companySlate, SLATE_BUDGET_MS),
-          within(reads.setupNudge),
+          withinBudget(reads.pendingApprovals),
+          withinBudget(reads.investorRelationships),
+          withinBudget(reads.companySlate, HOME_SLATE_BUDGET_MS),
+          withinBudget(reads.setupNudge),
           partnersWithin(reads, now),
         ]);
       return {
@@ -337,7 +280,7 @@ export async function readBriefingFacts(
             outsideRegions: item.reasonCodes.includes("GEOGRAPHY_MISMATCH"),
           })),
         // None in their declared regions: the slate shows others, and the
-        // briefing says so rather than "match your mandate".
+        // clients say so rather than "match your mandate".
         pitchesOutsideRegions:
           slate?.notes.includes("NONE_IN_DECLARED_GEOGRAPHY") === true,
         mandate:
@@ -354,51 +297,5 @@ export async function readBriefingFacts(
     }
     case "NONE":
       return null;
-  }
-}
-
-/**
- * The briefing for this person, or null. Never rejects: a briefing that
- * cannot be built is simply not given, and Home is unaffected.
- */
-export async function resolveBriefing(
-  context: OwnContext,
-): Promise<Briefing | null> {
-  try {
-    if (context.kind === "NONE") return null;
-    const session = await apiSession();
-    if (session === null) return null;
-    const { qApiBaseUrl } = loadWebServerConfig();
-    const qSession =
-      qApiBaseUrl === undefined
-        ? null
-        : { baseUrl: qApiBaseUrl, accessToken: session.accessToken };
-    const facts = await readBriefingFacts(
-      context,
-      {
-        pendingApprovals: () =>
-          qSession === null
-            ? Promise.reject(new Error("Q API not configured"))
-            : listPendingQApprovals(qSession),
-        investorRelationships: () => listInvestorRelationships(session),
-        companyRelationships: (companyId) =>
-          listCompanyRelationships(session, companyId),
-        relationshipBriefs: (query) => listRelationshipBriefs(session, query),
-        incomingInterest: (companyId) =>
-          listIncomingInterest(session, companyId),
-        readiness: (companyId) => getMarketplaceReadiness(session, companyId),
-        companySlate: () => discoverCompanies(session, { limit: SLATE_LOOK }),
-        // A read: the card claims the reminder once it is seen.
-        setupNudge: () => resolveSetupReminder().then((nudge) => ({ nudge })),
-        unfinishedSetup: () => resolveUnfinishedSetup(),
-        ...(qSession === null
-          ? {}
-          : { rehearsalPartners: () => getRehearsalPartners(qSession) }),
-      },
-      new Date(),
-    );
-    return facts === null ? null : composeBriefing(facts);
-  } catch {
-    return null;
   }
 }

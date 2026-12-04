@@ -1,5 +1,5 @@
 import {
-  Q_ME_CONTEXT_PATH,
+  qMeContextPath,
   QMeContextSchema,
   qRunPreparedPath,
   QRunPreparedSchema,
@@ -9,6 +9,7 @@ import {
   QRoomCardViewSchema,
   QSearchPaletteResultSchema,
   qSearchPalettePath,
+  type QMeContextQuery,
   type QRoomObject,
 } from "@capital-q/contracts";
 
@@ -16,10 +17,11 @@ import { call, type ApiSession } from "./request.js";
 
 /**
  * Who the person acts as, read by the Q API under the session's own token
- * (mobile phase 2). The session is a Q API session.
+ * (mobile phase 2). The session is a Q API session. The query carries only
+ * what the device knows, for `arrival` (page loaders item 5).
  */
-export function getMeContext(session: ApiSession) {
-  return call(session, "GET", Q_ME_CONTEXT_PATH, QMeContextSchema);
+export function getMeContext(session: ApiSession, query?: QMeContextQuery) {
+  return call(session, "GET", qMeContextPath(query), QMeContextSchema);
 }
 
 /**

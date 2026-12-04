@@ -1,14 +1,18 @@
 import { z } from "zod";
 
 import {
+  AdoptSignupNameRequestSchema,
+  AdoptSignupNameResponseSchema,
   ME_PATH,
   ME_PROFILE_PATH,
+  ME_SIGNUP_NAME_PATH,
   PersonProfileDtoSchema,
   UpdateMeRequestSchema,
   UpdatePersonProfileRequestSchema,
 } from "@capital-q/contracts";
 import {
   ActorContextDeniedError,
+  PersonProfileVersionConflictError,
   UserIdSchema,
   type PersonProfile,
 } from "@capital-q/security";
@@ -120,4 +124,64 @@ const PROFILE = definePersonAction<z.infer<typeof Profile>, PersonProfile>({
   legacyTool: "update_my_profile",
 });
 
-export const ME_ACTIONS: readonly AnyPersonAction[] = [NAME, PROFILE];
+const SignupName = z.object({ input: AdoptSignupNameRequestSchema }).strict();
+
+type SignupNameOutcome = {
+  readonly profile: PersonProfile;
+  readonly adopted: boolean;
+};
+
+/**
+ * `POST /v1/me/signup-name` (page loaders item 5): the sign-up name copied
+ * to the profile once, here rather than during a page's render. Only an
+ * empty name is filled; a name already there (theirs, changed since) is
+ * never overwritten, so a repeat is a no-op. Two at once: the loser of the
+ * version race reads the winner's name and writes nothing.
+ */
+const SIGNUP_NAME = definePersonAction<
+  z.infer<typeof SignupName>,
+  SignupNameOutcome
+>({
+  name: "person.name.adopt_signup",
+  short: "use my sign-up name",
+  area: "records",
+  classification: "INSTANT",
+  does: "Puts the name they signed up with on their profile, only when it has none.",
+  input: SignupName,
+  output: z.custom<SignupNameOutcome>(),
+  run: async (ports, context, input) => {
+    const profile = await ownProfile(ports, context);
+    if (profile.displayName !== null && profile.displayName.trim() !== "") {
+      return { profile, adopted: false };
+    }
+    try {
+      const updated = await people(ports).update({
+        userId: profile.userId,
+        expectedVersion: profile.version,
+        changes: { displayName: input.input.displayName },
+      });
+      return { profile: updated, adopted: true };
+    } catch (error: unknown) {
+      if (!(error instanceof PersonProfileVersionConflictError)) throw error;
+      return { profile: await ownProfile(ports, context), adopted: false };
+    }
+  },
+  http: {
+    method: "POST",
+    path: ME_SIGNUP_NAME_PATH,
+    fromRequest: (_params, body) => ({ input: body }),
+    respond: (out) =>
+      AdoptSignupNameResponseSchema.parse({
+        displayName: out.profile.displayName,
+        adopted: out.adopted,
+      }),
+  },
+  // Q changes the name through the profile tool; this copy is the screen's.
+  legacyTool: "update_my_profile",
+});
+
+export const ME_ACTIONS: readonly AnyPersonAction[] = [
+  NAME,
+  PROFILE,
+  SIGNUP_NAME,
+];

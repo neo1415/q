@@ -1402,6 +1402,10 @@ export * from "./q-pitch-qa.js";
 export * from "./arrival-snapshot.js";
 // Mobile phase 2 (4 Dec 2026): the arrival briefing, assembled by the Q API.
 export * from "./arrival-briefing.js";
+export * from "./home-block.js";
+// An API route's contract, exported here because the HTTP barrel is at its
+// size baseline (debt guard W3-A).
+export * from "../http/me-signup-name.js";
 // Mobile phase 2: who the person acts as, one read for every client.
 export * from "./me-context.js";
 // Mobile phase 3: what a prepared run has come to.

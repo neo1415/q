@@ -122,7 +122,12 @@ export function formatRelationshipDate(value: string): string {
 }
 
 /** Where a row opens, for the side reading it. */
-export function relationshipHref(item: RelationshipSummaryDto): string {
+export function relationshipHref(item: {
+  readonly counterpart: Pick<
+    RelationshipSummaryDto["counterpart"],
+    "kind" | "id"
+  >;
+}): string {
   return item.counterpart.kind === "COMPANY"
     ? `/relationships/company/${item.counterpart.id}`
     : `/relationships/investor/${item.counterpart.id}`;

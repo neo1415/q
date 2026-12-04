@@ -1567,13 +1567,51 @@
       ],
       "get": {
         "operationId": "getMeContext",
-        "summary": "Who the signed-in person acts as (founder's company, investor's organisation or none), their journey and where their setup stands.",
+        "summary": "Who the signed-in person acts as (founder's company, investor's organisation or none), their journey, where their setup stands, and where they go on arrival (from the device's own facts in the query).",
         "tags": [
           "q-api"
         ],
         "security": [
           {
             "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceChosen",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "again",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            }
+          },
+          {
+            "name": "journey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "founder",
+                "investor"
+              ]
+            }
           }
         ],
         "responses": {
@@ -1583,6 +1621,63 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QMeContext"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/signup-name": {
+      "servers": [
+        {
+          "url": "{apiOrigin}",
+          "description": "Capital Q API (apps/api)",
+          "variables": {
+            "apiOrigin": {
+              "default": "https://api.example.invalid"
+            }
+          }
+        }
+      ],
+      "post": {
+        "operationId": "adoptSignupName",
+        "summary": "Put the name typed at sign-up on the person's own profile, only when it has none; never overwrites, so a repeat changes nothing.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdoptSignupNameRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The profile's name now, and whether this call wrote it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdoptSignupNameResponse"
                 }
               }
             }
@@ -1887,6 +1982,39 @@
       }
     },
     "schemas": {
+      "AdoptSignupNameRequest": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "displayName"
+        ],
+        "additionalProperties": false
+      },
+      "AdoptSignupNameResponse": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "adopted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "displayName",
+          "adopted"
+        ],
+        "additionalProperties": false
+      },
       "AppendQRunMessageRequest": {
         "type": "object",
         "properties": {
@@ -10046,6 +10174,60 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "arrival": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "CHOOSE_WORKSPACE"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "HOME"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "WELCOME"
+                  },
+                  "journey": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/OutputShared211"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "journey"
+                ],
+                "additionalProperties": false
+              }
+            ]
           }
         },
         "required": [
@@ -10053,6 +10235,33 @@
           "journey",
           "onboarding"
         ],
+        "additionalProperties": false
+      },
+      "QMeContextQuery": {
+        "type": "object",
+        "properties": {
+          "workspaceChosen": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ]
+          },
+          "again": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ]
+          },
+          "journey": {
+            "type": "string",
+            "enum": [
+              "founder",
+              "investor"
+            ]
+          }
+        },
         "additionalProperties": false
       },
       "QNavigationChooseRequest": {

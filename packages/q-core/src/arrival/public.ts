@@ -5,6 +5,7 @@
  * order of the decisions and the wording rules are one source for the
  * web, a phone and Q's voice.
  */
+export { decideArrival } from "./arrival-decision.js";
 export {
   attentionFromReads,
   attentionFromSnapshot,
@@ -32,6 +33,25 @@ export {
   matchOpinion,
   newMatchesFor,
 } from "./matches.js";
+export {
+  homeArrivalOf,
+  isTapAcknowledgement,
+  pendingQuestion,
+  readHome,
+  slateFact,
+  unfinishedJourneyOf,
+  type HomeInput,
+  type HomeReads,
+  type HomeSetupSession,
+  type HomeTurn,
+} from "./home.js";
+export {
+  HOME_READ_BUDGET_MS,
+  HOME_SLATE_BUDGET_MS,
+  readHomeBriefingFacts,
+  withinBudget,
+  type HomeBriefingReads,
+} from "./home-briefing.js";
 export { groupNotices, type NoticeDay, type NoticeGroup } from "./notices.js";
 export {
   companyFromMemberships,
@@ -66,3 +86,9 @@ export {
   type ArrivalReadInput,
   type ArrivalReads,
 } from "./read.js";
+export {
+  personVerificationOptional,
+  verifyNudgeState,
+  verifyParts,
+  type VerifyParts,
+} from "./verify.js";

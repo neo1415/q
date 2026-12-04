@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import type { QArrivalDecision } from "@capital-q/contracts";
+import { decideArrival } from "@capital-q/q-core/arrival";
+
 /**
  * Registration's one decision (owner directive 2026-10-16, "Registration").
  *
@@ -62,57 +65,13 @@ export type ArrivalWorkspace = {
 };
 
 /**
- * What `/welcome` does with somebody who has arrived.
- *
- *   - UNFINISHED  → treated as arrived (owner 2026-10-16: no gate); Home
- *     offers the setup back.
- *   - DONE, with more than one workspace and none chosen in this browser
- *     session → the workspace chooser, so a person who is a founder at one
- *     company and an investor at one firm picks where they are working
- *     rather than being dropped into whichever context was last active.
- *   - DONE        → Home.
- *   - NEW with a journey chosen at registration → the welcome, set for that
- *     journey: Q does not ask "raising or investing?" a second time.
- *   - NEW without one (Google sign-up, an older account) → the welcome
- *     with the role question, as before.
+ * What `/welcome` does with somebody who has arrived: Home, the workspace
+ * chooser, or the welcome set for a journey. The rule is q-core's (page
+ * loaders item 5): the Q API answers it as `arrival` on
+ * `GET /v1/q/me/context`, so a phone and the web decide alike.
  */
-export type Arrival =
-  | { readonly kind: "CHOOSE_WORKSPACE" }
-  | { readonly kind: "HOME" }
-  | { readonly kind: "WELCOME"; readonly journey: RegistrationJourney | null };
-
-export function decideArrival(input: {
-  readonly state:
-    | { readonly kind: "UNFINISHED"; readonly journey: RegistrationJourney }
-    | { readonly kind: "DONE" }
-    | { readonly kind: "NEW" }
-    | { readonly kind: "UNKNOWN" };
-  readonly again: boolean;
-  readonly workspaces: readonly ArrivalWorkspace[];
-  readonly workspaceChosen: boolean;
-  readonly intendedJourney: RegistrationJourney | null;
-}): Arrival {
-  const { state } = input;
-  if (!input.again) {
-    // Owner 2026-10-16: an unfinished setup no longer holds anybody at
-    // the door. They arrive like everybody else (Home, or the workspace
-    // choice); Home offers the setup back, at most once a day.
-    if (state.kind === "UNFINISHED" || state.kind === "DONE") {
-      return input.workspaces.length > 1 && !input.workspaceChosen
-        ? { kind: "CHOOSE_WORKSPACE" }
-        : { kind: "HOME" };
-    }
-  }
-  return {
-    kind: "WELCOME",
-    // Somebody who already belongs somewhere and came back on purpose
-    // (`?again=1`) is offered both journeys, not the one they signed up for.
-    journey:
-      state.kind === "NEW" && input.workspaces.length === 0
-        ? input.intendedJourney
-        : null,
-  };
-}
+export type Arrival = QArrivalDecision;
+export { decideArrival };
 
 /**
  * Set once the person picks a workspace on arrival. A session cookie: it

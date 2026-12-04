@@ -9,10 +9,13 @@ import {
   type ArrivalBriefing,
   type ArrivalBriefingRequest,
 } from "@capital-q/contracts";
+import { ActorContextRequiredError } from "@capital-q/security";
+import type { ApplicationIdentityLookup } from "@capital-q/security/postgres";
 import { extractBearerToken } from "@capital-q/security/supabase";
 
 import {
   requireActorContextHook,
+  requireActorContextOrPersonalHook,
   type ActorContextDependencies,
 } from "../security/actor-context.js";
 
@@ -21,6 +24,12 @@ import {
  * decision 4 Dec 2026): the web's /api/q-arrival and a phone ask this.
  * The person's own, by the verified token; the body only carries what the
  * device remembers (what it showed, what it dismissed, its language).
+ *
+ * With `home`, the answer also carries Home's block (page loaders item 1):
+ * who is arriving, the greeting's facts, the starters and Q's briefing
+ * facts. Home's block alone (`home.only`) is also answered for a person
+ * with no organisation yet (personal context), since that is how a new
+ * account learns it is FIRST_TIME; the full briefing still needs one.
  *
  * `POST /v1/q/arrival/briefing` (reads and changes nothing)
  */
@@ -86,9 +95,15 @@ export function registerArrivalBriefingRoutes(
   app: FastifyInstance,
   dependencies: ActorContextDependencies & {
     readonly assemble: ArrivalBriefingAssembler;
+    /** Given: a person with no organisation is answered Home's block alone. */
+    readonly identity?: ApplicationIdentityLookup | undefined;
   },
 ): void {
-  const withContext = requireActorContextHook(dependencies);
+  const { identity } = dependencies;
+  const withContext =
+    identity === undefined
+      ? requireActorContextHook(dependencies)
+      : requireActorContextOrPersonalHook({ ...dependencies, identity });
   const ownFetch = injectFetch(app);
   app.post(
     Q_ARRIVAL_BRIEFING_PATH,
@@ -110,6 +125,14 @@ export function registerArrivalBriefingRoutes(
           .status(problem.status)
           .type(PROBLEM_CONTENT_TYPE)
           .send(problem);
+      }
+      // A personal context (no organisation) reads Home's block alone; the
+      // full briefing is refused as the strict hook refused it before.
+      if (
+        request.actorContext?.organisationId === undefined &&
+        body.data.home?.only !== true
+      ) {
+        throw new ActorContextRequiredError();
       }
       const started = Date.now();
       const timings: Record<string, number> = {};

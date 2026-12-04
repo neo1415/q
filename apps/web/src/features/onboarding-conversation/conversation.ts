@@ -8,6 +8,10 @@ import type {
 } from "@capital-q/contracts";
 import { INVESTOR_CONCEPT_FAMILIES } from "@capital-q/investor-onboarding";
 import { SPOKEN_QUESTIONS } from "@capital-q/onboarding/spoken-questions";
+import {
+  isTapAcknowledgement,
+  pendingQuestion,
+} from "@capital-q/q-core/arrival";
 
 /**
  * The Q-led interview, planned from persisted state (CQ-PRE-REC-001
@@ -587,10 +591,20 @@ export function progressLines(
   view: OnboardingSessionView,
   vocabulary: JourneyVocabulary,
 ): readonly ProgressLine[] {
-  const status = new Map(
-    view.progress.eligibleSteps.map((step) => [step.stepKey, step.status]),
+  return progressLinesOf(
+    view.progress.eligibleSteps,
+    view.session.currentStepKey,
+    vocabulary,
   );
-  const current = view.session.currentStepKey;
+}
+
+/** progressLines over the steps' states alone (Home's setup facts). */
+export function progressLinesOf(
+  steps: readonly { readonly stepKey: string; readonly status: string }[],
+  current: string | null,
+  vocabulary: JourneyVocabulary,
+): readonly ProgressLine[] {
+  const status = new Map(steps.map((step) => [step.stepKey, step.status]));
   return vocabulary.reviewGroups.flatMap((group) => {
     const eligible = group.stepKeys.filter((key) => status.has(key));
     if (eligible.length === 0) {
@@ -694,38 +708,10 @@ export function welcomeBack(
 }
 
 /**
- * Q's last line, when it is still the question on the table (ACC
- * adversarial: "reload mid-onboarding → one coherent resume greeting").
- *
- * The thread the server kept ends on Q, and nothing has moved on the
- * session since Q said it: no answer, no tap, no skip. Q is then still
- * asking exactly that, and opening the interview again would only record
- * a second copy of the same question -- one more per reload, which is how
- * a returning person met a stack of openings. Anything later on the
- * session, or a thread that ends on the person, and Q opens as usual.
+ * The question Q asked last and is still waiting on, verbatim (Home's
+ * setup facts read it on the Q API: q-core's, page loaders item 1).
  */
-export function pendingQuestion(
-  turns: readonly {
-    readonly role: "Q" | "PERSON";
-    readonly text: string;
-    readonly createdAt: string;
-  }[],
-  lastActivityAt: string,
-): string | null {
-  const last = turns.at(-1);
-  if (last === undefined || last.role !== "Q") {
-    return null;
-  }
-  const said = Date.parse(last.createdAt);
-  const moved = Date.parse(lastActivityAt);
-  if (Number.isNaN(said) || Number.isNaN(moved) || said < moved) {
-    return null;
-  }
-  const text = last.text.trim();
-  // "Stage: Seed. Noted.", kept after a tap (QA F-129), acknowledges an
-  // answer: nothing is asked, and Q opens afresh.
-  return text.length === 0 || isTapAcknowledgement(text) ? null : text;
-}
+export { pendingQuestion };
 
 /**
  * Q's last line as the question on the table when the screen opens. As
@@ -838,9 +824,7 @@ function joinNames(names: readonly string[]): string {
 const TAP_ACKNOWLEDGEMENT_END = ". Noted.";
 
 /** Whether a line of Q's is the receipt code wrote for a tapped answer. */
-export function isTapAcknowledgement(text: string): boolean {
-  return text.trim().endsWith(TAP_ACKNOWLEDGEMENT_END);
-}
+export { isTapAcknowledgement };
 
 export function acknowledgeValue(
   stepKey: string,
