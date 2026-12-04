@@ -514,3 +514,5 @@ Core Seven remains the governing assessment framework. The new directive authori
       - A full codebase audit to an enterprise standard comes after these.
 
 114.  **Owner, 2026-11-20: GPT stays first.** Shown the Claude-first cost (about $350/month against about $57/month on GPT at current traffic), the owner reversed decision 112's routing part: GPT goes first. Migration `20261231599800` is withdrawn and was never applied. The Anthropic spend-cap failover (a refused Claude call falls over to the next model with no error) stays.
+
+115.  **Owner, 2026-12-04: GateQ video-interview limits confirmed.** Monthly video interviews per plan: Free 3, Founder Pro 10, Launch 60, Investor Pro 60, Fund 200 (migration `20261231600400`, live since `9351323a5`). Voice and typed interviews are not counted. The owner also asked to move the web-only Q endpoints behind q-api for the mobile app.
