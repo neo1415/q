@@ -1,48 +1,40 @@
-import { getCompanyFundraising } from "@capital-q/api-client";
+import {
+  ApiProblemError,
+  exportCompanyFundraising,
+} from "@capital-q/api-client";
+import {
+  COMPANY_FUNDRAISING_EXPORT_FILE_NAME,
+  CSV_CONTENT_TYPE,
+} from "@capital-q/contracts";
 
 import { apiSession, resolveOwnContext } from "@/features/q/context";
 
 /**
  * The raise as a CSV (founder direction 2026-09-29: bookkeeping and
- * reports). The founder's own company only, read under their own session
- * through the same API the page uses; nothing here widens access.
+ * reports). The file is the API's (`GET /v1/companies/:id/fundraising/
+ * export`, mobile 4 Dec 2026): it decides from the person's own token that
+ * the company is theirs; the web only names their own company and passes
+ * the file on.
  */
-
-function cell(value: string): string {
-  // Quote every cell; neutralise spreadsheet formulas (CSV injection).
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return `"${safe.replaceAll('"', '""')}"`;
-}
-
 export async function GET(): Promise<Response> {
   const context = await resolveOwnContext();
   const session = await apiSession();
   if (context.kind !== "FOUNDER" || session === null) {
     return new Response("Not found", { status: 404 });
   }
-  const fundraising = await getCompanyFundraising(
-    session,
-    context.companyId,
-  ).catch(() => null);
-  if (fundraising === null) {
+  try {
+    const body = await exportCompanyFundraising(session, context.companyId);
+    return new Response(body, {
+      headers: {
+        "Content-Type": CSV_CONTENT_TYPE,
+        "Content-Disposition": `attachment; filename="${COMPANY_FUNDRAISING_EXPORT_FILE_NAME}"`,
+        "Cache-Control": "no-store",
+      },
+    });
+  } catch (error: unknown) {
+    if (error instanceof ApiProblemError && error.status === 404) {
+      return new Response("Not found", { status: 404 });
+    }
     return new Response("Couldn't load your raise", { status: 503 });
   }
-  const rows = [
-    ["Investor", "Amount", "Currency", "Level", "Status"],
-    ...fundraising.investors.map((investor) => [
-      investor.investorName,
-      investor.amount,
-      investor.currencyCode,
-      investor.level,
-      investor.bucket === "CONFIRMED" ? "Confirmed" : "Soft",
-    ]),
-  ];
-  const body = rows.map((row) => row.map(cell).join(",")).join("\r\n");
-  return new Response(`${body}\r\n`, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="capital-q-raise.csv"',
-      "Cache-Control": "no-store",
-    },
-  });
 }

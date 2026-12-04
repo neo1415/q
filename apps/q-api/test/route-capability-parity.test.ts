@@ -366,6 +366,10 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "api/http/admin.ts GET ADMIN_ATTRIBUTION_PATH": exempt(
     "Capital Q's attribution and fee ledger: platform operators only",
   ),
+  // Mobile (2026-12-04): the same ledger as a CSV file (was the web's).
+  "api/http/admin.ts GET ADMIN_ATTRIBUTION_EXPORT_PATH": exempt(
+    "Capital Q's attribution ledger as a CSV file: platform operators only",
+  ),
   "api/http/admin.ts GET ADMIN_DISPUTES_PATH": exempt(
     "disputed commitments for Capital Q's operators: platform operators only",
   ),
@@ -538,6 +542,11 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "api/http/deal-close.ts GET NETWORK_RELATIONSHIP_AUDIT_EXPORT_PATH": DOWNLOAD,
   "api/http/commitments.ts GET NETWORK_COMPANY_FUNDRAISING_PATH": exempt(
     "the founder's raise in money, shown on Capital; a Q read tool comes later",
+  ),
+  // Mobile (2026-12-04): the same raise as a CSV file (was the web's
+  // capital/export), downloaded from Capital.
+  "api/http/commitments.ts GET COMPANY_FUNDRAISING_EXPORT_PATH": exempt(
+    "the founder's raise as a CSV file for their books, downloaded from Capital; the same fundraising view as above",
   ),
 
   "api/http/integrations.ts GET GOOGLE_INTEGRATION_PATH": cap(
@@ -886,6 +895,10 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   // Mobile phase 3: a Q room card, filled from the pages' own reads.
   "q-api/http/q-room-card.ts GET Q_ROOM_CARD_PATH": exempt(
     "the card Q brings into its own room, filled by code from page reads already classified here (profile, data room, deck, chat, work, readiness, GateQ inbox) under the person's token; Q already reads each through its own read tool",
+  ),
+  // Mobile (2026-12-04): the search palette, from page reads as the person.
+  "q-api/http/q-search-palette.ts GET Q_SEARCH_PALETTE_PATH": exempt(
+    "the search palette (names among people the person already sees, a Q Card by its whole @handle, network videos), composed from reads already classified here under the person's token; the /search page is exempt the same way and Q links public Q Cards directly",
   ),
   // Mobile phase 2: who the person acts as, the first read a phone makes.
   "q-api/http/q-me-context.ts GET Q_ME_CONTEXT_PATH": exempt(

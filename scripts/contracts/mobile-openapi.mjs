@@ -416,6 +416,17 @@ function operations(c) {
         ],
       },
     },
+    // ---- api: the raise as a CSV file ------------------------------------
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "COMPANY_FUNDRAISING_EXPORT_PATH"),
+      operationId: "exportCompanyFundraising",
+      summary:
+        "The founder's own raise as a CSV file (investor, amount, currency, level, confirmed or soft). Another company's id is a 404.",
+      parameters: [companyId],
+      csv: true,
+    },
     // ---- api: native push devices --------------------------------------
     {
       service: "api",
@@ -498,6 +509,23 @@ function operations(c) {
       query: ["QRoomCardQuery", "QRoomCardQuerySchema"],
       responses: {
         200: ["QRoomCardView", "QRoomCardViewSchema", "The card."],
+      },
+    },
+    // ---- q-api: the search palette ---------------------------------------
+    {
+      service: "q-api",
+      method: "get",
+      path: need(c, "Q_SEARCH_PALETTE_PATH"),
+      operationId: "getSearchPalette",
+      summary:
+        "Search as the person: names only among people they already see (their relationships and, for a founder, Discover's investors), a Q Card by its whole @handle in their audience, and network videos disclosure shows them. Codes and data; the client words them.",
+      query: ["QSearchPaletteQuery", "QSearchPaletteQuerySchema"],
+      responses: {
+        200: [
+          "QSearchPaletteResult",
+          "QSearchPaletteResultSchema",
+          "EMPTY, NAMES, CARD or NO_CARD.",
+        ],
       },
     },
   ];
@@ -694,6 +722,14 @@ export async function buildMobileOpenApi(root = REPO_ROOT) {
           [op.audio]: {
             schema: { type: "string", contentMediaType: op.audio },
           },
+        },
+      };
+    }
+    if (op.csv) {
+      responses[200] = {
+        description: "The CSV file: every cell quoted, formulas neutralised.",
+        content: {
+          [need(c, "CSV_CONTENT_TYPE")]: { schema: { type: "string" } },
         },
       };
     }

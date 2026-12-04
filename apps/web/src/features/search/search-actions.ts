@@ -2,31 +2,28 @@
 
 import { z } from "zod";
 
-import { discoverInvestors, listNetworkPitches } from "@capital-q/api-client";
-import { HANDLE_PATTERN, type QCardSubjectType } from "@capital-q/contracts";
+import { getSearchPalette } from "@capital-q/api-client";
+import type { QCardSubjectType, SearchPaletteCard } from "@capital-q/contracts";
 
 import {
   cardDescriptor,
   cardFieldValue,
   cardTagline,
-  fieldsForAudience,
   websiteLabel,
 } from "@/features/q-card/card-content";
-import { loadPublicCard } from "@/features/q-card/public-card-data";
-import { apiSession, resolveOwnContext } from "@/features/q/context";
-import { ownRelationships } from "@/features/relationships/relationship-data";
+import { qApiSession } from "@/features/q/context";
 
-import { nameMatches, type NameMatch } from "./name-matches";
+import { nameMatchOf, type NameMatch } from "./name-matches";
 
 /**
  * The search palette's one read (app prototype "search", option 2), server
  * side so the session never reaches the browser. The rules are Search's
- * (founder direction 2026-09-29; demo audit 2026-10-03): a name is matched
- * only among people this person already sees (their relationships and,
- * for a founder, Discover's investors); anyone else is found by their
- * whole @handle, which has a live card or does not; and videos are only
- * those founders opened to everyone on Capital Q that disclosure already
- * shows this viewer. Nothing lists or suggests strangers.
+ * (founder direction 2026-09-29; demo audit 2026-10-03) and live in the Q
+ * API (`GET /v1/q/search/palette`, q-core `readSearchPalette`; mobile
+ * 4 Dec 2026, the same read a phone makes): a name is matched only among
+ * people this person already sees; anyone else is found by their whole
+ * @handle; videos are only those disclosure already shows this viewer.
+ * This is a thin caller that keeps only the web's own words and links.
  */
 
 export type PaletteVideo = {
@@ -69,7 +66,6 @@ export type PaletteResult =
   | { readonly kind: "ERROR" };
 
 const Query = z.string().max(200);
-const VIDEOS_SHOWN = 3;
 
 const VERIFIED_WORDS: Readonly<Record<string, string>> = {
   ORGANISATION_VERIFIED: "Organisation verified by Capital Q",
@@ -79,114 +75,64 @@ const VERIFIED_WORDS: Readonly<Record<string, string>> = {
 export async function searchPaletteAction(raw: string): Promise<PaletteResult> {
   const parsed = Query.safeParse(raw);
   if (!parsed.success) return { kind: "ERROR" };
-  const text = parsed.data.trim().slice(0, 80);
-  if (text.length === 0) return { kind: "EMPTY" };
+  if (parsed.data.trim().length === 0) return { kind: "EMPTY" };
   try {
-    if (text.startsWith("@")) return await byHandle(text.slice(1));
-    if (text.length < 2) return { kind: "EMPTY" };
-    const session = await apiSession();
-    const [people, pitches] = await Promise.all([
-      nameMatches(text).catch(() => []),
-      session === null
-        ? Promise.resolve(null)
-        : listNetworkPitches(session, { text, limit: VIDEOS_SHOWN }).catch(
-            () => null,
-          ),
-    ]);
-    return {
-      kind: "NAMES",
-      query: text,
-      people,
-      videos: (pitches?.items ?? []).slice(0, VIDEOS_SHOWN).map((item) => ({
-        companyId: item.companyId,
-        mediaAssetId: item.pitch.mediaAssetId,
-        company: item.canonicalName,
-        title: item.pitch.title ?? null,
-        durationSeconds: item.pitch.durationSeconds,
-      })),
-    };
+    const session = await qApiSession();
+    if (session === null) return { kind: "ERROR" };
+    const result = await getSearchPalette(session, parsed.data);
+    switch (result.kind) {
+      case "EMPTY":
+      case "NO_CARD":
+        return result;
+      case "NAMES":
+        return {
+          kind: "NAMES",
+          query: result.query,
+          people: result.people.map(nameMatchOf),
+          videos: result.videos,
+        };
+      case "CARD":
+        return { kind: "CARD", card: paletteCardOf(result.card) };
+    }
   } catch {
     return { kind: "ERROR" };
   }
 }
 
-async function byHandle(raw: string): Promise<PaletteResult> {
-  const handle = raw.toLowerCase();
-  if (!HANDLE_PATTERN.test(handle)) return { kind: "NO_CARD", handle };
-  const found = await loadPublicCard(handle).catch(() => null);
-  if (found === null || found.kind !== "CARD") {
-    return { kind: "NO_CARD", handle };
-  }
-  // The API's audience projection, re-filtered: the second layer.
-  const fields = fieldsForAudience(found);
+/** The card in the web's words, from the fields the Q API passed on. */
+function paletteCardOf(card: SearchPaletteCard): PaletteCard {
+  const { fields } = card;
   const read = (key: (typeof fields)[number]["key"]) => {
     const field = fields.find((candidate) => candidate.key === key);
     return field === undefined ? null : cardFieldValue(field);
   };
   const website = fields.find((field) => field.key === "websiteUrl")?.value;
   const place =
-    found.subjectType === "COMPANY"
+    card.subjectType === "COMPANY"
       ? [read("headquartersCity"), read("headquartersCountry")]
           .filter((part): part is string => part !== null)
           .join(", ") || null
-      : found.subjectType === "PERSON"
+      : card.subjectType === "PERSON"
         ? read("countryCode")
         : read("hqCountry");
+  const connect = card.connect;
   return {
-    kind: "CARD",
-    card: {
-      handle: found.handle,
-      name: found.name,
-      subjectType: found.subjectType,
-      descriptor: cardDescriptor(found.subjectType, fields),
-      tagline: cardTagline(found.subjectType, fields),
-      place,
-      website:
-        website === undefined || !/^https?:\/\//iu.test(website)
-          ? null
-          : { url: website, label: websiteLabel(website) },
-      verified: found.verified
-        .filter((label) => !found.demoAttested.includes(label))
-        .map((label) => VERIFIED_WORDS[label] ?? label),
-      connectHref: await connectHrefFor(found.subjectType, found.name),
-    },
+    handle: card.handle,
+    name: card.name,
+    subjectType: card.subjectType,
+    descriptor: cardDescriptor(card.subjectType, fields),
+    tagline: cardTagline(card.subjectType, fields),
+    place,
+    website:
+      website === undefined || !/^https?:\/\//iu.test(website)
+        ? null
+        : { url: website, label: websiteLabel(website) },
+    verified: card.verified.map((label) => VERIFIED_WORDS[label] ?? label),
+    connectHref:
+      connect === null
+        ? null
+        : connect.kind === "INVESTOR"
+          ? `/investors/${encodeURIComponent(connect.id)}`
+          : `/company/${encodeURIComponent(connect.id)}`,
   };
-}
-
-/**
- * Where "Connect on Capital Q" goes: only when exactly one entity this
- * viewer's own pages already show carries the card's name (a founder's
- * Discover investor, or a relationship's counterpart). A card names
- * nobody by id, so nothing here widens what the viewer may reach; with no
- * single such match the card just opens in full.
- */
-async function connectHrefFor(
-  subjectType: QCardSubjectType,
-  name: string,
-): Promise<string | null> {
-  const context = await resolveOwnContext();
-  const same = (other: string) =>
-    other.trim().toLowerCase() === name.trim().toLowerCase();
-  if (context.kind === "FOUNDER" && subjectType === "INVESTOR_ORGANISATION") {
-    const session = await apiSession();
-    if (session === null) return null;
-    const slate = await discoverInvestors(session).catch(() => null);
-    const hits = (slate?.items ?? []).filter((item) => same(item.displayName));
-    const only = hits.length === 1 ? hits[0] : undefined;
-    return only === undefined
-      ? null
-      : `/investors/${encodeURIComponent(only.investorOrganisationId)}`;
-  }
-  if (context.kind === "INVESTOR" && subjectType === "COMPANY") {
-    const relationships = (await ownRelationships(context)) ?? [];
-    const hits = relationships.filter(
-      (item) =>
-        item.counterpart.kind === "COMPANY" && same(item.counterpart.name),
-    );
-    const only = hits.length === 1 ? hits[0] : undefined;
-    return only === undefined
-      ? null
-      : `/company/${encodeURIComponent(only.counterpart.id)}`;
-  }
-  return null;
 }

@@ -1375,6 +1375,65 @@
         }
       }
     },
+    "/v1/companies/{companyId}/fundraising/export": {
+      "servers": [
+        {
+          "url": "{apiOrigin}",
+          "description": "Capital Q API (apps/api)",
+          "variables": {
+            "apiOrigin": {
+              "default": "https://api.example.invalid"
+            }
+          }
+        }
+      ],
+      "get": {
+        "operationId": "exportCompanyFundraising",
+        "summary": "The founder's own raise as a CSV file (investor, amount, currency, level, confirmed or soft). Another company's id is a 404.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "companyId",
+            "in": "path",
+            "required": true,
+            "description": "The canonical company.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The CSV file: every cell quoted, formulas neutralised.",
+            "content": {
+              "text/csv; charset=utf-8": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/push/devices": {
       "servers": [
         {
@@ -1759,6 +1818,64 @@
           }
         }
       }
+    },
+    "/v1/q/search/palette": {
+      "servers": [
+        {
+          "url": "{qApiOrigin}",
+          "description": "Capital Q Q API (apps/q-api)",
+          "variables": {
+            "qApiOrigin": {
+              "default": "https://q-api.example.invalid"
+            }
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getSearchPalette",
+        "summary": "Search as the person: names only among people they already see (their relationships and, for a founder, Discover's investors), a Q Card by its whole @handle in their audience, and network videos disclosure shows them. Codes and data; the client words them.",
+        "tags": [
+          "q-api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "EMPTY, NAMES, CARD or NO_CARD.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QSearchPaletteResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1800,7 +1917,7 @@
           "interest": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OutputShared201"
+                "$ref": "#/components/schemas/OutputShared206"
               },
               {
                 "type": "null"
@@ -1932,7 +2049,7 @@
                     "maxItems": 8,
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/OutputShared194"
+                      "$ref": "#/components/schemas/OutputShared199"
                     }
                   },
                   "deck": {
@@ -1970,7 +2087,7 @@
                     "maxItems": 50,
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/OutputShared196"
+                      "$ref": "#/components/schemas/OutputShared201"
                     }
                   },
                   "pitchClaims": {
@@ -1978,14 +2095,14 @@
                     "maxItems": 40,
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/OutputShared197"
+                      "$ref": "#/components/schemas/OutputShared202"
                     }
                   },
                   "raiseFromPitch": {
                     "default": null,
                     "anyOf": [
                       {
-                        "$ref": "#/components/schemas/OutputShared197"
+                        "$ref": "#/components/schemas/OutputShared202"
                       },
                       {
                         "type": "null"
@@ -1996,14 +2113,14 @@
                     "maxItems": 160,
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/OutputShared198"
+                      "$ref": "#/components/schemas/OutputShared203"
                     }
                   },
                   "founderSections": {
                     "maxItems": 24,
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/OutputShared199"
+                      "$ref": "#/components/schemas/OutputShared204"
                     }
                   },
                   "pitchRaiseNotice": {
@@ -2021,7 +2138,7 @@
                             ]
                           },
                           "said": {
-                            "$ref": "#/components/schemas/OutputShared197"
+                            "$ref": "#/components/schemas/OutputShared202"
                           }
                         },
                         "required": [
@@ -2036,7 +2153,7 @@
                     ]
                   },
                   "raiseView": {
-                    "$ref": "#/components/schemas/OutputShared186"
+                    "$ref": "#/components/schemas/OutputShared187"
                   }
                 },
                 "required": [
@@ -2521,7 +2638,7 @@
                       ]
                     },
                     "raiseView": {
-                      "$ref": "#/components/schemas/OutputShared186"
+                      "$ref": "#/components/schemas/OutputShared187"
                     }
                   },
                   "required": [
@@ -2534,7 +2651,7 @@
                   "maxItems": 4,
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/OutputShared192"
+                    "$ref": "#/components/schemas/OutputShared193"
                   }
                 }
               },
@@ -2556,7 +2673,7 @@
             "maxItems": 4,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OutputShared193"
+              "$ref": "#/components/schemas/OutputShared194"
             }
           },
           "nextCursor": {
@@ -2639,7 +2756,7 @@
         "type": "object",
         "properties": {
           "interest": {
-            "$ref": "#/components/schemas/OutputShared201"
+            "$ref": "#/components/schemas/OutputShared206"
           },
           "deduplicated": {
             "type": "boolean"
@@ -6107,8 +6224,7 @@
         "type": "object",
         "properties": {
           "amount": {
-            "type": "string",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+            "$ref": "#/components/schemas/OutputShared186"
           },
           "currency": {
             "$ref": "#/components/schemas/OutputShared95"
@@ -6121,13 +6237,17 @@
         "additionalProperties": false
       },
       "OutputShared186": {
+        "type": "string",
+        "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$"
+      },
+      "OutputShared187": {
         "type": "object",
         "properties": {
           "source": {
-            "$ref": "#/components/schemas/OutputShared187"
+            "$ref": "#/components/schemas/OutputShared188"
           },
           "money": {
-            "$ref": "#/components/schemas/OutputShared188"
+            "$ref": "#/components/schemas/OutputShared189"
           },
           "truthClass": {
             "$ref": "#/components/schemas/OutputShared48"
@@ -6136,13 +6256,13 @@
             "$ref": "#/components/schemas/OutputShared49"
           },
           "visibility": {
-            "$ref": "#/components/schemas/OutputShared189"
-          },
-          "asOf": {
             "$ref": "#/components/schemas/OutputShared190"
           },
-          "pitch": {
+          "asOf": {
             "$ref": "#/components/schemas/OutputShared191"
+          },
+          "pitch": {
+            "$ref": "#/components/schemas/OutputShared192"
           }
         },
         "required": [
@@ -6156,7 +6276,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared187": {
+      "OutputShared188": {
         "type": "string",
         "enum": [
           "DISCLOSED_OBJECTIVE",
@@ -6165,7 +6285,7 @@
           "NONE"
         ]
       },
-      "OutputShared188": {
+      "OutputShared189": {
         "anyOf": [
           {
             "$ref": "#/components/schemas/OutputShared185"
@@ -6175,7 +6295,11 @@
           }
         ]
       },
-      "OutputShared189": {
+      "OutputShared19": {
+        "type": "string",
+        "const": "COMPARISON"
+      },
+      "OutputShared190": {
         "anyOf": [
           {
             "type": "string",
@@ -6195,11 +6319,7 @@
           }
         ]
       },
-      "OutputShared19": {
-        "type": "string",
-        "const": "COMPARISON"
-      },
-      "OutputShared190": {
+      "OutputShared191": {
         "anyOf": [
           {
             "$ref": "#/components/schemas/OutputShared2"
@@ -6209,7 +6329,7 @@
           }
         ]
       },
-      "OutputShared191": {
+      "OutputShared192": {
         "anyOf": [
           {
             "type": "object",
@@ -6234,7 +6354,7 @@
           }
         ]
       },
-      "OutputShared192": {
+      "OutputShared193": {
         "type": "string",
         "enum": [
           "sector",
@@ -6243,7 +6363,7 @@
           "raise"
         ]
       },
-      "OutputShared193": {
+      "OutputShared194": {
         "type": "string",
         "enum": [
           "NO_ACTIVE_MANDATE",
@@ -6259,7 +6379,68 @@
           "NONE_IN_DECLARED_GEOGRAPHY"
         ]
       },
-      "OutputShared194": {
+      "OutputShared195": {
+        "type": "string",
+        "enum": [
+          "COMPANY",
+          "INVESTOR_ORGANISATION",
+          "PERSON"
+        ]
+      },
+      "OutputShared196": {
+        "type": "string",
+        "pattern": "^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$"
+      },
+      "OutputShared197": {
+        "type": "string",
+        "enum": [
+          "canonicalName",
+          "shortDescription",
+          "primaryDescription",
+          "currentStageCode",
+          "headquartersCity",
+          "headquartersCountry",
+          "websiteUrl",
+          "foundedDate",
+          "photo",
+          "cover",
+          "tractionMetrics",
+          "currentRaise",
+          "investabilitySummary",
+          "relationshipSummary",
+          "team",
+          "documentsOnRequest",
+          "displayName",
+          "investorType",
+          "publicDescription",
+          "hqCountry",
+          "deploymentState",
+          "mandateTypicalCheque",
+          "mandateStages",
+          "mandateSectors",
+          "mandateBusinessModels",
+          "mandateCustomerTypes",
+          "mandateGeographies",
+          "mandateLookFor",
+          "mandateChequeRange",
+          "mandateInvestmentRole",
+          "inboundPreference",
+          "portfolioHighlights",
+          "headline",
+          "roleTitle",
+          "affiliation",
+          "countryCode",
+          "personFocus"
+        ]
+      },
+      "OutputShared198": {
+        "type": "string",
+        "enum": [
+          "public_external",
+          "network_visible"
+        ]
+      },
+      "OutputShared199": {
         "type": "object",
         "properties": {
           "key": {
@@ -6277,7 +6458,7 @@
             "maxItems": 4,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OutputShared195"
+              "$ref": "#/components/schemas/OutputShared200"
             }
           }
         },
@@ -6287,7 +6468,20 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared195": {
+      "OutputShared2": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      },
+      "OutputShared20": {
+        "minItems": 2,
+        "maxItems": 6,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OutputShared8"
+        }
+      },
+      "OutputShared200": {
         "type": "object",
         "properties": {
           "value": {
@@ -6320,7 +6514,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared196": {
+      "OutputShared201": {
         "type": "object",
         "properties": {
           "name": {
@@ -6380,7 +6574,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared197": {
+      "OutputShared202": {
         "type": "object",
         "properties": {
           "kind": {
@@ -6477,7 +6671,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared198": {
+      "OutputShared203": {
         "type": "object",
         "properties": {
           "sectionKey": {
@@ -6539,7 +6733,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared199": {
+      "OutputShared204": {
         "type": "object",
         "properties": {
           "sectionKey": {
@@ -6577,20 +6771,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared2": {
-        "type": "string",
-        "format": "date-time",
-        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-      },
-      "OutputShared20": {
-        "minItems": 2,
-        "maxItems": 6,
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/OutputShared8"
-        }
-      },
-      "OutputShared200": {
+      "OutputShared205": {
         "type": "object",
         "properties": {
           "relationshipId": {
@@ -6743,7 +6924,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared201": {
+      "OutputShared206": {
         "type": "object",
         "properties": {
           "interestId": {
@@ -6842,7 +7023,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared202": {
+      "OutputShared207": {
         "type": "object",
         "properties": {
           "relationshipId": {
@@ -6860,16 +7041,16 @@
                         "const": "COMPANY"
                       },
                       "about": {
-                        "$ref": "#/components/schemas/OutputShared203"
+                        "$ref": "#/components/schemas/OutputShared208"
                       },
                       "websiteUrl": {
-                        "$ref": "#/components/schemas/OutputShared203"
+                        "$ref": "#/components/schemas/OutputShared208"
                       },
                       "stageCode": {
-                        "$ref": "#/components/schemas/OutputShared204"
+                        "$ref": "#/components/schemas/OutputShared209"
                       },
                       "countryCode": {
-                        "$ref": "#/components/schemas/OutputShared204"
+                        "$ref": "#/components/schemas/OutputShared209"
                       }
                     },
                     "required": [
@@ -6889,19 +7070,19 @@
                         "const": "INVESTOR"
                       },
                       "photoUrl": {
-                        "$ref": "#/components/schemas/OutputShared203"
+                        "$ref": "#/components/schemas/OutputShared208"
                       },
                       "about": {
-                        "$ref": "#/components/schemas/OutputShared203"
+                        "$ref": "#/components/schemas/OutputShared208"
                       },
                       "websiteUrl": {
-                        "$ref": "#/components/schemas/OutputShared203"
+                        "$ref": "#/components/schemas/OutputShared208"
                       },
                       "investorType": {
-                        "$ref": "#/components/schemas/OutputShared204"
+                        "$ref": "#/components/schemas/OutputShared209"
                       },
                       "countryCode": {
-                        "$ref": "#/components/schemas/OutputShared204"
+                        "$ref": "#/components/schemas/OutputShared209"
                       }
                     },
                     "required": [
@@ -7073,19 +7254,26 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared203": {
+      "OutputShared208": {
         "type": [
           "string",
           "null"
         ]
       },
-      "OutputShared204": {
+      "OutputShared209": {
         "type": [
           "string",
           "null"
         ]
       },
-      "OutputShared205": {
+      "OutputShared21": {
+        "maxItems": 30,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OutputShared22"
+        }
+      },
+      "OutputShared210": {
         "anyOf": [
           {
             "type": "string",
@@ -7096,25 +7284,25 @@
           }
         ]
       },
-      "OutputShared206": {
+      "OutputShared211": {
         "type": "string",
         "enum": [
           "founder",
           "investor"
         ]
       },
-      "OutputShared207": {
+      "OutputShared212": {
         "type": "string",
         "maxLength": 4000
       },
-      "OutputShared208": {
+      "OutputShared213": {
         "type": "object",
         "properties": {
           "label": {
-            "$ref": "#/components/schemas/OutputShared207"
+            "$ref": "#/components/schemas/OutputShared212"
           },
           "value": {
-            "$ref": "#/components/schemas/OutputShared207"
+            "$ref": "#/components/schemas/OutputShared212"
           }
         },
         "required": [
@@ -7123,7 +7311,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared209": {
+      "OutputShared214": {
         "type": "object",
         "properties": {
           "id": {
@@ -7131,12 +7319,12 @@
             "maxLength": 200
           },
           "title": {
-            "$ref": "#/components/schemas/OutputShared207"
+            "$ref": "#/components/schemas/OutputShared212"
           },
           "meta": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OutputShared207"
+                "$ref": "#/components/schemas/OutputShared212"
               },
               {
                 "type": "null"
@@ -7151,12 +7339,519 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared21": {
-        "maxItems": 30,
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/OutputShared22"
-        }
+      "OutputShared215": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "RELATIONSHIP",
+              "DISCOVER"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "INVESTOR"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "photoUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "source",
+          "kind",
+          "id",
+          "photoUrl"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared216": {
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "mediaAssetId": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "companyId",
+          "mediaAssetId",
+          "company",
+          "title",
+          "durationSeconds"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared217": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/OutputShared197"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "scope": {
+            "$ref": "#/components/schemas/OutputShared198"
+          },
+          "detail": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "METRICS"
+                  },
+                  "metrics": {
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OutputShared218"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "metrics"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "RAISE"
+                  },
+                  "stageCode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "instrumentCode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "target": {
+                    "$ref": "#/components/schemas/OutputShared185"
+                  },
+                  "useOfFunds": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "targetCloseDate": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "truthClass": {
+                    "$ref": "#/components/schemas/OutputShared48"
+                  },
+                  "evidenceStatus": {
+                    "$ref": "#/components/schemas/OutputShared49"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "stageCode",
+                  "instrumentCode",
+                  "target",
+                  "useOfFunds",
+                  "targetCloseDate",
+                  "truthClass",
+                  "evidenceStatus"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "INTELLIGENCE"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ASSESSED",
+                      "INSUFFICIENT_EVIDENCE"
+                    ]
+                  },
+                  "band": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "confidence": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "strengths": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OutputShared219"
+                    }
+                  },
+                  "areasScored": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16
+                  },
+                  "areasTotal": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16
+                  },
+                  "method": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "assessedAt": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/OutputShared2"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "status",
+                  "band",
+                  "confidence",
+                  "strengths",
+                  "areasScored",
+                  "areasTotal",
+                  "method",
+                  "assessedAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "RELATIONSHIPS"
+                  },
+                  "stages": {
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OutputShared220"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "stages"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "TEAM"
+                  },
+                  "members": {
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OutputShared221"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "members"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "FOCUS"
+                  },
+                  "side": {
+                    "type": "string",
+                    "enum": [
+                      "INVESTOR",
+                      "FOUNDER"
+                    ]
+                  },
+                  "organisationHandle": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/OutputShared196"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "fields": {
+                    "maxItems": 8,
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OutputShared222"
+                    }
+                  },
+                  "raise": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "target": {
+                            "$ref": "#/components/schemas/OutputShared185"
+                          },
+                          "stageCode": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 60
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "target",
+                          "stageCode"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "side",
+                  "organisationHandle",
+                  "fields",
+                  "raise"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "DOCUMENTS"
+                  },
+                  "documents": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OutputShared223"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "documents"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared218": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputShared186"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputShared95"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "truthClass": {
+            "$ref": "#/components/schemas/OutputShared48"
+          },
+          "evidenceStatus": {
+            "$ref": "#/components/schemas/OutputShared49"
+          }
+        },
+        "required": [
+          "label",
+          "amount",
+          "currency",
+          "unit",
+          "period",
+          "truthClass",
+          "evidenceStatus"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared219": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
       },
       "OutputShared22": {
         "type": "object",
@@ -7179,6 +7874,116 @@
           "values"
         ],
         "additionalProperties": false
+      },
+      "OutputShared220": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "label",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared221": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photoUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "role"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared222": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/OutputShared197"
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared223": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "category"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared224": {
+        "type": "string",
+        "enum": [
+          "ORGANISATION_VERIFIED",
+          "FOUNDER_IDENTITY_VERIFIED"
+        ]
       },
       "OutputShared23": {
         "type": "object",
@@ -8967,12 +9772,7 @@
         "type": "object",
         "properties": {
           "subjectType": {
-            "type": "string",
-            "enum": [
-              "COMPANY",
-              "INVESTOR_ORGANISATION",
-              "PERSON"
-            ]
+            "$ref": "#/components/schemas/OutputShared195"
           },
           "subjectId": {
             "$ref": "#/components/schemas/OutputShared0"
@@ -8980,8 +9780,7 @@
           "handle": {
             "anyOf": [
               {
-                "type": "string",
-                "pattern": "^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$"
+                "$ref": "#/components/schemas/OutputShared196"
               },
               {
                 "type": "null"
@@ -8995,53 +9794,10 @@
           "fieldScopes": {
             "type": "object",
             "propertyNames": {
-              "type": "string",
-              "enum": [
-                "canonicalName",
-                "shortDescription",
-                "primaryDescription",
-                "currentStageCode",
-                "headquartersCity",
-                "headquartersCountry",
-                "websiteUrl",
-                "foundedDate",
-                "photo",
-                "cover",
-                "tractionMetrics",
-                "currentRaise",
-                "investabilitySummary",
-                "relationshipSummary",
-                "team",
-                "documentsOnRequest",
-                "displayName",
-                "investorType",
-                "publicDescription",
-                "hqCountry",
-                "deploymentState",
-                "mandateTypicalCheque",
-                "mandateStages",
-                "mandateSectors",
-                "mandateBusinessModels",
-                "mandateCustomerTypes",
-                "mandateGeographies",
-                "mandateLookFor",
-                "mandateChequeRange",
-                "mandateInvestmentRole",
-                "inboundPreference",
-                "portfolioHighlights",
-                "headline",
-                "roleTitle",
-                "affiliation",
-                "countryCode",
-                "personFocus"
-              ]
+              "$ref": "#/components/schemas/OutputShared197"
             },
             "additionalProperties": {
-              "type": "string",
-              "enum": [
-                "public_external",
-                "network_visible"
-              ]
+              "$ref": "#/components/schemas/OutputShared198"
             }
           },
           "indexable": {
@@ -9169,7 +9925,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "label": {
-                    "$ref": "#/components/schemas/OutputShared205"
+                    "$ref": "#/components/schemas/OutputShared210"
                   }
                 },
                 "required": [
@@ -9192,7 +9948,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "label": {
-                    "$ref": "#/components/schemas/OutputShared205"
+                    "$ref": "#/components/schemas/OutputShared210"
                   }
                 },
                 "required": [
@@ -9224,7 +9980,7 @@
           "journey": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OutputShared206"
+                "$ref": "#/components/schemas/OutputShared211"
               },
               {
                 "type": "null"
@@ -9254,7 +10010,7 @@
                     "const": "UNFINISHED"
                   },
                   "journey": {
-                    "$ref": "#/components/schemas/OutputShared206"
+                    "$ref": "#/components/schemas/OutputShared211"
                   }
                 },
                 "required": [
@@ -9400,12 +10156,12 @@
         "type": "object",
         "properties": {
           "heading": {
-            "$ref": "#/components/schemas/OutputShared207"
+            "$ref": "#/components/schemas/OutputShared212"
           },
           "lead": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OutputShared207"
+                "$ref": "#/components/schemas/OutputShared212"
               },
               {
                 "type": "null"
@@ -9416,14 +10172,14 @@
             "maxItems": 100,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OutputShared208"
+              "$ref": "#/components/schemas/OutputShared213"
             }
           },
           "items": {
             "maxItems": 100,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OutputShared209"
+              "$ref": "#/components/schemas/OutputShared214"
             }
           },
           "more": {
@@ -9443,7 +10199,7 @@
             ]
           },
           "open": {
-            "$ref": "#/components/schemas/OutputShared207"
+            "$ref": "#/components/schemas/OutputShared212"
           }
         },
         "required": [
@@ -9674,6 +10430,167 @@
           "createdAt"
         ],
         "additionalProperties": false
+      },
+      "QSearchPaletteQuery": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "additionalProperties": false
+      },
+      "QSearchPaletteResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "EMPTY"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "NAMES"
+              },
+              "query": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "people": {
+                "maxItems": 12,
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OutputShared215"
+                }
+              },
+              "videos": {
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OutputShared216"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "query",
+              "people",
+              "videos"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "CARD"
+              },
+              "card": {
+                "type": "object",
+                "properties": {
+                  "handle": {
+                    "$ref": "#/components/schemas/OutputShared196"
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "subjectType": {
+                    "$ref": "#/components/schemas/OutputShared195"
+                  },
+                  "fields": {
+                    "maxItems": 24,
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OutputShared217"
+                    }
+                  },
+                  "verified": {
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OutputShared224"
+                    }
+                  },
+                  "connect": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "COMPANY",
+                              "INVESTOR"
+                            ]
+                          },
+                          "id": {
+                            "$ref": "#/components/schemas/OutputShared0"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "handle",
+                  "name",
+                  "subjectType",
+                  "fields",
+                  "verified",
+                  "connect"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "card"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "NO_CARD"
+              },
+              "handle": {
+                "type": "string",
+                "maxLength": 80
+              }
+            },
+            "required": [
+              "kind",
+              "handle"
+            ],
+            "additionalProperties": false
+          }
+        ]
       },
       "QStreamEvent": {
         "oneOf": [
@@ -10366,7 +11283,7 @@
             "maxItems": 20,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OutputShared202"
+              "$ref": "#/components/schemas/OutputShared207"
             }
           }
         },
@@ -10382,7 +11299,7 @@
             "maxItems": 200,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OutputShared200"
+              "$ref": "#/components/schemas/OutputShared205"
             }
           }
         },

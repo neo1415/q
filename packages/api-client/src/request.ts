@@ -21,6 +21,29 @@ export type ApiSession = {
   readonly traceId?: string | undefined;
 };
 
+/** The bearer token, the organisation selector and the trace id. */
+function sessionHeaders(
+  session: ApiSession,
+  accept: string,
+): Record<string, string> {
+  return {
+    accept,
+    // An anonymous public read (BIZ-004) carries no credential at all,
+    // rather than an empty one.
+    ...(session.accessToken === ""
+      ? {}
+      : { authorization: `Bearer ${session.accessToken}` }),
+    ...(session.organisationId === undefined
+      ? {}
+      : { "x-organisation-id": session.organisationId }),
+    ...(session.traceId === undefined
+      ? {}
+      : // CQ_TRACE_HEADER in @capital-q/contracts; inlined so this module
+        // stays free of the contracts (Zod) bundle on the client.
+        { "x-cq-trace-id": session.traceId }),
+  };
+}
+
 /**
  * One typed request: bearer token, optional organisation selector, JSON
  * body, problem-details failure, schema-validated success. Raw bodies are
@@ -38,20 +61,7 @@ export async function call<TSchema extends z.ZodType>(
 ): Promise<z.infer<TSchema>> {
   const doFetch = session.fetch ?? fetch;
   const headers: Record<string, string> = {
-    accept: "application/json",
-    // An anonymous public read (BIZ-004) carries no credential at all,
-    // rather than an empty one.
-    ...(session.accessToken === ""
-      ? {}
-      : { authorization: `Bearer ${session.accessToken}` }),
-    ...(session.organisationId === undefined
-      ? {}
-      : { "x-organisation-id": session.organisationId }),
-    ...(session.traceId === undefined
-      ? {}
-      : // CQ_TRACE_HEADER in @capital-q/contracts; inlined so this module
-        // stays free of the contracts (Zod) bundle on the client.
-        { "x-cq-trace-id": session.traceId }),
+    ...sessionHeaders(session, "application/json"),
     ...options.headers,
   };
   if (options.body !== undefined) {
@@ -96,4 +106,29 @@ export async function call<TSchema extends z.ZodType>(
     );
   }
   return parsed.data;
+}
+
+/**
+ * A file the API renders (a CSV download): the same credentials, the
+ * problem-details failure, and the body as text. The caller passes it on
+ * to the person; it is never parsed or rendered as markup.
+ */
+export async function callText(
+  session: ApiSession,
+  path: string,
+  accept: string,
+): Promise<string> {
+  const doFetch = session.fetch ?? fetch;
+  const response = await doFetch(
+    `${session.baseUrl.replace(/\/$/, "")}${path}`,
+    {
+      method: "GET",
+      headers: sessionHeaders(session, accept),
+      cache: "no-store",
+    },
+  );
+  if (!response.ok) {
+    throw await readProblemResponse(response);
+  }
+  return response.text();
 }

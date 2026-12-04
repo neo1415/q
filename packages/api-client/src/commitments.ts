@@ -1,4 +1,6 @@
 import {
+  companyFundraisingExportPath,
+  CSV_CONTENT_TYPE,
   FundraisingDtoSchema,
   IDEMPOTENCY_KEY_HEADER,
   networkCommitmentAdoptPath,
@@ -11,7 +13,7 @@ import {
   type StateCommitmentRequest,
 } from "@capital-q/contracts";
 
-import { call, type ApiSession } from "./request.js";
+import { call, callText, type ApiSession } from "./request.js";
 
 /** A relationship's commitments, as the caller's side sees them. */
 export function getRelationshipCommitments(
@@ -91,5 +93,17 @@ export function getCompanyFundraising(session: ApiSession, companyId: string) {
     "GET",
     networkCompanyFundraisingPath(companyId),
     FundraisingDtoSchema,
+  );
+}
+
+/** The founder's own raise as a CSV file; another company's is a 404. */
+export function exportCompanyFundraising(
+  session: ApiSession,
+  companyId: string,
+): Promise<string> {
+  return callText(
+    session,
+    companyFundraisingExportPath(companyId),
+    CSV_CONTENT_TYPE,
   );
 }

@@ -483,6 +483,7 @@ export {
   type ExportTable,
   type RenderedExport,
 } from "./exports.js";
+export { attributionExportRows } from "./attribution-export.js";
 export {
   freshAuthenticationOf,
   type AdminAccess,

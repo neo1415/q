@@ -1412,6 +1412,7 @@ export * from "./run-reply-draft.js";
 export * from "./work-report-step.js";
 // Mobile phase 3: a Q room card, filled by the Q API.
 export * from "./room-card.js";
+export * from "./search-palette.js";
 // Mobile phase 2: the GPT-Live line's HTTP contracts (moved from q-api).
 export * from "./voice-live.js";
 

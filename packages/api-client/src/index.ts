@@ -59,6 +59,7 @@ export {
   getMyFounderProfile,
   updateCompanyTeamFacts,
   updateMyFounderProfile,
+  saveMyFounderBackground,
   upsertMyCompanyMembership,
 } from "./company-team.js";
 
@@ -201,6 +202,7 @@ export {
   getQRunPrepared,
   getQRunReplyDraft,
   getRoomCard,
+  getSearchPalette,
 } from "./me-context.js";
 
 export {
@@ -346,6 +348,7 @@ export {
   disputeCommitment,
   confirmCommitment,
   getCompanyFundraising,
+  exportCompanyFundraising,
   getRelationshipCommitments,
   stateCommitment,
   withdrawCommitment,
@@ -415,6 +418,7 @@ export {
 } from "./gateq.js";
 export {
   getAdminAttribution,
+  exportAdminAttribution,
   getAdminDisputes,
   getAdminOverview,
   getAdminPaused,
