@@ -4,9 +4,9 @@ import {
   RelationshipBriefSchema,
   type RelationshipBrief,
 } from "@capital-q/contracts";
+import { digestFacts } from "@capital-q/network/digests";
 
 import { briefLines } from "@/features/relationships/brief-lines";
-import { digestFacts } from "@/features/relationships/relationship-data";
 import { nextStepFor } from "@/features/relationships/relationships-view";
 
 /** R1: the overview's standing lines, from the TensorGate shape (hosted 2026-10-09). */

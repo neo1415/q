@@ -24,6 +24,8 @@ import {
   NETWORK_COMPANY_RELATIONSHIPS_PATH,
   NETWORK_RELATIONSHIP_BRIEF_PATH,
   NETWORK_RELATIONSHIP_BRIEFS_PATH,
+  NETWORK_RELATIONSHIP_DIGESTS_PATH,
+  RelationshipDigestListSchema,
   NETWORK_RELATIONSHIP_GATEQ_APPLICATIONS_PATH,
   RelationshipGateqApplicationsDtoSchema,
   RelationshipBriefListSchema,
@@ -172,6 +174,28 @@ export function getRelationshipGateqApplications(
       encodeURIComponent(relationshipId),
     ),
     RelationshipGateqApplicationsDtoSchema,
+  );
+}
+
+/**
+ * `GET /v1/network/relationship-digests` -- the list cards' facts for a
+ * page of the person's own list (mobile 2026-12-04). A founder names their
+ * own company; an investor's side is their organisation's.
+ */
+export function listRelationshipDigests(
+  session: ApiSession,
+  query: {
+    readonly companyId?: string | undefined;
+    readonly relationshipIds: readonly string[];
+  },
+) {
+  const params = new URLSearchParams({ ids: query.relationshipIds.join(",") });
+  if (query.companyId !== undefined) params.set("companyId", query.companyId);
+  return call(
+    session,
+    "GET",
+    `${NETWORK_RELATIONSHIP_DIGESTS_PATH}?${params.toString()}`,
+    RelationshipDigestListSchema,
   );
 }
 

@@ -13,6 +13,10 @@
       "types": "./dist/contracts/index.d.ts",
       "default": "./dist/contracts/index.js"
     },
+    "./digests": {
+      "types": "./dist/digests/index.d.ts",
+      "default": "./dist/digests/index.js"
+    },
     "./events": {
       "types": "./dist/events/index.d.ts",
       "default": "./dist/events/index.js"

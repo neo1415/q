@@ -657,6 +657,11 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "api/http/network-interests.ts GET NETWORK_RELATIONSHIP_BRIEFS_PATH": cap(
     "navigate.RELATIONSHIPS",
   ),
+  // Mobile (2026-12-04): the list's cards, composed from the briefs,
+  // reminders and network profiles above; the relationships screen's.
+  "api/http/relationship-digests.ts GET NETWORK_RELATIONSHIP_DIGESTS_PATH": cap(
+    "navigate.RELATIONSHIPS",
+  ),
   // CRM record: the GateQ applications on one relationship, shown on the
   // relationship page; Q reaches the same submissions through the inbox.
   "api/http/network-interests.ts GET NETWORK_RELATIONSHIP_GATEQ_APPLICATIONS_PATH":

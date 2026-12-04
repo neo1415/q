@@ -458,6 +458,7 @@ export {
   type RelationshipEventSummaryDto,
   type RelationshipSourceType,
 } from "./relationships.js";
+export * from "./relationship-digests.js";
 export {
   RelationshipBriefDecisionSchema,
   RelationshipBriefHistoryEntrySchema,

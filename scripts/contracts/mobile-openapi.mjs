@@ -334,6 +334,39 @@ function operations(c) {
         ],
       },
     },
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "NETWORK_RELATIONSHIP_DIGESTS_PATH"),
+      operationId: "listRelationshipDigests",
+      summary:
+        "The Relationships list cards' facts for rows of the caller's own list: counterpart, last message, next call, next reminder, diligence. Unreadable parts are null.",
+      parameters: [
+        {
+          name: "ids",
+          in: "query",
+          required: true,
+          description:
+            "Comma-separated relationship ids from the caller's own list (at most 20); others are left out.",
+          schema: { type: "string" },
+        },
+        {
+          name: "companyId",
+          in: "query",
+          required: false,
+          description:
+            "A founder's own company; absent: the caller's investor organisation.",
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      responses: {
+        200: [
+          "RelationshipDigestList",
+          "RelationshipDigestListSchema",
+          "The cards, in the order of the caller's own list.",
+        ],
+      },
+    },
     // ---- api: Discover with the mandate so far ---------------------------
     {
       service: "api",

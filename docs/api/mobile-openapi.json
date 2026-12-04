@@ -1137,6 +1137,74 @@
         }
       }
     },
+    "/v1/network/relationship-digests": {
+      "servers": [
+        {
+          "url": "{apiOrigin}",
+          "description": "Capital Q API (apps/api)",
+          "variables": {
+            "apiOrigin": {
+              "default": "https://api.example.invalid"
+            }
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listRelationshipDigests",
+        "summary": "The Relationships list cards' facts for rows of the caller's own list: counterpart, last message, next call, next reminder, diligence. Unreadable parts are null.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "description": "Comma-separated relationship ids from the caller's own list (at most 20); others are left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "companyId",
+            "in": "query",
+            "required": false,
+            "description": "A founder's own company; absent: the caller's investor organisation.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cards, in the order of the caller's own list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RelationshipDigestList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/investors/{investorOrganisationId}/mandates/start-discover": {
       "servers": [
         {
@@ -6626,6 +6694,249 @@
         "additionalProperties": false
       },
       "OutputShared202": {
+        "type": "object",
+        "properties": {
+          "relationshipId": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "counterpart": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "COMPANY"
+                      },
+                      "about": {
+                        "$ref": "#/components/schemas/OutputShared203"
+                      },
+                      "websiteUrl": {
+                        "$ref": "#/components/schemas/OutputShared203"
+                      },
+                      "stageCode": {
+                        "$ref": "#/components/schemas/OutputShared204"
+                      },
+                      "countryCode": {
+                        "$ref": "#/components/schemas/OutputShared204"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "about",
+                      "websiteUrl",
+                      "stageCode",
+                      "countryCode"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "INVESTOR"
+                      },
+                      "photoUrl": {
+                        "$ref": "#/components/schemas/OutputShared203"
+                      },
+                      "about": {
+                        "$ref": "#/components/schemas/OutputShared203"
+                      },
+                      "websiteUrl": {
+                        "$ref": "#/components/schemas/OutputShared203"
+                      },
+                      "investorType": {
+                        "$ref": "#/components/schemas/OutputShared204"
+                      },
+                      "countryCode": {
+                        "$ref": "#/components/schemas/OutputShared204"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "photoUrl",
+                      "about",
+                      "websiteUrl",
+                      "investorType",
+                      "countryCode"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "messages": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "more": {
+                    "type": "boolean"
+                  },
+                  "last": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          },
+                          "mine": {
+                            "type": "boolean"
+                          },
+                          "senderName": {
+                            "type": "string"
+                          },
+                          "sentAt": {
+                            "$ref": "#/components/schemas/OutputShared2"
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "mine",
+                          "senderName",
+                          "sentAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "count",
+                  "more",
+                  "last"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nextCall": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "startsAt": {
+                    "$ref": "#/components/schemas/OutputShared2"
+                  }
+                },
+                "required": [
+                  "startsAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "callsRead": {
+            "type": "boolean"
+          },
+          "nextReminder": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "dueAt": {
+                    "$ref": "#/components/schemas/OutputShared2"
+                  }
+                },
+                "required": [
+                  "title",
+                  "dueAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "followUpDue": {
+            "type": "boolean"
+          },
+          "diligence": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "openRequests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "firstOpenTitle": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "unopenedShares": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "openRequests",
+                  "firstOpenTitle",
+                  "unopenedShares"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "relationshipId",
+          "counterpart",
+          "messages",
+          "nextCall",
+          "callsRead",
+          "nextReminder",
+          "followUpDue",
+          "diligence"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared203": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "OutputShared204": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "OutputShared205": {
         "anyOf": [
           {
             "type": "string",
@@ -6636,25 +6947,25 @@
           }
         ]
       },
-      "OutputShared203": {
+      "OutputShared206": {
         "type": "string",
         "enum": [
           "founder",
           "investor"
         ]
       },
-      "OutputShared204": {
+      "OutputShared207": {
         "type": "string",
         "maxLength": 4000
       },
-      "OutputShared205": {
+      "OutputShared208": {
         "type": "object",
         "properties": {
           "label": {
-            "$ref": "#/components/schemas/OutputShared204"
+            "$ref": "#/components/schemas/OutputShared207"
           },
           "value": {
-            "$ref": "#/components/schemas/OutputShared204"
+            "$ref": "#/components/schemas/OutputShared207"
           }
         },
         "required": [
@@ -6663,7 +6974,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared206": {
+      "OutputShared209": {
         "type": "object",
         "properties": {
           "id": {
@@ -6671,12 +6982,12 @@
             "maxLength": 200
           },
           "title": {
-            "$ref": "#/components/schemas/OutputShared204"
+            "$ref": "#/components/schemas/OutputShared207"
           },
           "meta": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OutputShared204"
+                "$ref": "#/components/schemas/OutputShared207"
               },
               {
                 "type": "null"
@@ -8709,7 +9020,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "label": {
-                    "$ref": "#/components/schemas/OutputShared202"
+                    "$ref": "#/components/schemas/OutputShared205"
                   }
                 },
                 "required": [
@@ -8732,7 +9043,7 @@
                     "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                   },
                   "label": {
-                    "$ref": "#/components/schemas/OutputShared202"
+                    "$ref": "#/components/schemas/OutputShared205"
                   }
                 },
                 "required": [
@@ -8764,7 +9075,7 @@
           "journey": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OutputShared203"
+                "$ref": "#/components/schemas/OutputShared206"
               },
               {
                 "type": "null"
@@ -8794,7 +9105,7 @@
                     "const": "UNFINISHED"
                   },
                   "journey": {
-                    "$ref": "#/components/schemas/OutputShared203"
+                    "$ref": "#/components/schemas/OutputShared206"
                   }
                 },
                 "required": [
@@ -8940,12 +9251,12 @@
         "type": "object",
         "properties": {
           "heading": {
-            "$ref": "#/components/schemas/OutputShared204"
+            "$ref": "#/components/schemas/OutputShared207"
           },
           "lead": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/OutputShared204"
+                "$ref": "#/components/schemas/OutputShared207"
               },
               {
                 "type": "null"
@@ -8956,14 +9267,14 @@
             "maxItems": 100,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OutputShared205"
+              "$ref": "#/components/schemas/OutputShared208"
             }
           },
           "items": {
             "maxItems": 100,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OutputShared206"
+              "$ref": "#/components/schemas/OutputShared209"
             }
           },
           "more": {
@@ -8983,7 +9294,7 @@
             ]
           },
           "open": {
-            "$ref": "#/components/schemas/OutputShared204"
+            "$ref": "#/components/schemas/OutputShared207"
           }
         },
         "required": [
@@ -9801,6 +10112,22 @@
         },
         "required": [
           "accepted"
+        ],
+        "additionalProperties": false
+      },
+      "RelationshipDigestList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared202"
+            }
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       },

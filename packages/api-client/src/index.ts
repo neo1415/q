@@ -250,6 +250,7 @@ export {
   getRelationshipBrief,
   getRelationshipGateqApplications,
   listRelationshipBriefs,
+  listRelationshipDigests,
   getRelationshipWithCompany,
   getRelationshipWithInvestor,
   listCompanyRelationships,

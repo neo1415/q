@@ -22,6 +22,7 @@
     "@capital-q/founder-onboarding": "workspace:*",
     "@capital-q/gateq": "workspace:*",
     "@capital-q/investor-onboarding": "workspace:*",
+    "@capital-q/network": "workspace:*",
     "@capital-q/onboarding": "workspace:*",
     "@capital-q/q-core": "workspace:*",
     "@capital-q/q-pitch": "workspace:*",

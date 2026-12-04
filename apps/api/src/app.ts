@@ -128,6 +128,7 @@ import {
   registerNetworkInterestRoutes,
   type NetworkInterestRoutesDependencies,
 } from "./http/network-interests.js";
+import { registerRelationshipDigestRoutes } from "./http/relationship-digests.js";
 import {
   registerVisibilityRoutes,
   type VisibilityRoutesDependencies,
@@ -1152,6 +1153,12 @@ export function createApp(
               diligence: modules.diligence,
             })
           : undefined,
+    });
+    // Mobile (2026-12-04): the list cards' facts, composed by the Network
+    // context over the routes above, as the caller.
+    registerRelationshipDigestRoutes(app, {
+      authenticator: security.authenticator,
+      resolver: security.resolver,
     });
   }
 

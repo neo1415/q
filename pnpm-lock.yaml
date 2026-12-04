@@ -385,6 +385,9 @@ importers:
       '@capital-q/investor-onboarding':
         specifier: workspace:*
         version: link:../../packages/investor-onboarding
+      '@capital-q/network':
+        specifier: workspace:*
+        version: link:../../packages/network
       '@capital-q/onboarding':
         specifier: workspace:*
         version: link:../../packages/onboarding

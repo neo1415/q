@@ -1,22 +1,21 @@
 import "server-only";
 
 import {
-  type ApiSession,
   getCapitalLedger,
   getChatUnread,
-  getCompanyNetworkPreview,
   getMyCommitments,
-  getDiscoveredInvestor,
   listCompanyRelationships,
   listInvestorRelationships,
   listRelationshipBriefs,
-  listReminders,
+  listRelationshipDigests,
 } from "@capital-q/api-client";
 import type {
   RelationshipBrief,
+  RelationshipDigestDto,
   RelationshipSummaryDto,
   ReminderDto,
 } from "@capital-q/contracts";
+import { stepDigest } from "@capital-q/network/digests";
 
 import { countryLabel, stageLabel } from "@/features/company/declared-labels";
 import { investorTypeLabel } from "@/features/investors/investor-labels";
@@ -112,142 +111,81 @@ export type RelationshipDigest = {
 /** Cards read in full; beyond this the list still shows state and dates. */
 const DIGEST_LIMIT = 20;
 
-/**
- * A card's facts from its Relationship Brief (R1): the same read Q answers
- * from. An UNAVAILABLE source is null here (unknown), never an empty one.
- */
-export function digestFacts(
-  brief: RelationshipBrief | undefined,
-  inDiligence: boolean,
-): Pick<
-  RelationshipDigest,
-  "messages" | "nextCall" | "callsRead" | "diligence"
-> {
-  if (brief === undefined) {
-    return {
-      messages: null,
-      nextCall: null,
-      callsRead: false,
-      diligence: null,
-    };
-  }
-  const latest = brief.messages.latest;
-  const last = latest.status === "OK" ? latest.message : null;
-  const meetings = brief.meetings;
-  const obligations = brief.obligations;
-  const documents = brief.documents;
+/** A digest's counterpart in this page's words (stage, country, type). */
+function cardOf(digest: RelationshipDigestDto): RelationshipDigest {
+  const counterpart = digest.counterpart;
+  const chips =
+    counterpart === null
+      ? []
+      : counterpart.kind === "COMPANY"
+        ? [
+            stageLabel(counterpart.stageCode),
+            countryLabel(counterpart.countryCode),
+          ]
+        : [
+            counterpart.investorType === null
+              ? null
+              : investorTypeLabel(counterpart.investorType),
+            countryLabel(counterpart.countryCode),
+          ];
   return {
-    messages:
-      latest.status !== "OK"
-        ? null
-        : {
-            count: brief.messages.count,
-            more: false,
-            last:
-              last === null
-                ? null
-                : {
-                    text: last.preview ?? "",
-                    mine: last.from === "YOU",
-                    senderName: last.senderName,
-                    sentAt: last.sentAt,
-                  },
-          },
-    nextCall:
-      meetings.status === "OK" && meetings.nextScheduled !== null
-        ? { startsAt: meetings.nextScheduled.startsAt }
-        : null,
-    callsRead: meetings.status === "OK",
-    diligence:
-      !inDiligence || obligations.status !== "OK" || documents.status !== "OK"
-        ? null
-        : {
-            openRequests: obligations.openRequests.length,
-            firstOpenTitle: obligations.openRequests[0]?.title ?? null,
-            unopenedShares: documents.items.filter(
-              (d) => d.openedByYourSide === false,
-            ).length,
-          },
+    photoUrl: counterpart?.kind === "INVESTOR" ? counterpart.photoUrl : null,
+    about: counterpart?.about ?? null,
+    chips: chips.filter((chip): chip is string => chip !== null),
+    websiteUrl: counterpart?.websiteUrl ?? null,
+    messages: digest.messages,
+    nextCall: digest.nextCall,
+    callsRead: digest.callsRead,
+    nextReminder: digest.nextReminder,
+    followUpDue: digest.followUpDue,
+    diligence: digest.diligence,
   };
 }
 
 /**
- * The cards' facts for one page: the briefs in ONE call (R1 batching; it
- * was a thread, a schedule and a diligence call per relationship), the
- * reminders in one, and each counterpart's network profile.
+ * The cards' facts for rows of the person's own list, by id, composed by
+ * the Network context behind api's `GET /v1/network/relationship-digests`
+ * (mobile 2026-12-04, the same read a phone makes): the briefs in one
+ * batched read, the reminders in one, and each counterpart's network
+ * profile, all as the person. The ids are input, never proof: the API
+ * answers only rows of their own list. A part that can't be read is null
+ * there. Undefined: the read failed as a whole (or they are signed out).
+ */
+export async function digestsByIds(
+  context: OwnContext,
+  relationshipIds: readonly string[],
+): Promise<Readonly<Record<string, RelationshipDigest>> | undefined> {
+  if (context.kind !== "FOUNDER" && context.kind !== "INVESTOR") return {};
+  const session = await apiSession();
+  if (session === null) return undefined;
+  if (relationshipIds.length === 0) return {};
+  try {
+    const list = await listRelationshipDigests(session, {
+      companyId: context.kind === "FOUNDER" ? context.companyId : undefined,
+      relationshipIds: relationshipIds.slice(0, DIGEST_LIMIT),
+    });
+    return Object.fromEntries(
+      list.items.map((digest) => [digest.relationshipId, cardOf(digest)]),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The cards' facts for one page; a read that fails as a whole leaves the
+ * cards with their state and dates only.
  */
 export async function relationshipDigests(
   context: OwnContext,
   items: readonly RelationshipSummaryDto[],
 ): Promise<Readonly<Record<string, RelationshipDigest>>> {
-  const session = await apiSession();
-  if (session === null || items.length === 0) return {};
-  const now = Date.now();
-  const page = items.slice(0, DIGEST_LIMIT);
-  const [briefs, reminders, profiles] = await Promise.all([
-    listRelationshipBriefs(session, {
-      companyId: context.kind === "FOUNDER" ? context.companyId : undefined,
-      relationshipIds: page.map((item) => item.relationshipId),
-    })
-      .then(
-        (list) =>
-          new Map(list.items.map((brief) => [brief.relationshipId, brief])),
-      )
-      .catch(() => new Map<string, RelationshipBrief>()),
-    listReminders(session)
-      .then((list) => list.items)
-      .catch(() => [] as const),
-    Promise.all(
-      page.map((item) =>
-        counterpartProfile(session, context, item).catch(() => null),
-      ),
-    ),
-  ]);
-
-  const entries = page.map((item, at) => {
-    const profile = profiles[at] ?? null;
-    const digest: RelationshipDigest = {
-      photoUrl: profile?.photoUrl ?? null,
-      about: profile?.about ?? null,
-      chips: profile?.chips ?? [],
-      websiteUrl: profile?.websiteUrl ?? null,
-      ...stepDigest(item, briefs.get(item.relationshipId), reminders, now),
-    };
-    return [item.relationshipId, digest] as const;
-  });
-  return Object.fromEntries(entries);
-}
-
-type StepDigest = Omit<
-  RelationshipDigest,
-  "photoUrl" | "about" | "chips" | "websiteUrl"
->;
-
-/** What decides a row's next step: its brief and its reminders. */
-function stepDigest(
-  item: RelationshipSummaryDto,
-  brief: RelationshipBrief | undefined,
-  reminders: readonly ReminderDto[],
-  now: number,
-): StepDigest {
-  const own = reminders.filter(
-    (reminder) => reminder.relationshipId === item.relationshipId,
+  return (
+    (await digestsByIds(
+      context,
+      items.map((item) => item.relationshipId),
+    )) ?? {}
   );
-  const pending = own
-    .filter((reminder) => reminder.status === "PENDING")
-    .toSorted((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
-  return {
-    ...digestFacts(brief, item.state === "IN_DILIGENCE"),
-    nextReminder:
-      pending[0] === undefined
-        ? null
-        : { title: pending[0].title, dueAt: pending[0].dueAt },
-    followUpDue: own.some(
-      (reminder) =>
-        reminder.status === "DELIVERED" ||
-        (reminder.status === "PENDING" && Date.parse(reminder.dueAt) <= now),
-    ),
-  };
 }
 
 /**
@@ -339,47 +277,4 @@ export async function relationshipSteps(
       at: lastActivityAt(item, facts),
     };
   });
-}
-
-/** The counterpart as the network shows it to this side; nothing private. */
-async function counterpartProfile(
-  session: ApiSession,
-  context: OwnContext,
-  item: RelationshipSummaryDto,
-): Promise<{
-  readonly photoUrl: string | null;
-  readonly about: string | null;
-  readonly chips: readonly string[];
-  readonly websiteUrl: string | null;
-}> {
-  if (item.counterpart.kind === "COMPANY") {
-    const company = await getCompanyNetworkPreview(
-      session,
-      item.counterpart.id,
-    );
-    return {
-      photoUrl: null,
-      about: company.shortDescription,
-      chips: [
-        stageLabel(company.currentStageCode),
-        countryLabel(company.headquartersCountry),
-      ].filter((chip): chip is string => chip !== null),
-      websiteUrl: company.websiteUrl,
-    };
-  }
-  if (context.kind !== "FOUNDER") {
-    return { photoUrl: null, about: null, chips: [], websiteUrl: null };
-  }
-  // Read through Discover, so a founder sees exactly what Discover would
-  // show them of this investor, and nothing when it would show nothing.
-  const investor = await getDiscoveredInvestor(session, item.counterpart.id);
-  return {
-    photoUrl: investor.photoUrl ?? null,
-    about: investor.publicDescription,
-    chips: [
-      investorTypeLabel(investor.investorType),
-      countryLabel(investor.hqCountry),
-    ].filter((chip): chip is string => chip !== null),
-    websiteUrl: investor.websiteUrl,
-  };
 }
