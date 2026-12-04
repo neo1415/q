@@ -1,6 +1,12 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 4 December 2026, 17:35 UTC (integration lead, Claude)
+## CURRENT — 4 December 2026, 18:50 UTC (integration lead, Claude)
+
+- Production = `669e1b979` (18:31 UTC); rollback point `9d70b3151`. Hosted migrations 322, none pending.
+- Added: the Q reply draft read (q-api) and the work report step as app action `q.work.report.step` (api). Seven of the 14 web LOGIC items are now in the APIs; live checks are in BASELINE-LEDGER.
+- Next: dedupe the lane-stop SQL, then the remaining LOGIC items (search palette, founder background, GateQ open gateway, interview options read, GateQ visitor rate limit, capital CSV, admin attribution CSV).
+
+## PREVIOUS — 4 December 2026, 17:35 UTC (integration lead, Claude)
 
 - Production = `9d70b3151` (17:28 UTC); rollback point `3a5e63d0c`. Hosted migrations 322, none pending.
 - Added: mandate start-discover as an app action, and relationship digests in api. Five of the 14 web LOGIC items are now in the APIs.

@@ -2345,3 +2345,8 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - **Debt guard:** the spoken-lane lines moved out of the Q seam file. The mobile batch's growth in q-api/workers main, the contracts index and the data-rights inventory was moved into new modules.
   - **q-api capability parity:** the arrival briefing is classed as a read by POST.
 - **Lesson:** workers should run `apps/api/test/debt-guard.test.ts` and `apps/q-api/test/route-capability-parity.test.ts` before handing back.
+
+## 4 Dec 2026, 19:50 Lagos — integration lead (Claude)
+
+- Released `9d70b3151` (mandate start-discover app action, relationship digests) and `669e1b979` (Q reply draft read, work report step app action). Both gated, deployed and live-checked as the fictional Savanna; nothing outward was sent. The evidence is in BASELINE-LEDGER.
+- Next: dedupe the lane-stop SQL, then the remaining seven LOGIC items in the audit.

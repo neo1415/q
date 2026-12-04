@@ -1155,3 +1155,14 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - on Thames's organisation: 404; without an idempotency key: 422;
     - digests: 200, her two relationships returned and the unknown id omitted; no token 401;
     - `/relationships` and `/discover` load at 200.
+- **669e1b979 deployed 18:31 UTC on 4 Dec** (gate PASS 18:30:55Z; rollback point `9d70b3151`; no migrations).
+  - **Shipped:**
+    - q-api `GET /v1/q/runs/:runId/reply-draft`: a read with no side effects; the client rejects the approval explicitly;
+    - app action `q.work.report.step` (`POST /v1/q/work/:delegationId/lanes/:laneId/report/steps`, CONSEQUENTIAL), with the port `createPostgresWorkReportSteps` in q-runtime.
+  - **Live as Savanna (nothing sent):**
+    - reply draft for her own latest run: 200 `READY`, `approvalId` null;
+    - for Thames's run: 404; a bad id: 422;
+    - report step without an idempotency key: 422; without a token: 401. Thames has no work lane, so there was no cross-person lane to try; the step itself was not run, because it would send a chat message;
+    - `/work`, `/home`, `/board`, `/discover` and `/relationships` load at 200.
+  - Seven of the 14 web LOGIC items are now in the APIs.
+  - **Debt noted:** the lane-stop SQL in the q-runtime port duplicates `apps/q-api/src/composition/work/store.ts` `stopLane`.
