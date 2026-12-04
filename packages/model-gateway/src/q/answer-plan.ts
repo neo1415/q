@@ -34,6 +34,7 @@ import type { QAnswerRequest, QOfferedTool } from "@capital-q/q-runtime";
 import { z } from "zod";
 import type { AttachedDocumentState } from "./attached-document-intent.js";
 import { Q_CARD_CLAIM_TOOL } from "./q-card-offer.js";
+import { spokenFastLaneOf, type SpokenLaneInput } from "./spoken-lane.js";
 
 /** Q room R5: any tool result that carries the calendar connect card. */
 export const CalendarConnectCarrierSchema = z
@@ -599,11 +600,16 @@ export function answerTaskClass(
     readonly capability: QCapability;
     readonly questionKind?: string | undefined;
     readonly turnKind?: string | undefined;
-  } & Parameters<typeof readAnswerKinds>[0],
+  } & Parameters<typeof readAnswerKinds>[0] &
+    Partial<SpokenLaneInput>,
 ): ModelTextTaskClass {
   const byCapability = taskClassForCapability(request.capability);
   if (request.capability !== "ANSWER") return byCapability;
   if (request.turnKind === "SMALL_TALK") return byCapability;
+  // Owner 26 Nov 2026 (spoken-lane.ts): a spoken turn read as asking Q to
+  // act, advise or check their own records keeps the dialogue budget, so
+  // it never opens the deep tool loop. Typed turns are unchanged.
+  if (spokenFastLaneOf(request) !== null) return byCapability;
   const classes = readAnswerKinds(request).map(taskClassForAnswerKind);
   if (classes.includes("COMPARISON")) return "COMPARISON";
   if (
