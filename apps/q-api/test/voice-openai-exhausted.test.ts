@@ -15,7 +15,7 @@ import {
 import { createVoiceSessionBindings } from "../src/voice/bindings.js";
 import type { DuplexBroker } from "../src/voice/duplex/broker.js";
 import type { LiveBroker } from "../src/voice/live/broker.js";
-import { Q_VOICE_LIVE_AVAILABLE_PATH } from "../src/voice/live/contracts.js";
+import { Q_VOICE_LIVE_AVAILABLE_PATH } from "@capital-q/contracts";
 import type { RealtimeVoiceProvider } from "../src/voice/provider.js";
 import { watchProviderAccounts } from "../src/voice/provider-accounts.js";
 import { createDeepgramVoiceProvider } from "../src/voice/providers/deepgram.js";

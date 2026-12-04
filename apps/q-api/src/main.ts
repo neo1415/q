@@ -75,6 +75,7 @@ import {
   createArrivalSnapshots,
   createPostgresArrivalProbe,
 } from "./composition/arrival-snapshot.js";
+import { createArrivalBriefingAssembler } from "./composition/arrival-briefing.js";
 import { createQApiGateQCompanyProjectionPort } from "./composition/gateq-projection.js";
 import { createSubmittedDocumentText } from "./composition/gateq-submitted-documents.js";
 import { createInvestorSectorFocusPort } from "./composition/investor-sector-focus.js";
@@ -9161,6 +9162,15 @@ const { app, logger: appLogger } = createApp(
     attention: qTools.attention,
     // Owner 14 Nov 2026: the account digest, for the resume opening.
     accountDigest: qTools.accountDigest,
+    // Mobile phase 2: the arrival briefing, read from its owners' public
+    // contracts under the person's own token.
+    ...(config.voice.apiBaseUrl === undefined
+      ? {}
+      : {
+          arrivalBriefing: createArrivalBriefingAssembler(
+            config.voice.apiBaseUrl,
+          ),
+        }),
     arrivalSnapshots,
     // DECISIONS 101: opening Q after 15+ idle minutes warms the reader's
     // route with one tiny call that carries nothing about anyone.

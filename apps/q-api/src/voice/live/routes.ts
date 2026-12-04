@@ -35,7 +35,7 @@ import {
   Q_VOICE_LIVE_PREVIEW_PATH,
   Q_VOICE_LIVE_SESSIONS_PATH,
   Q_VOICE_LIVE_USAGE_PATH,
-} from "./contracts.js";
+} from "@capital-q/contracts";
 
 /**
  * The GPT-Live line's routes (workstream V). Normal protected requests:

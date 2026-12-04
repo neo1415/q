@@ -61,7 +61,7 @@ import type {
   LiveOpenResult,
   LiveTranscriptReport,
   LiveUsageReport,
-} from "./contracts.js";
+} from "@capital-q/contracts";
 import {
   arrivalLines,
   liveContextPackage,
