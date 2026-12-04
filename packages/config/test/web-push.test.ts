@@ -52,8 +52,7 @@ describe("loadMobilePushConfig (mobile, 4 Dec 2026)", () => {
     APNS_KEY_ID: "KEY1234567",
     APNS_TEAM_ID: "TEAM123456",
     APNS_BUNDLE_ID: "com.capitalq.app",
-    APNS_PRIVATE_KEY:
-      "test-key-start\\nabc\\ntest-key-end",
+    APNS_PRIVATE_KEY: "test-key-start\\nabc\\ntest-key-end",
     APNS_ENVIRONMENT: "sandbox",
   };
 
@@ -92,8 +91,7 @@ describe("loadMobilePushConfig (mobile, 4 Dec 2026)", () => {
       FCM_PROJECT_ID: "capital-q",
       FCM_SERVICE_ACCOUNT_JSON: JSON.stringify({
         client_email: "push@capital-q.iam.gserviceaccount.com",
-        private_key:
-          "test-key-start\nxyz\ntest-key-end",
+        private_key: "test-key-start\nxyz\ntest-key-end",
       }),
     });
     expect(config.fcm).toMatchObject({
