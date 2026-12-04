@@ -7,6 +7,8 @@ import {
   ADMIN_AUDIT_PATH,
   ADMIN_CONSOLE_OVERVIEW_PATH,
   ADMIN_EXPORT_PATH,
+  ADMIN_NAMES_PATH,
+  AdminNamesDtoSchema,
   type AdminExportDataset,
   Q_API_OPS_POOL_PATH,
   QApiOpsPoolDtoSchema,
@@ -407,3 +409,23 @@ export async function downloadAdminExport(
     bytes: await response.arrayBuffer(),
   };
 }
+
+/** Decision 109: names only for audit rows; opening a record is audited. */
+export const getAdminNames = (
+  session: ApiSession,
+  ids: {
+    readonly people: readonly string[];
+    readonly organisations: readonly string[];
+  },
+) =>
+  call(
+    session,
+    "GET",
+    `${ADMIN_NAMES_PATH}${query({
+      ...(ids.people.length === 0 ? {} : { people: ids.people.join(",") }),
+      ...(ids.organisations.length === 0
+        ? {}
+        : { organisations: ids.organisations.join(",") }),
+    })}`,
+    AdminNamesDtoSchema,
+  );

@@ -908,3 +908,33 @@ export const AdminAuditExportQuerySchema = AdminAuditQuerySchema.omit({
   .extend({ format: AdminExportFormatSchema })
   .strict();
 export type AdminAuditExportQuery = z.infer<typeof AdminAuditExportQuerySchema>;
+
+// --- names only (decision 109: least privilege) ------------------------------
+
+/**
+ * Names for labelling audit rows: people and organisations by id, nothing
+ * else. Opening a record (ADMIN_ACCOUNT_PATH, ADMIN_ORGANISATION_PATH) is
+ * audited; this read is not, so the audit page never audits itself.
+ */
+export const ADMIN_NAMES_PATH = "/v1/admin/names" as const;
+const IdList = z
+  .string()
+  .max(50 * 37)
+  .transform((value) => value.split(",").filter((id) => id.length > 0))
+  .pipe(z.array(UuidSchema).max(50));
+export const AdminNamesQuerySchema = z
+  .object({
+    people: IdList.optional(),
+    organisations: IdList.optional(),
+  })
+  .strict();
+const NamedId = z
+  .object({ id: UuidSchema, name: z.string().min(1).max(300) })
+  .strict();
+export const AdminNamesDtoSchema = z
+  .object({
+    people: z.array(NamedId).max(50),
+    organisations: z.array(NamedId).max(50),
+  })
+  .strict();
+export type AdminNamesDto = z.infer<typeof AdminNamesDtoSchema>;

@@ -97,6 +97,9 @@ import {
   type CorrelationId,
   type KnownErrorCode,
   ADMIN_EXPORT_PATH,
+  ADMIN_NAMES_PATH,
+  AdminNamesDtoSchema,
+  AdminNamesQuerySchema,
   // ADMIN-3 block
   ADMIN_KYB_DOCUMENT_PATH,
   ADMIN_REVIEW_DECISION_PATH,
@@ -458,6 +461,14 @@ export function registerAdminRoutes(
       const detail =
         userId === null ? null : await admin.accountDetail(grant, userId);
       if (detail === null) return notFound(request, reply);
+      // Decision 109 (least privilege and audit): opening one person's
+      // record is recorded, so an operator's look-ups can be reviewed. Lists
+      // and counts are not: they show no more than the record's name line.
+      await admin.recordAction(grant, {
+        actionType: "account.viewed",
+        resourceType: "user_profile",
+        resourceId: detail.userId,
+      });
       return AdminAccountDetailDtoSchema.parse(detail);
     },
   );
@@ -521,6 +532,12 @@ export function registerAdminRoutes(
           ? null
           : await admin.organisationDetail(grant, organisationId);
       if (detail === null) return notFound(request, reply);
+      // Decision 109: opening an organisation's record is recorded too.
+      await admin.recordAction(grant, {
+        actionType: "organisation.viewed",
+        resourceType: "organisation",
+        resourceId: detail.organisationId,
+      });
       return AdminOrganisationDetailDtoSchema.parse(detail);
     },
   );
@@ -865,6 +882,27 @@ export function registerAdminRoutes(
       const { action, ...query } = parsed.data;
       return AdminAuditPageDtoSchema.parse(
         await admin.searchAudit(grant, { ...query, actionPrefix: action }),
+      );
+    },
+  );
+
+  // --- names only (decision 109) -------------------------------------------
+
+  app.get(
+    ADMIN_NAMES_PATH,
+    { onRequest: withContext },
+    async (request, reply) => {
+      const grant = await guard(request, reply, "accounts.read");
+      if (grant === null) return reply;
+      const parsed = AdminNamesQuerySchema.safeParse(request.query ?? {});
+      if (!parsed.success) {
+        return send(request, reply, "VALIDATION_FAILED", "Check the ids.");
+      }
+      return AdminNamesDtoSchema.parse(
+        await admin.resourceNames(grant, {
+          people: parsed.data.people ?? [],
+          organisations: parsed.data.organisations ?? [],
+        }),
       );
     },
   );

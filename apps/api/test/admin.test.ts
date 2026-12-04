@@ -40,6 +40,8 @@ const MEMBERSHIP = MembershipIdSchema.parse(
   "e0000000-0000-4000-8000-000000000001",
 );
 const SOME_ID = "f0000000-0000-4000-8000-000000000001";
+/** The one person record the fake database holds (decision 109 view audit). */
+const VIEWED = "f0000000-0000-4000-8000-000000000002";
 
 type Person = { readonly role: AdminRole | null; readonly stepUp: boolean };
 
@@ -56,6 +58,24 @@ function fakeSql(people: ReadonlyMap<string, Person>) {
         resourceId: String(values[4]),
       });
       return Promise.resolve([]);
+    }
+    // Decision 109: one person's record, for the view-audit test.
+    if (text.includes("as admin_role") && String(values[0]) === VIEWED) {
+      return Promise.resolve([
+        {
+          id: VIEWED,
+          display_name: "Fixture Person",
+          email: "fixture.person@fictional.capitalq.local",
+          country_code: null,
+          created_at: new Date("2026-11-01T00:00:00Z"),
+          q_paused_at: null,
+          q_paused_reason: null,
+          q_runs: 0,
+          documents: 0,
+          rehearsals: 0,
+          admin_role: null,
+        },
+      ]);
     }
     if (text.includes("from identity.platform_admins where user_id")) {
       const person = people.get(String(values[0]));
@@ -601,6 +621,13 @@ const ROUTES: readonly Route[] = [
     permission: "companies.publish",
     body: { publicExternal: true, reason: "Public real-company profile" },
   },
+  // Decision 109: names only, for labelling audit rows (not audited).
+  {
+    method: "GET",
+    url: `/v1/admin/names?people=${SOME_ID}`,
+    permission: "accounts.read",
+    listOk: true,
+  },
   // Decision 109: bulk exports (JSON here, so the holder test can read it).
   {
     method: "GET",
@@ -820,6 +847,55 @@ describe("console exports (decision 109)", () => {
       expect(response.statusCode, url).toBe(422);
     }
     expect(AUDITED.length).toBe(before);
+  });
+});
+
+describe("record views are audited, names are not (decision 109)", () => {
+  it("records an operator opening a person's record, under their role", async () => {
+    const before = AUDITED.length;
+    const response = await call(idFor("support", false), {
+      method: "GET",
+      url: `/v1/admin/accounts/${VIEWED}`,
+      permission: "accounts.read",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(AUDITED.slice(before)).toEqual([
+      { actionType: "account.viewed", resourceId: VIEWED },
+    ]);
+  });
+
+  it("records nothing for a record that is not there, or a refused read", async () => {
+    const before = AUDITED.length;
+    const missing = await call(idFor("support", false), {
+      method: "GET",
+      url: `/v1/admin/organisations/${SOME_ID}`,
+      permission: "accounts.read",
+    });
+    expect(missing.statusCode).toBe(404);
+    const refused = await call(idFor("analyst", false), {
+      method: "GET",
+      url: `/v1/admin/accounts/${VIEWED}`,
+      permission: "accounts.read",
+    });
+    expect(refused.statusCode).toBe(404);
+    expect(AUDITED.length).toBe(before);
+  });
+
+  it("labels audit rows through a names-only read that is not itself audited", async () => {
+    const before = AUDITED.length;
+    const response = await call(idFor("support", false), {
+      method: "GET",
+      url: `/v1/admin/names?people=${VIEWED},${SOME_ID}&organisations=${SOME_ID}`,
+      permission: "accounts.read",
+    });
+    expect(response.statusCode).toBe(200);
+    expect(AUDITED.length).toBe(before);
+    const bad = await call(idFor("support", false), {
+      method: "GET",
+      url: "/v1/admin/names?people=not-an-id",
+      permission: "accounts.read",
+    });
+    expect(bad.statusCode).toBe(422);
   });
 });
 
