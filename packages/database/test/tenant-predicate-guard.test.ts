@@ -75,7 +75,6 @@ const BASELINE: Readonly<Record<string, readonly string[]>> = {
     "update q_runtime.delegations set summary = $1 where id = $2 and status = 'ACTIVE'",
     "update q_runtime.delegations set status = 'STOPPED', summary = 'You stopped this.', update",
     "update q_runtime.delegation_lanes set stage = 'STOPPED', last_step = 'You stopped this.', ",
-    "update q_runtime.delegation_lanes set stage = 'STOPPED', last_step = 'You stopped this one",
     "update q_runtime.delegation_lanes set needs = coalesce(needs, '{}'::jsonb) || jsonb_build_",
     "update q_runtime.delegations set updated_at = clock_timestamp() - interval '1 day' where i",
     "update q_runtime.delegation_lanes set needs = needs - 'answer' where id = $1 and needs -> ",
