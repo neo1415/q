@@ -1128,3 +1128,13 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - saving on her own published version returns 409; on another organisation's, 404;
     - `/home`, `/work`, `/discover` and `/gateway` load at 200;
     - the web's arrival briefing reads through q-api in 340–410 ms.
+- **2076962df deployed 15:16 UTC on 4 Dec** (gate PASS 15:16:05Z; rollback point `9351323a5`; no migrations).
+  - **Shipped (mobile phase 3):**
+    - the audit `audits/2026-12-04-web-logic-to-api.md` (136 handlers: 110 thin, 14 logic, 12 web-only);
+    - `GET /v1/q/me/context` (q-core `resolveOwnContextFrom`);
+    - `GET /v1/q/runs/:runId/prepared` (q-core `preparedOf`; the web's Work action now calls it).
+  - **Live as Savanna:**
+    - `me/context`: 200 (INVESTOR, onboarding DONE); no token 401; extra query 422;
+    - `prepared`: her own run 200; Thames's run 404; malformed id 422;
+    - `/home` and `/work` load at 200.
+  - **Next LOGIC, in priority order:** Q room cards (`q/room/room-actions.ts`); activate the draft mandate (needs an app action); relationship digests; reply drafts (needs a design decision); work reports.

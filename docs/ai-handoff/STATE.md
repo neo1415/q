@@ -1,6 +1,12 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 4 December 2026, 14:15 UTC (integration lead, Claude)
+## CURRENT — 4 December 2026, 15:25 UTC (integration lead, Claude)
+
+- Production = `2076962df` on all four services (15:16 UTC); rollback point `9351323a5`. Hosted migrations 322, none pending.
+- Added since 14:15: the web-logic audit, plus q-api `GET /v1/q/me/context` and `GET /v1/q/runs/:runId/prepared` (mobile phase 3). Live checks are in BASELINE-LEDGER.
+- Owner confirmed the video-interview limits (decision 115).
+
+## PREVIOUS — 4 December 2026, 14:15 UTC (integration lead, Claude)
 
 - Production = `9351323a5` on all four services (14:02 UTC); rollback point `59aae8c7a`. Hosted migrations 322, none pending.
 - **Added since 12:45:**
