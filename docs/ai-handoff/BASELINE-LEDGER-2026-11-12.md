@@ -1117,3 +1117,14 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - four routes load at 200;
     - one typed Q turn: first text 2.7 s.
   - **Next batch** (branch `batch-b12-mobile`, in progress): B12 interview options (its PUT is becoming an app action; migration 600400 goes before the deploy), the web arrival thin caller, and the web half of mobile phase 1.
+- **9351323a5 deployed 14:02 UTC on 4 Dec** (gate PASS 14:02:18Z; rollback point `59aae8c7a`). Migration `20261231600400_gateq_interview_options` was applied before the deploy (hosted 322, none pending). The video-interview limits per month are free 3, founder_pro 10, launch 60, investor_pro 60 and fund 200; **they wait for the owner's confirmation.**
+  - **Shipped:**
+    - B12 interview options per gateway version. The PUT is now the app action `gateway.interview_options.set` (CONSEQUENTIAL; GateQ's own service authorises it);
+    - the web arrival briefing is now a thin caller of q-api;
+    - the web half of mobile phase 1;
+    - Arabic for the new panel.
+  - **Live as Savanna:**
+    - reading her own interview options returns 200 (`editable:false` on a published version); another organisation's returns 404;
+    - saving on her own published version returns 409; on another organisation's, 404;
+    - `/home`, `/work`, `/discover` and `/gateway` load at 200;
+    - the web's arrival briefing reads through q-api in 340–410 ms.

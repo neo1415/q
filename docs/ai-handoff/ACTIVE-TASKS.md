@@ -4,8 +4,8 @@
 
 - **Live:** `59aae8c7a` (see STATE.md).
 - **Next actions, in order:**
-  1. Merge B12 `origin/gateq-interview-plan` (54f7218f7, reviewed; its trigger rewrite matches the only earlier definition), and run its pgTAP in the gate. Apply `20261231600400` BEFORE the deploy. Then report the video-interview plan limits to the owner: free 3, founder_pro 10, launch 60, investor_pro 60, fund 200 a month.
-  2. Cherry-pick `b8382080a` (mobile-api-2 commit 4: web becomes a thin caller of the arrival briefing, since q-api is now live). Merge the web half of phase 1 from `mobile-api` (`b6f035296`).
+  1. DONE, live in `9351323a5`: merge B12 `origin/gateq-interview-plan` (54f7218f7, reviewed; its trigger rewrite matches the only earlier definition), and run its pgTAP in the gate. Apply `20261231600400` BEFORE the deploy. Then report the video-interview plan limits to the owner: free 3, founder_pro 10, launch 60, investor_pro 60, fund 200 a month.
+  2. DONE, live in `9351323a5`: cherry-pick `b8382080a` (mobile-api-2 commit 4: web becomes a thin caller of the arrival briefing, since q-api is now live). Merge the web half of phase 1 from `mobile-api` (`b6f035296`).
   3. Mobile next slices:
      - FCM v1 and APNs senders (Node `fetch`/`crypto`/`http2`, no new dependency);
      - Sign in with Apple in Supabase;

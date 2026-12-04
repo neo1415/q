@@ -1,6 +1,16 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 4 December 2026, 12:45 UTC (integration lead, Claude)
+## CURRENT — 4 December 2026, 14:15 UTC (integration lead, Claude)
+
+- Production = `9351323a5` on all four services (14:02 UTC); rollback point `59aae8c7a`. Hosted migrations 322, none pending.
+- **Added since 12:45:**
+  - B12 interview options, as an app action;
+  - the web arrival briefing reads through q-api;
+  - the web half of mobile phase 1.
+- Live checks are in BASELINE-LEDGER.
+- **Owner:** confirm the video-interview plan limits.
+
+## PREVIOUS — 4 December 2026, 12:45 UTC (integration lead, Claude)
 
 - Production `recovery/2026-09-12` = `59aae8c7a` on all four services (12:18 UTC, gate receipt PASS). Rollback point `5c7cda4ea`. Hosted migrations **321**, none pending (`20261231600600_communication_push_devices` applied before the deploy).
 - **In this release:**
