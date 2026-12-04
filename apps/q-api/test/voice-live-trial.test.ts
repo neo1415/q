@@ -25,7 +25,7 @@ import {
   TRIAL_TICK_MS,
 } from "../src/voice/live/broker.js";
 import { liveConfigFrom } from "../src/voice/live/config.js";
-import { LiveOpenResultSchema } from "../src/voice/live/contracts.js";
+import { LiveOpenResultSchema } from "@capital-q/contracts";
 import { registerLiveVoiceRoutes } from "../src/voice/live/routes.js";
 import {
   createSpeechMeter,
