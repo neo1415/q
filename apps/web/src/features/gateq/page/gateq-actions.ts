@@ -24,6 +24,11 @@ import {
   confirmClaimCode,
   completeClaimEvidence,
   requestClaimEvidenceUpload,
+  draftGatewayVersion,
+  getGatewayInterviewOptions,
+  getGatewayPolicy,
+  publishGatewayVersion,
+  setGatewayInterviewOptions,
 } from "@capital-q/api-client";
 import {
   ClaimEvidenceUploadRequestSchema,
@@ -37,6 +42,7 @@ import {
   GateqInboxSettingsRequestSchema,
   GateqInboxStarRequestSchema,
   GatewayAppearanceRequestSchema,
+  GatewayInterviewOptionsSchema,
   GatewayStatusRequestSchema,
   normaliseEmbedOrigin,
   parseStartupDescription,
@@ -46,6 +52,7 @@ import {
   type CompanyClaimResultDto,
   type GateqInboxDetailDto,
   type GatewayAppearanceDto,
+  type GatewayInterviewOptionsDto,
   type GatewayBrandSuggestionDto,
   type GatewayDto,
 } from "@capital-q/contracts";
@@ -526,4 +533,69 @@ export async function confirmClaimCodeAction(
   return withSession(
     async (s) => (await confirmClaimCode(s, companyId, digits.data)).status,
   );
+}
+
+/**
+ * B12: the interview options applicants are offered at this gateway (the
+ * published version's) and the organisation's video interview standing.
+ * Null when this API does not have the route yet, or the person may not
+ * see the gateway: the panel is then not shown.
+ */
+export async function interviewOptionsAction(
+  gatewayId: string,
+): Promise<GatewayInterviewOptionsDto | null> {
+  if (!Id.safeParse(gatewayId).success) return null;
+  const done = await withSession(async (s) => {
+    const policy = await getGatewayPolicy(s, gatewayId);
+    return getGatewayInterviewOptions(s, gatewayId, policy.version.id);
+  });
+  return done.ok ? done.value : null;
+}
+
+/**
+ * B12: change the options. Like the rules, the change is a new version:
+ * a draft of exactly what is published now, with the new options, then
+ * published (both by the API's own checks: an admin, and the options
+ * valid — typing always on, the default one of those allowed).
+ */
+export async function saveInterviewOptionsAction(
+  gatewayId: string,
+  options: unknown,
+): Promise<Done<GatewayInterviewOptionsDto>> {
+  if (!Id.safeParse(gatewayId).success) return { ok: false, message: FAILED };
+  const parsed = GatewayInterviewOptionsSchema.safeParse(options);
+  if (!parsed.success)
+    return {
+      ok: false,
+      message: "Choose a first option from the ones you allow.",
+    };
+  const session = await apiSession();
+  if (session === null)
+    return { ok: false, message: "Sign in again to carry on." };
+  try {
+    const policy = await getGatewayPolicy(session, gatewayId);
+    const draft = await draftGatewayVersion(session, gatewayId, {
+      inboundMode: policy.version.inboundMode,
+      publicTitle: policy.version.publicTitle,
+      publicDescription: policy.version.publicDescription,
+      criteria: policy.criteria.map((criterion) => ({
+        position: criterion.position,
+        requiredness: criterion.requiredness,
+        label: criterion.label,
+        config: criterion.config,
+      })),
+    });
+    await setGatewayInterviewOptions(session, gatewayId, draft.id, parsed.data);
+    await publishGatewayVersion(session, gatewayId, draft.id);
+    return {
+      ok: true,
+      value: await getGatewayInterviewOptions(session, gatewayId, draft.id),
+    };
+  } catch {
+    return {
+      ok: false,
+      message:
+        "Only an admin of your firm can change how applicants are interviewed.",
+    };
+  }
 }

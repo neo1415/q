@@ -879,10 +879,8 @@ describe("B12: plan-based video interview availability", () => {
     expect(options).toHaveBeenCalledWith(
       expect.objectContaining({ id: OTHER_APP, tenantId: TENANT }),
     );
-    expect(plan.port.consume).toHaveBeenCalledWith(
-      expect.objectContaining({
-        application: expect.objectContaining({ id: OTHER_APP }),
-      }),
-    );
+    expect(plan.port.consume.mock.calls[0]?.[0]).toMatchObject({
+      application: { id: OTHER_APP },
+    });
   });
 });

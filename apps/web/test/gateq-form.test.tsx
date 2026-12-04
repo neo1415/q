@@ -50,6 +50,8 @@ const selection = {
   read: vi.fn<Action>(),
   save: vi.fn<Action>(),
 };
+/** B12: the applicant's modes; null by default (an older API: as before). */
+const modes = vi.fn<Action>();
 const voice = {
   state: vi.fn<Action>(),
   start: vi.fn<Action>(),
@@ -84,6 +86,7 @@ vi.mock("../src/features/gateq/apply-actions", () => ({
   voiceStateAction: (...args: unknown[]) => voice.state(...args),
   startVoiceAction: (...args: unknown[]) => voice.start(...args),
   endVoiceAction: (...args: unknown[]) => voice.end(...args),
+  interviewModesAction: (...args: unknown[]) => modes(...args),
 }));
 vi.mock("../src/features/gateq/materials-actions", () => ({
   shareMaterialsAction: tracked("share"),
@@ -203,6 +206,8 @@ beforeEach(() => {
   for (const fn of Object.values(calls)) fn.mockReset();
   for (const fn of Object.values(video)) fn.mockReset();
   for (const fn of Object.values(voice)) fn.mockReset();
+  modes.mockReset();
+  modes.mockResolvedValue(null);
   for (const fn of Object.values(selection)) fn.mockReset();
   selection.read.mockResolvedValue(null);
   selection.save.mockResolvedValue({ ok: true });
@@ -1449,6 +1454,68 @@ describe("the interview step, video first", () => {
     expect(
       screen.getByRole("button", { name: "Start the video interview" }),
     ).toBeTruthy();
+  });
+
+  it("B12: the investor's first option is typing, so video waits one press away", async () => {
+    video.state.mockResolvedValue(offered);
+    modes.mockResolvedValue({
+      modes: [
+        { mode: "TEXT", permitted: true, available: true, reason: null },
+        {
+          mode: "VOICE",
+          permitted: true,
+          available: false,
+          reason: "NOT_OFFERED",
+        },
+        { mode: "VIDEO", permitted: true, available: true, reason: null },
+      ],
+      defaultMode: "TEXT",
+      suggestedMode: "TEXT",
+    });
+    step();
+    await flush();
+    expect(modes).toHaveBeenCalledWith(TOKEN);
+    expect(screen.getByLabelText("Your answer")).toBeTruthy();
+    await press("Talk with Q on video instead");
+    expect(
+      screen.getByRole("button", { name: "Start the video interview" }),
+    ).toBeTruthy();
+  });
+
+  it("B12: video not permitted or used up is never re-offered", async () => {
+    video.state.mockResolvedValue({
+      ok: true,
+      state: {
+        available: false,
+        session: null,
+        unavailableReason: "NOT_OFFERED",
+      },
+    });
+    modes.mockResolvedValue({
+      modes: [
+        { mode: "TEXT", permitted: true, available: true, reason: null },
+        {
+          mode: "VOICE",
+          permitted: true,
+          available: false,
+          reason: "NOT_OFFERED",
+        },
+        {
+          mode: "VIDEO",
+          permitted: true,
+          available: false,
+          reason: "LIMIT_REACHED",
+        },
+      ],
+      defaultMode: "VIDEO",
+      suggestedMode: "TEXT",
+    });
+    step();
+    await flush();
+    expect(screen.getByLabelText("Your answer")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Talk with Q on video instead" }),
+    ).toBeNull();
   });
 
   it("makes the video interview the step's primary; pressing it before consent asks for the box (live check 2026-10-16)", async () => {

@@ -25,6 +25,7 @@ import { ChatComposer, ChatTranscript } from "../apply-experience";
 import {
   applicationTurnAction,
   coverageAction,
+  interviewModesAction,
   openInterviewAction,
   transcriptAction,
 } from "../apply-actions";
@@ -143,6 +144,34 @@ export function InterviewStep({
   const [roomOpen, setRoomOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [coverage, setCoverage] = useState<ApplicationCoverageDto | null>(null);
+  // B12: whether video may be picked again (null: unknown, as before).
+  const [videoAvailable, setVideoAvailable] = useState<boolean | null>(null);
+  // A room the person already opened is never closed by this late answer.
+  const roomOpenNow = useRef(false);
+  useEffect(() => {
+    roomOpenNow.current = roomOpen;
+  }, [roomOpen]);
+
+  // B12: the investor's first option. When it is not video (or video is
+  // not available now), the interview opens with voice and typing, and
+  // video stays one press away while it is available.
+  useEffect(() => {
+    if (sessionToken === null || preview !== undefined) return;
+    let current = true;
+    void interviewModesAction(sessionToken).then((modes) => {
+      if (!current || modes === null) return;
+      const video =
+        modes.modes.find((m) => m.mode === "VIDEO")?.available ?? false;
+      setVideoAvailable(video);
+      if (modes.suggestedMode !== "VIDEO" && !roomOpenNow.current) {
+        setChose(video);
+        setMode("text");
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [sessionToken, preview]);
 
   // The room shows the same "what we have / still needed" as the review.
   useEffect(() => {
@@ -377,7 +406,7 @@ export function InterviewStep({
         </p>
       ) : null}
 
-      {mode === "text" && chose ? (
+      {mode === "text" && chose && videoAvailable !== false ? (
         <p className="cq-body-sm gq-t2">
           <Button
             variant="quiet"

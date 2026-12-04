@@ -369,11 +369,10 @@ describe("B12: video not permitted or used up", () => {
         headers: auth(TOKEN),
       });
       expect(start.statusCode).toBe(409);
-      expect(String(start.json().detail)).toMatch(
-        /talk with Q or continue by typing/,
-      );
+      const detail = String(start.json<{ detail?: unknown }>().detail);
+      expect(detail).toMatch(/talk with Q or continue by typing/);
       // The investor's plan is never named to the applicant.
-      expect(String(start.json().detail)).not.toMatch(/plan/i);
+      expect(detail).not.toMatch(/plan/i);
     }
   });
 });

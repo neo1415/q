@@ -14,7 +14,10 @@ import {
   type GatewayVersion,
   type GateQService,
 } from "@capital-q/gateq";
-import { IntakeRefusedError } from "@capital-q/gateq-intake";
+import {
+  ApplicationIdSchema,
+  IntakeRefusedError,
+} from "@capital-q/gateq-intake";
 import {
   AuthUserIdSchema,
   MembershipIdSchema,
@@ -326,7 +329,7 @@ describe("the applicant's interview modes", () => {
 
 describe("the interview ports (rows, never the applicant)", () => {
   const application = {
-    id: "00000000-0000-4000-8000-0000000000a1",
+    id: ApplicationIdSchema.parse("00000000-0000-4000-8000-0000000000a1"),
     tenantId: TENANT,
     gatewayId: GATEWAY_ID,
     gatewayVersionId: VERSION_ID,
