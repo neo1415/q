@@ -341,10 +341,32 @@ export function signupContextFromToken(accessToken: string): {
   readonly displayName: string | null;
   readonly organisationName: string | null;
 } {
-  const nothing = { displayName: null, organisationName: null };
+  const metadata = signupMetadataOf(accessToken);
+  return {
+    displayName: metadataText(metadata, "display_name", 80),
+    organisationName: metadataText(metadata, "organisation_name", 120),
+  };
+}
+
+/**
+ * The journey chosen at registration (raising or investing), from the
+ * same token metadata. Text the person chose; never authority.
+ */
+export function intendedJourneyFromToken(
+  accessToken: string,
+): "founder" | "investor" | null {
+  const value = metadataText(
+    signupMetadataOf(accessToken),
+    "intended_journey",
+    20,
+  );
+  return value === "founder" || value === "investor" ? value : null;
+}
+
+function signupMetadataOf(accessToken: string): Record<string, unknown> | null {
   try {
     const payload = accessToken.split(".")[1];
-    if (payload === undefined) return nothing;
+    if (payload === undefined) return null;
     const decoded: unknown = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8"),
     );
@@ -352,21 +374,24 @@ export function signupContextFromToken(accessToken: string): {
       typeof decoded === "object" && decoded !== null
         ? (decoded as { readonly user_metadata?: unknown }).user_metadata
         : undefined;
-    if (typeof metadata !== "object" || metadata === null) return nothing;
-    const read = (key: string, max: number): string | null => {
-      const value = (metadata as Record<string, unknown>)[key];
-      if (typeof value !== "string") return null;
-      const trimmed = value.trim();
-      return trimmed.length === 0 || trimmed.length > max ? null : trimmed;
-    };
-    return {
-      displayName: read("display_name", 80),
-      organisationName: read("organisation_name", 120),
-    };
+    return typeof metadata === "object" && metadata !== null
+      ? (metadata as Record<string, unknown>)
+      : null;
   } catch {
     // A token we cannot read is a person we greet without their details.
-    return nothing;
+    return null;
   }
+}
+
+function metadataText(
+  metadata: Record<string, unknown> | null,
+  key: string,
+  max: number,
+): string | null {
+  const value = metadata?.[key];
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length === 0 || trimmed.length > max ? null : trimmed;
 }
 
 export function definitionFor(journey: "founder" | "investor") {

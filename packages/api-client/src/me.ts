@@ -1,4 +1,7 @@
 import {
+  AdoptSignupNameResponseSchema,
+  ME_SIGNUP_NAME_PATH,
+  type AdoptSignupNameRequest,
   ME_PATH,
   MeResponseSchema,
   type MeResponse,
@@ -108,6 +111,23 @@ export async function updateMe(
   if (!response.ok) {
     throw await readProblemResponse(response);
   }
+}
+
+/**
+ * `POST /v1/me/signup-name` -- the sign-up name onto the profile, once: only
+ * when the profile has no name; a repeat changes nothing.
+ */
+export function adoptSignupName(
+  session: ApiSession,
+  body: AdoptSignupNameRequest,
+) {
+  return call(
+    session,
+    "POST",
+    ME_SIGNUP_NAME_PATH,
+    AdoptSignupNameResponseSchema,
+    { body },
+  );
 }
 
 /** `GET /v1/me/profile` -- the person's own editable profile (BIZ-002). */

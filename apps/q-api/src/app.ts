@@ -718,6 +718,7 @@ export function createApp(
     registerArrivalBriefingRoutes(app, {
       authenticator: security.authenticator,
       resolver: security.resolver,
+      identity: security.identity,
       assemble: modules.arrivalBriefing,
     });
   }

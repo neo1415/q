@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import {
+  readHomeBriefingFacts,
+  type ArrivalOwnContext,
+  type HomeBriefingReads as BriefingReads,
+} from "@capital-q/q-core/arrival";
+
+import { briefingFactsOf } from "../src/features/home/home-block-view";
+
 import type { OnboardingNudgeView } from "@capital-q/contracts";
 
 import {
@@ -7,10 +15,6 @@ import {
   setupNudgeItems,
   type BriefingFacts,
 } from "../src/features/home/briefing";
-import {
-  readBriefingFacts,
-  type BriefingReads,
-} from "../src/features/home/briefing-facts";
 import {
   decideBriefing,
   resetBriefingDecisions,
@@ -21,6 +25,19 @@ import {
  * quiet card with progress and the way back in, only on the days the
  * server's policy gives one, and at most once a day on screen.
  */
+
+/**
+ * The briefing's facts as Home gets them since page loaders item 1: read
+ * on the Q API by q-core, then given the web's paths.
+ */
+async function readBriefingFacts(
+  context: ArrivalOwnContext,
+  reads: BriefingReads,
+  now: Date,
+): Promise<BriefingFacts | null> {
+  const facts = await readHomeBriefingFacts(context, reads, now);
+  return facts === null ? null : briefingFactsOf(facts, context);
+}
 
 const NOW = new Date("2026-09-27T09:00:00.000Z");
 const COMPANY = "c0000000-0000-4000-8000-000000000001";
@@ -59,7 +76,7 @@ function reads(view: OnboardingNudgeView | null): BriefingReads {
         notes: [],
         nextCursor: null,
       }),
-    setupNudge: () => Promise.resolve({ nudge: view }),
+    setupNudge: () => Promise.resolve(view),
   };
 }
 

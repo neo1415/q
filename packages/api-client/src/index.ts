@@ -23,6 +23,7 @@ export {
 export const PACKAGE_NAME = "@capital-q/api-client" as const;
 
 export {
+  adoptSignupName,
   fetchMe,
   getMyProfile,
   updateMe,

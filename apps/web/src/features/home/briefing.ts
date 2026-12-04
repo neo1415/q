@@ -11,7 +11,7 @@
  * The fact types are deliberately narrow: the resolver copies only the
  * fields named here out of each response, so nothing else a response
  * carries can reach the briefing, and each role's facts come only from
- * reads that role is authorised for (briefing-facts.ts).
+ * reads that role is authorised for (q-core `readHomeBriefingFacts`).
  */
 
 import type { RelationshipStateV2 } from "@capital-q/contracts";

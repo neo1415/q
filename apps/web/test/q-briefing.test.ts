@@ -1,14 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  readHomeBriefingFacts,
+  type ArrivalOwnContext,
+  type HomeBriefingReads as BriefingReads,
+} from "@capital-q/q-core/arrival";
+
+import { briefingFactsOf } from "../src/features/home/home-block-view";
+
+import {
   composeBriefing,
   MAX_BRIEFING_ITEMS,
   type BriefingFacts,
 } from "../src/features/home/briefing";
-import {
-  readBriefingFacts,
-  type BriefingReads,
-} from "../src/features/home/briefing-facts";
 import {
   decideBriefing,
   resetBriefingDecisions,
@@ -19,6 +23,19 @@ import {
  * per role, with nothing when there is nothing, and never a founder's
  * private facts in an investor's briefing.
  */
+
+/**
+ * The briefing's facts as Home gets them since page loaders item 1: read
+ * on the Q API by q-core, then given the web's paths.
+ */
+async function readBriefingFacts(
+  context: ArrivalOwnContext,
+  reads: BriefingReads,
+  now: Date,
+): Promise<BriefingFacts | null> {
+  const facts = await readHomeBriefingFacts(context, reads, now);
+  return facts === null ? null : briefingFactsOf(facts, context);
+}
 
 const NOW = new Date("2026-09-27T09:00:00.000Z");
 const SINCE = "2026-09-20T09:00:00.000Z";
@@ -91,7 +108,7 @@ function reads(overrides: Partial<BriefingReads> = {}) {
         nextCursor: null,
       }),
     ),
-    setupNudge: track("setupNudge", () => Promise.resolve({ nudge: null })),
+    setupNudge: track("setupNudge", () => Promise.resolve(null)),
     ...overrides,
   };
   return { reads: all, calls };

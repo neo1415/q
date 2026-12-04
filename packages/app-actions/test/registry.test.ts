@@ -453,6 +453,8 @@ describe("person-scoped actions (onboarding)", () => {
       "onboarding.reminders.choose",
       "person.name.set",
       "person.profile.edit",
+      // Page loaders item 5: the sign-up name onto the profile, once.
+      "person.name.adopt_signup",
       "team.invitation.accept",
       "team.invitation.decline",
       "team.join_request.create",

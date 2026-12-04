@@ -1,4 +1,10 @@
 import type { KybDto } from "@capital-q/contracts";
+import {
+  personVerificationOptional,
+  verifyNudgeState,
+  verifyParts,
+  type VerifyParts,
+} from "@capital-q/q-core/arrival";
 
 /**
  * "Verify you and <organisation>" (founder direction 2026-10-02): one flow
@@ -6,46 +12,9 @@ import type { KybDto } from "@capital-q/contracts";
  * shell item and their tests read the same answers.
  */
 
-export type VerifyParts = {
-  /** The organisation's details are still wanted from the person. */
-  readonly organisation: boolean;
-  /** The person's identity details are still wanted. */
-  readonly person: boolean;
-};
-
-/**
- * A member of a VERIFIED organisation whose place in it the organisation
- * confirmed (an owner or admin added them, or approved their join) is not
- * asked to verify themselves (founder 2026-10-08: "Tensorgate is verified,
- * but the member Marcus is still being told to verify"). Their identity is
- * still its own axis -- it is not marked verified -- it is only offered as
- * optional, since nothing they do on Capital Q requires it today (doc 15
- * §7.3 asks for identity OR affiliation checks before contacting
- * investors; the organisation's confirmation is the affiliation).
- */
-export function personVerificationOptional(kyb: KybDto): boolean {
-  return (
-    kyb.standing === "VERIFIED" &&
-    kyb.person.affiliation === "CONFIRMED_BY_ORGANISATION"
-  );
-}
-
-/**
- * Which parts the form asks for. A part already verified, or whose details
- * are already with Capital Q, is left out -- so if one is decided, only the
- * other shows. A request Capital Q made on its own (AUTO) still asks for
- * the organisation's own details.
- */
-export function verifyParts(kyb: KybDto): VerifyParts {
-  const organisationSent =
-    kyb.submission?.status === "SUBMITTED" &&
-    kyb.submission.source === "PERSON";
-  const personSent = kyb.person.submission?.status === "SUBMITTED";
-  return {
-    organisation: kyb.standing !== "VERIFIED" && !organisationSent,
-    person: kyb.person.standing !== "VERIFIED" && !personSent,
-  };
-}
+// The rules are q-core's (page loaders item 1: Home's starter on the Q API
+// reads the same ones); the words stay here.
+export { personVerificationOptional, verifyParts, type VerifyParts };
 
 export type VerifyNudgeState =
   "NOT_STARTED" | "WITH_CAPITAL_Q" | "NEEDS_YOU" | "DECLINED";
@@ -68,18 +37,12 @@ export type VerifyNudge = {
  * member the verified organisation confirmed (personVerificationOptional).
  */
 export function verifyNudge(kyb: KybDto): VerifyNudge | null {
-  const standings = [kyb.standing, kyb.person.standing];
-  if (standings.every((standing) => standing === "VERIFIED")) return null;
-  // Nothing is asked of them, so the shell asks nothing.
-  if (personVerificationOptional(kyb)) return null;
-  const title = `Verify you and ${kyb.organisationName ?? "your organisation"}`;
-  if (standings.includes("REVOKED")) return { title, state: "DECLINED" };
-  const parts = verifyParts(kyb);
-  const asked = standings.some(
-    (standing) => standing === "PENDING" || standing === "EXPIRED",
-  );
-  if (!parts.organisation && !parts.person) {
-    return { title, state: "WITH_CAPITAL_Q" };
-  }
-  return { title, state: asked ? "NEEDS_YOU" : "NOT_STARTED" };
+  const state = verifyNudgeState(kyb);
+  if (state === null) return null;
+  return { title: verifyNudgeTitle(kyb.organisationName), state };
+}
+
+/** The reminder's words, for the organisation's name (null: none held). */
+export function verifyNudgeTitle(organisationName: string | null): string {
+  return `Verify you and ${organisationName ?? "your organisation"}`;
 }

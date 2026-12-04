@@ -3,19 +3,17 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { loadWebServerConfig } from "@capital-q/config/web";
+import { fetchMe, getMeContext } from "@capital-q/api-client";
+import type { QArrivalDecision } from "@capital-q/contracts";
 
-import {
-  resolveMyOrganisations,
-  resolveOnboardingState,
-} from "@/features/q/context";
+import { qApiSession, resolveMyOrganisations } from "@/features/q/context";
 import { WelcomeScreen } from "@/features/welcome/welcome-screen";
 import { WorkspaceChoice } from "@/features/welcome/workspace-choice";
+import { AdoptSignupName } from "@/features/welcome/adopt-signup-name";
 import { PendingInvitations } from "@/features/team/pending-invitations";
-import { fetchMe, updateMe } from "@capital-q/api-client";
 import { accountDetails } from "@/auth/account-details";
 import { getSessionAccessToken } from "@/auth/session";
 import {
-  decideArrival,
   RegistrationJourneySchema,
   WORKSPACE_CHOSEN_COOKIE,
 } from "@/auth/registration";
@@ -44,79 +42,79 @@ export default async function WelcomePage({
     redirect("/discover");
   }
   // Founder decision 2026-10-03 (demo audit): whoever is set up lands on
-  // the Q page, Home, for both roles. Owner 2026-10-16 (supersedes the
-  // 2026-09-30 direction to send them back into it): so does somebody
-  // whose setup is unfinished; Home offers it back, at most once a day.
-  //
-  // Owner directive 2026-10-16: somebody with more than one workspace picks
-  // one on arrival, and somebody who chose a journey at registration is not
-  // asked "raising or investing?" again (`decideArrival`).
-  const [state, workspaces, signedUpWith, jar] = await Promise.all([
-    resolveOnboardingState(),
-    resolveMyOrganisations(),
+  // the Q page, Home, for both roles; so does somebody whose setup is
+  // unfinished (owner 2026-10-16). Somebody with more than one workspace
+  // picks one on arrival, and somebody who chose a journey at registration
+  // is not asked "raising or investing?" again. The rule is the Q API's
+  // (`arrival` on `GET /v1/q/me/context`, page loaders item 5); this page
+  // passes on what only the browser knows.
+  const [qSession, signedUpWith, jar] = await Promise.all([
+    qApiSession(),
     accountDetails(),
     cookies(),
   ]);
-  const arrival = decideArrival({
-    state,
-    again: params["again"] === "1",
-    workspaces,
-    workspaceChosen: jar.get(WORKSPACE_CHOSEN_COOKIE)?.value === "1",
-    // The account's own choice first; a Google sign-up, which carries no
-    // sign-up fields, brings it back on the return path instead.
-    intendedJourney:
-      signedUpWith.intendedJourney ??
-      RegistrationJourneySchema.safeParse(params["journey"]).data ??
-      null,
-  });
+  const signUpPath = RegistrationJourneySchema.safeParse(params["journey"]);
+  const me =
+    qSession === null
+      ? null
+      : await getMeContext(qSession, {
+          workspaceChosen:
+            jar.get(WORKSPACE_CHOSEN_COOKIE)?.value === "1" ? "1" : "0",
+          again: params["again"] === "1" ? "1" : "0",
+          ...(signUpPath.success ? { journey: signUpPath.data } : {}),
+        }).catch(() => null);
+  // Not known (the Q API did not answer): the welcome, which never traps
+  // anybody, as an UNKNOWN onboarding state always was.
+  const arrival: QArrivalDecision = me?.arrival ?? {
+    kind: "WELCOME",
+    journey: null,
+  };
   if (arrival.kind === "HOME") redirect("/home");
   let knownName: string | null = null;
   let knownOrganisation: string | null = null;
   // Back, as opposed to here for the first time: the profile already
-  // carried a name before this page load copied one across.
+  // carries a name of its own.
   let returning = false;
+  // The sign-up name is copied to the profile after the page is on screen
+  // (`AdoptSignupName`, an explicit idempotent write the API makes only
+  // when the profile has none), never during this render.
+  let adoptName = false;
   const accessToken = await getSessionAccessToken();
   if (accessToken !== null && config.apiBaseUrl !== undefined) {
-    /**
-     * What they told us when they signed up, becoming what Capital Q
-     * holds.
-     *
-     * The database trigger that creates a profile reads nothing a person
-     * supplied, deliberately, so a name typed into the sign-up form lives
-     * on the account and nowhere else until something copies it across.
-     * This is that something: first authenticated page load, through the
-     * ordinary API, under their own session, and only when the profile
-     * does not already have a name — a name they have since changed is
-     * theirs and is not overwritten by what they typed once.
-     */
     knownOrganisation = signedUpWith.organisationName;
     try {
-      const me = await fetchMe({ baseUrl: config.apiBaseUrl, accessToken });
-      knownName = me.user.displayName;
-      returning = knownName !== null;
-      if (knownName === null && signedUpWith.displayName !== null) {
-        await updateMe({
-          baseUrl: config.apiBaseUrl,
-          accessToken,
-          body: { displayName: signedUpWith.displayName },
-        });
-        knownName = signedUpWith.displayName;
-      }
+      const profile = await fetchMe({
+        baseUrl: config.apiBaseUrl,
+        accessToken,
+      });
+      returning = profile.user.displayName !== null;
+      knownName = profile.user.displayName ?? signedUpWith.displayName;
+      adoptName = !returning && signedUpWith.displayName !== null;
     } catch {
       // Not knowing their name is a worse greeting, never a failure.
       knownName = signedUpWith.displayName;
     }
   }
+  const adopt = adoptName ? <AdoptSignupName /> : null;
   if (arrival.kind === "CHOOSE_WORKSPACE") {
-    return <WorkspaceChoice name={knownName} workspaces={workspaces} />;
+    const workspaces = await resolveMyOrganisations();
+    return (
+      <>
+        {adopt}
+        <WorkspaceChoice name={knownName} workspaces={workspaces} />
+      </>
+    );
   }
   return (
-    <WelcomeScreen
-      journey={arrival.journey}
-      knownName={knownName}
-      knownOrganisation={knownOrganisation}
-      returning={returning}
-      invitations={<PendingInvitations />}
-    />
+    <>
+      {adopt}
+      <WelcomeScreen
+        journey={arrival.journey}
+        knownName={knownName}
+        knownOrganisation={knownOrganisation}
+        returning={returning}
+        invitations={<PendingInvitations />}
+      />
+    </>
   );
 }

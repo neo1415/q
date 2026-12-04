@@ -30,6 +30,11 @@ const TOKEN_INVESTOR = "h.investor.s";
 const TOKEN_FOUNDER = "h.founder.s";
 const TOKEN_NEW = "h.new.s";
 const TOKEN_DOWN = "h.down.s";
+const TOKEN_MULTI = "h.multi.s";
+/** A JWT-shaped token whose sign-up metadata chose the founder journey. */
+const TOKEN_SIGNUP = `h.${Buffer.from(
+  JSON.stringify({ user_metadata: { intended_journey: "founder" } }),
+).toString("base64url")}.s`;
 
 const FIRM_ID = "11111111-1111-4111-8111-111111111111";
 const COMPANY_ID = "22222222-2222-4222-8222-222222222222";
@@ -87,7 +92,25 @@ function context(n: number): ActorContext {
   };
 }
 
-const TOKENS = [TOKEN_INVESTOR, TOKEN_FOUNDER, TOKEN_NEW, TOKEN_DOWN];
+const TOKENS = [
+  TOKEN_INVESTOR,
+  TOKEN_FOUNDER,
+  TOKEN_NEW,
+  TOKEN_DOWN,
+  TOKEN_MULTI,
+  TOKEN_SIGNUP,
+];
+
+/** A firm they also work in, beside the company (two workspaces). */
+const firmMembership = {
+  ...membership,
+  organisationId: "44444444-4444-4444-8444-444444444444",
+  name: "Harbour Ventures",
+  kind: "FIRM",
+  organisationType: "investment_firm",
+  active: false,
+  companyId: null,
+};
 
 function build() {
   const seen: string[] = [];
@@ -111,7 +134,14 @@ function build() {
     }
     if (url.pathname === MY_ORGANISATIONS_PATH) {
       return Promise.resolve(
-        Response.json({ items: token === TOKEN_FOUNDER ? [membership] : [] }),
+        Response.json({
+          items:
+            token === TOKEN_FOUNDER
+              ? [membership]
+              : token === TOKEN_MULTI
+                ? [membership, firmMembership]
+                : [],
+        }),
       );
     }
     // Every other read: the API's own answer that there is none.
@@ -173,6 +203,7 @@ describe("GET /v1/q/me/context", () => {
       },
       journey: "investor",
       onboarding: { kind: "DONE" },
+      arrival: { kind: "HOME" },
     });
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((line) => line.endsWith(` ${TOKEN_INVESTOR}`))).toBe(
@@ -189,6 +220,7 @@ describe("GET /v1/q/me/context", () => {
       context: { kind: "FOUNDER", companyId: COMPANY_ID, label: "Zino Health" },
       journey: "founder",
       onboarding: { kind: "DONE" },
+      arrival: { kind: "HOME" },
     });
     await app.close();
   });
@@ -200,6 +232,7 @@ describe("GET /v1/q/me/context", () => {
       context: { kind: "NONE" },
       journey: null,
       onboarding: { kind: "NEW" },
+      arrival: { kind: "WELCOME", journey: null },
     });
     await app.close();
   });
@@ -231,6 +264,57 @@ describe("GET /v1/q/me/context", () => {
     expect(response.headers["content-type"]).toContain(
       "application/problem+json",
     );
+    expect(seen).toEqual([]);
+    await app.close();
+  });
+
+  it("arrival: two workspaces and none chosen here is the chooser; chosen is Home", async () => {
+    const { app } = build();
+    const first = QMeContextSchema.parse((await get(app, TOKEN_MULTI)).json());
+    expect(first.arrival).toEqual({ kind: "CHOOSE_WORKSPACE" });
+    const chosen = QMeContextSchema.parse(
+      (
+        await get(app, TOKEN_MULTI, `${Q_ME_CONTEXT_PATH}?workspaceChosen=1`)
+      ).json(),
+    );
+    expect(chosen.arrival).toEqual({ kind: "HOME" });
+    await app.close();
+  });
+
+  it("arrival: coming back on purpose is the welcome, offering both journeys", async () => {
+    const { app } = build();
+    const body = QMeContextSchema.parse(
+      (await get(app, TOKEN_INVESTOR, `${Q_ME_CONTEXT_PATH}?again=1`)).json(),
+    );
+    expect(body.arrival).toEqual({ kind: "WELCOME", journey: null });
+    await app.close();
+  });
+
+  it("arrival: a new person's welcome is set for the journey they chose, the account's choice first", async () => {
+    const { app } = build();
+    const path = `${Q_ME_CONTEXT_PATH}?journey=investor`;
+    const fromPath = QMeContextSchema.parse(
+      (await get(app, TOKEN_NEW, path)).json(),
+    );
+    expect(fromPath.arrival).toEqual({ kind: "WELCOME", journey: "investor" });
+    const fromAccount = QMeContextSchema.parse(
+      (await get(app, TOKEN_SIGNUP, path)).json(),
+    );
+    expect(fromAccount.arrival).toEqual({
+      kind: "WELCOME",
+      journey: "founder",
+    });
+    await app.close();
+  });
+
+  it("refuses an unknown device value (422)", async () => {
+    const { app, seen } = build();
+    const response = await get(
+      app,
+      TOKEN_NEW,
+      `${Q_ME_CONTEXT_PATH}?workspaceChosen=yes`,
+    );
+    expect(response.statusCode).toBe(422);
     expect(seen).toEqual([]);
     await app.close();
   });
