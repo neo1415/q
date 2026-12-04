@@ -600,6 +600,69 @@ describe("the voice preview gate", () => {
   });
 });
 
+describe("the relay keeps what the call reads (mobile audit, 4 Dec 2026)", () => {
+  it("passes a move's navigateTarget on instead of answering 502", async () => {
+    const upstream = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        Response.json({
+          delegationId: "dlg_1",
+          commentary: "Here is their deck.",
+          stale: false,
+          approvalPending: false,
+          failed: false,
+          move: {
+            navigate: "CAPITAL",
+            navigateTarget: { slide: 3 },
+            action: null,
+          },
+        }),
+      ),
+    );
+    const id = "5f000000-0000-4000-8000-000000000001";
+    const response = await relayLive(
+      new Request(`http://web.test/api/q-voice-live/delegate/${id}`, {
+        method: "POST",
+        body: JSON.stringify({ delegationId: "dlg_1", request: "Slide three" }),
+      }),
+      { relay: "delegate", voiceSessionId: id },
+      { doFetch: upstream, enabled: () => true },
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { move?: Record<string, unknown> };
+    expect(body.move?.["navigateTarget"]).toEqual({ slide: 3 });
+  });
+
+  it("passes the open reply's routing on", async () => {
+    const opened = await relayLive(
+      new Request("http://web.test/api/q-voice-live/open", {
+        method: "POST",
+        body: JSON.stringify({ sdp: "v=0 offer here" }),
+      }),
+      { relay: "open" },
+      {
+        doFetch: vi.fn<typeof fetch>(() =>
+          Promise.resolve(
+            Response.json({
+              voiceSessionId: "5f000000-0000-4000-8000-000000000001",
+              sdp: "v=0 answer",
+              provider: "openai",
+              model: null,
+              maxSessionMs: 1_200_000,
+              idleMs: 180_000,
+              routing: "ALL_BUT_SMALL_TALK",
+            }),
+          ),
+        ),
+        enabled: () => true,
+      },
+    );
+    expect(opened.status).toBe(200);
+    expect(((await opened.json()) as Record<string, unknown>)["routing"]).toBe(
+      "ALL_BUT_SMALL_TALK",
+    );
+  });
+});
+
 describe("stopping for now leaves the call (owner 2026-10-28)", () => {
   it("relays a delegation's leave, so the call can end after the goodbye", async () => {
     const upstream = vi.fn<typeof fetch>(() =>

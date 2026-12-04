@@ -33,18 +33,21 @@ import { getSessionAccessToken } from "@/auth/session";
  *
  * The schemas are the Q API's own (`@capital-q/contracts`, mobile phase 2).
  * Replies are read as the relay always read them: unknown fields are
- * dropped (not refused), and the open reply and a delegation's move carry
- * only the fields this relay passed before the schemas were shared.
+ * dropped (not refused). The open reply keeps `routing` (the call reads it
+ * to decide which turns go to Q) and a delegation's move keeps
+ * `navigateTarget` (where on the page to land); the move is read
+ * non-strict, so a field added upstream is dropped rather than turning the
+ * whole reply into a 502.
  */
 
 const SESSION_TOKEN_HEADER = Q_VOICE_LIVE_SESSION_HEADER;
 const SESSION_TOKEN_MAX = Q_VOICE_LIVE_SESSION_TOKEN_MAX;
 
 /** The relay's reading of a reply: the shared shape, unknown keys dropped. */
-const OpenResult = z.object(LiveOpenResultSchema.omit({ routing: true }).shape);
+const OpenResult = z.object(LiveOpenResultSchema.shape);
 const DelegateResult = z.object({
   ...LiveDelegationResultSchema.shape,
-  move: LiveMoveSchema.omit({ navigateTarget: true }).optional(),
+  move: z.object(LiveMoveSchema.shape).optional(),
 });
 const UsageResult = z.object(LiveUsageResultSchema.shape);
 const TranscriptResult = z.object(LiveTranscriptResultSchema.shape);
