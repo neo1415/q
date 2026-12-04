@@ -44,7 +44,7 @@ function csv(table: ExportTable): string {
     line.map(cell).join(","),
   );
   // A byte-order mark so Excel opens UTF-8 names correctly.
-  return `﻿${lines.join("\r\n")}\r\n`;
+  return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
 
 function json(table: ExportTable, meta: ExportMeta): string {

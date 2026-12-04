@@ -261,6 +261,22 @@ export const AdminConsoleOverviewDtoSchema = z
         oldestPendingSeconds: Tally.nullable(),
       })
       .strict(),
+    /**
+     * Decision 109: people and organisations that joined each day, the
+     * same days as `daily`. Optional while the web and the API deploy apart.
+     */
+    growth: z
+      .array(
+        z
+          .object({
+            day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+            people: Tally,
+            organisations: Tally,
+          })
+          .strict(),
+      )
+      .max(31)
+      .optional(),
     apiVersion: z
       .string()
       .regex(/^[0-9a-f]{7,40}$/u)
@@ -891,6 +907,4 @@ export const AdminAuditExportQuerySchema = AdminAuditQuerySchema.omit({
 })
   .extend({ format: AdminExportFormatSchema })
   .strict();
-export type AdminAuditExportQuery = z.infer<
-  typeof AdminAuditExportQuerySchema
->;
+export type AdminAuditExportQuery = z.infer<typeof AdminAuditExportQuerySchema>;

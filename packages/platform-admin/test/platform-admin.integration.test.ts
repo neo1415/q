@@ -492,6 +492,12 @@ describe("@capital-q/platform-admin against local Postgres", () => {
       // T1: the overview's own figures read against the real schema.
       const figures = await admin.consoleOverview(grant);
       expect(figures.daily).toHaveLength(14);
+      // Decision 109: the people and organisations joined per day, the same
+      // days; the fixtures made today count on the last one.
+      expect(figures.growth.map((day) => day.day)).toEqual(
+        figures.daily.map((day) => day.day),
+      );
+      expect(figures.growth.at(-1)?.organisations).toBeGreaterThan(0);
       expect(figures.activeOrganisations).toBeGreaterThan(0);
       // The workers' heartbeat reads from its table (none in a fresh stack).
       expect(

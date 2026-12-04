@@ -44,7 +44,8 @@ export type ParsedExport =
       readonly format: AdminExportFormat;
       readonly filter: {
         readonly q?: string | undefined;
-        readonly sort?: "newest" | "oldest" | "name_asc" | "name_desc";
+        readonly sort?:
+          "newest" | "oldest" | "name_asc" | "name_desc" | undefined;
       };
     }
   | {

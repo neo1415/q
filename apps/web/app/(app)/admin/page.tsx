@@ -24,6 +24,7 @@ import { formatDay } from "@/components/date-format";
 import { adminContext } from "@/features/admin/admin-context";
 import { auditResourceNames } from "@/features/admin/audit-names";
 import {
+  GrowthPanel,
   HeadlineBand,
   HealthPanel,
   NeedsYou,
@@ -267,7 +268,10 @@ export default async function AdminPage() {
           <div className="flex min-w-0 flex-col gap-4">
             <NeedsYou queues={queueList} />
             {consoleFigures === null ? null : (
-              <SpendPanel overview={consoleFigures} />
+              <>
+                <SpendPanel overview={consoleFigures} />
+                <GrowthPanel overview={consoleFigures} />
+              </>
             )}
           </div>
           <div className="flex min-w-0 flex-col gap-4">

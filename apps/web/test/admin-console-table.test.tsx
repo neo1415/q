@@ -44,7 +44,9 @@ const table = (props: {
     title="Accounts"
     noun="accounts"
     basePath="/admin/accounts"
-    exportDataset={props.exportDataset === undefined ? "accounts" : props.exportDataset}
+    exportDataset={
+      props.exportDataset === undefined ? "accounts" : props.exportDataset
+    }
     columns={[
       {
         id: "name",
@@ -162,7 +164,9 @@ describe("the console table", () => {
 
   it("offers no download to a role that may not export", () => {
     render(table({ rows: [{ id: "a", name: "Ada" }], exportDataset: null }));
-    expect(screen.queryByRole("group", { name: "Download this list" })).toBeNull();
+    expect(
+      screen.queryByRole("group", { name: "Download this list" }),
+    ).toBeNull();
     expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
   });
 

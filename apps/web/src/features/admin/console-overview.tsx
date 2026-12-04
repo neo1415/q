@@ -25,6 +25,7 @@ import {
   type HealthLine,
 } from "./health-words";
 import type { ServiceHealth } from "./system-health";
+import { GrowthChart } from "./growth-chart";
 import { SpendChart } from "./spend-chart";
 import { when, words } from "./words";
 
@@ -158,6 +159,20 @@ export function SpendPanel({
   return (
     <Panel title="Model spend" id="console-spend">
       <SpendChart days={overview.daily} />
+    </Panel>
+  );
+}
+
+/** Decision 109: who joined per day; absent from an older API, not shown. */
+export function GrowthPanel({
+  overview,
+}: {
+  readonly overview: AdminConsoleOverviewDto;
+}) {
+  if (overview.growth === undefined) return null;
+  return (
+    <Panel title="Sign-ups" id="console-growth">
+      <GrowthChart days={overview.growth} />
     </Panel>
   );
 }

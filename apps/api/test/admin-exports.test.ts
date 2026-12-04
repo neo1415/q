@@ -55,8 +55,7 @@ function fakeAdmin(total: number) {
     PlatformAdmin,
     "listAccounts" | "listOrganisations" | "searchAudit" | "recordAction"
   >;
-  // The fakes answer only what an export reads.
-  const typed: ExportAdmin = admin as never;
+  const typed: ExportAdmin = admin;
   return { admin: typed, recorded, listGrants };
 }
 

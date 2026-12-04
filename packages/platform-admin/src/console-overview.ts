@@ -33,6 +33,15 @@ export type ConsoleOverview = {
   };
   /** The workers' last heartbeat; null when none was ever recorded. */
   readonly workers: WorkersHeartbeat | null;
+  /**
+   * Decision 109 (charts): people and organisations that joined each of the
+   * same 14 UTC days, oldest first, every day present. Counts only.
+   */
+  readonly growth: readonly {
+    readonly day: string;
+    readonly people: number;
+    readonly organisations: number;
+  }[];
 };
 
 export type HeartbeatPool = {
@@ -155,7 +164,7 @@ export async function consoleOverview(
   const days = lastDays(now, CONSOLE_SPEND_DAYS);
   const first = days[0] ?? now.toISOString().slice(0, 10);
   const month = now.toISOString().slice(0, 7);
-  const [counts, spend, daily, outbox, beats] = await Promise.all([
+  const [counts, spend, daily, outbox, beats, joined] = await Promise.all([
     sql<{ active: number }[]>`
       select count(*)::int as active from identity.organisations o
        where exists (select 1 from identity.organisation_memberships m
@@ -184,7 +193,22 @@ export async function consoleOverview(
     sql<{ beat_at: Date; pool: unknown; ops_check: unknown }[]>`
       select beat_at, pool, ops_check from platform_ops.service_heartbeats
        where service = 'workers'`,
+    sql<{ day: string; people: number; organisations: number }[]>`
+      select day, sum(people)::int as people, sum(organisations)::int as organisations
+        from (
+          select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD') as day,
+                 1 as people, 0 as organisations
+            from identity.user_profiles
+           where created_at >= ${`${first}T00:00:00.000Z`}::timestamptz
+          union all
+          select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD') as day,
+                 0 as people, 1 as organisations
+            from identity.organisations
+           where created_at >= ${`${first}T00:00:00.000Z`}::timestamptz
+        ) joined
+       group by day`,
   ]);
+  const joinedByDay = new Map(joined.map((row) => [row.day, row]));
   const byDay = new Map(daily.map((row) => [row.day, row]));
   return {
     activeOrganisations: counts[0]?.active ?? 0,
@@ -211,5 +235,10 @@ export async function consoleOverview(
           : Math.max(0, outbox[0]?.oldest ?? 0),
     },
     workers: beats[0] === undefined ? null : heartbeatOf(beats[0]),
+    growth: days.map((day) => ({
+      day,
+      people: joinedByDay.get(day)?.people ?? 0,
+      organisations: joinedByDay.get(day)?.organisations ?? 0,
+    })),
   };
 }

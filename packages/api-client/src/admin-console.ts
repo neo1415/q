@@ -401,8 +401,7 @@ export async function downloadAdminExport(
   const disposition = response.headers.get("content-disposition") ?? "";
   return {
     fileName:
-      /filename="([^"]+)"/.exec(disposition)?.[1] ??
-      `capital-q-${dataset}.csv`,
+      /filename="([^"]+)"/.exec(disposition)?.[1] ?? `capital-q-${dataset}.csv`,
     contentType:
       response.headers.get("content-type") ?? "application/octet-stream",
     bytes: await response.arrayBuffer(),

@@ -7,8 +7,8 @@ import { renderExport, storedZip, type ExportTable } from "../src/index.js";
 const table: ExportTable = {
   columns: ["Name", "Email"],
   rows: [
-    ["Ada \"Lovelace\"", "ada@fictional.capitalq.local"],
-    ["=HYPERLINK(\"x\")", "<b>&</b>"],
+    ['Ada "Lovelace"', "ada@fictional.capitalq.local"],
+    ['=HYPERLINK("x")', "<b>&</b>"],
   ],
 };
 const meta = {
@@ -44,7 +44,7 @@ describe("renderExport", () => {
     expect(out.fileName).toBe("capital-q-accounts-2026-12-04.csv");
     expect(out.contentType).toContain("text/csv");
     const text = out.body.toString("utf8");
-    expect(text.startsWith("﻿")).toBe(true);
+    expect(text.startsWith("\uFEFF")).toBe(true);
     expect(text).toContain('"Ada ""Lovelace"""');
     expect(text).toContain(`"'=HYPERLINK(""x"")"`);
   });

@@ -27,6 +27,13 @@ export const ADMIN_AR: Readonly<Record<string, string>> = {
   "The network": "الشبكة",
   "Your role reads no queues.": "دورك لا يقرأ أي قوائم انتظار.",
   "Model spend": "إنفاق النماذج",
+  // Decision 109: exports in several formats, and sign-ups per day.
+  "Download this list": "نزّل هذه القائمة",
+  "Download Excel": "نزّل Excel",
+  "Download JSON": "نزّل JSON",
+  Excel: "Excel",
+  JSON: "JSON",
+  "Sign-ups": "التسجيلات",
   "System health": "سلامة النظام",
   "Recent operator activity": "نشاط المشغّلين الأخير",
   "Not ready": "غير جاهز",
