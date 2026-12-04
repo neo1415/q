@@ -88,6 +88,10 @@ const VersionRow = z.object({
   public_title: z.string(),
   public_description: z.string().nullable(),
   qualification_policy_version: z.string(),
+  // B12 (migration 20261231600400); optional for a database not yet migrated.
+  interview_voice_permitted: z.boolean().optional(),
+  interview_video_permitted: z.boolean().optional(),
+  interview_default_mode: z.string().optional(),
   created_by_user_id: z.string().uuid(),
   published_by_user_id: z.string().uuid().nullable(),
   published_at: z.unknown(),
@@ -108,6 +112,18 @@ function toVersion(row: unknown): GatewayVersion {
     publicTitle: r.public_title,
     publicDescription: r.public_description,
     qualificationPolicyVersion: r.qualification_policy_version,
+    ...(r.interview_default_mode === undefined
+      ? {}
+      : {
+          interviewOptions: {
+            permitted: [
+              "TEXT",
+              ...(r.interview_voice_permitted === true ? ["VOICE"] : []),
+              ...(r.interview_video_permitted === true ? ["VIDEO"] : []),
+            ],
+            defaultMode: r.interview_default_mode,
+          },
+        }),
     createdByUserId: r.created_by_user_id,
     publishedByUserId: r.published_by_user_id,
     publishedAt: isoOrNull(r.published_at),
@@ -253,8 +269,27 @@ export function createPostgresGatewayVersionRepository(options: {
           from gateq.gateway_versions v
          where v.gateway_id = ${input.gatewayId}
         returning *`;
-      const row = rows[0];
-      if (row === undefined) throw new Error("draft insert returned nothing");
+      const inserted = rows[0];
+      if (inserted === undefined)
+        throw new Error("draft insert returned nothing");
+      const draftId = toVersion(inserted).id;
+      // B12: a new draft carries the newest version's interview options,
+      // so saving a draft from a studio that does not send them never
+      // resets the owner's choice to the defaults.
+      const carried = await tx.sql`
+        update gateq.gateway_versions d
+           set interview_voice_permitted = p.interview_voice_permitted,
+               interview_video_permitted = p.interview_video_permitted,
+               interview_default_mode = p.interview_default_mode
+          from (select interview_voice_permitted, interview_video_permitted,
+                       interview_default_mode
+                  from gateq.gateway_versions
+                 where gateway_id = ${input.gatewayId} and id <> ${draftId}
+                 order by version_number desc
+                 limit 1) p
+         where d.id = ${draftId}
+        returning d.*`;
+      const row = carried[0] ?? inserted;
       const version = toVersion(row);
       await insertCriteria(tx, version.id, input.tenantId, input.criteria);
       return version;
@@ -301,6 +336,20 @@ export function createPostgresGatewayVersionRepository(options: {
       await tx.sql`delete from gateq.gateway_criteria where version_id = ${version.id}`;
       await insertCriteria(tx, version.id, version.tenantId, input.criteria);
       return version;
+    },
+
+    setDraftInterviewOptions: async (tx, input) => {
+      const rows = await tx.sql`
+        update gateq.gateway_versions
+           set interview_voice_permitted = ${input.options.permitted.includes("VOICE")},
+               interview_video_permitted = ${input.options.permitted.includes("VIDEO")},
+               interview_default_mode = ${input.options.defaultMode},
+               updated_at = now()
+         where id = ${input.versionId} and status = 'DRAFT'
+        returning *`;
+      const row = rows[0];
+      if (row === undefined) throw new Error("no such draft");
+      return toVersion(row);
     },
 
     publish: async (tx, input) => {

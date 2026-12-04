@@ -69,6 +69,12 @@ function problem(
 
 const REFUSAL_WORDS: Record<GateqVideoRefusedError["reason"], string> = {
   DISABLED: "Video interviews aren't switched on. You can continue by typing.",
+  // B12: the applicant is offered voice or typing; the investor's plan is
+  // never named to them. Every answer so far is kept either way.
+  NOT_PERMITTED:
+    "This application doesn't offer a video interview. You can talk with Q or continue by typing; everything you've said is kept.",
+  LIMIT_REACHED:
+    "Video interviews aren't available for this application right now. You can talk with Q or continue by typing; everything you've said is kept.",
   ALLOWANCE_EXHAUSTED:
     "Your video interviews are used up for now. You can continue by typing.",
   CONCURRENCY_LIMIT:
@@ -145,7 +151,14 @@ export function registerGateqVideoRoutes(
         available: availability.available,
         session: dto(session),
         allowance,
-        unavailableReason: availability.reason,
+        // B12's reasons are not in this strict DTO (an older web would
+        // refuse them): both read as not offered here, and the applicant's
+        // interview modes route names them.
+        unavailableReason:
+          availability.reason === "NOT_PERMITTED" ||
+          availability.reason === "LIMIT_REACHED"
+            ? "NOT_OFFERED"
+            : availability.reason,
         perApplication: video.perApplication,
       });
     } catch (error: unknown) {

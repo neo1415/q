@@ -46,6 +46,7 @@ import {
   SecretToken,
   tavusKeysFrom,
 } from "@capital-q/integrations";
+import { createGateqInterviewPorts } from "./gateq/interview-plan.js";
 import { createTavusGateqVideoProvider } from "./gateq/video-provider.js";
 import { createHash } from "node:crypto";
 import type { Server as HttpServer } from "node:http";
@@ -257,6 +258,7 @@ import {
   gateqSynthesisMaxAttempts,
   createPostgresGateqVideoSessions,
   gateqVideoConfigFrom,
+  createGateqInterviewModes,
   createGateqVoiceInterview,
   createPostgresGateqVoiceSessions,
   gateqVoiceConfigFrom,
@@ -944,12 +946,15 @@ if (
  * configured; otherwise the service answers "not available" and typing is
  * the interview. Limits come from CQ_GATEQ_VIDEO_* (lead defaults).
  */
-function composeGateqVideo(apply: {
-  readonly intake: Parameters<typeof createGateqVideoInterview>[0]["intake"];
-  readonly conversation: Parameters<
-    typeof createGateqVideoInterview
-  >[0]["conversation"];
-}) {
+function composeGateqVideo(
+  apply: {
+    readonly intake: Parameters<typeof createGateqVideoInterview>[0]["intake"];
+    readonly conversation: Parameters<
+      typeof createGateqVideoInterview
+    >[0]["conversation"];
+  },
+  ports: ReturnType<typeof createGateqInterviewPorts>,
+) {
   const config = gateqVideoConfigFrom(process.env);
   const keys = tavusKeysFrom({
     CQ_TAVUS_API_KEYS: process.env["CQ_TAVUS_API_KEYS"],
@@ -1008,6 +1013,9 @@ function composeGateqVideo(apply: {
     conversation: apply.conversation,
     bridgePath: GATEQ_VIDEO_BRIDGE_PATH,
     eventsPath: GATEQ_VIDEO_EVENTS_PATH,
+    // B12: the version's permitted modes and the organisation's plan.
+    interviewOptions: ports.options,
+    videoPlan: ports.videoPlan,
     // Q's tile names the fund it interviews for (its public display name).
     fundFor: async (gatewayId) => {
       const gateway = await gateqGateways.findById(
@@ -1048,12 +1056,15 @@ let attachGateqVoiceChannel: ((server: HttpServer) => void) | undefined;
  * key q-api already holds, and ELEVENLABS_GATEQ_SPEECH_ENGINE_ID); the
  * Deepgram agent only when CQ_GATEQ_VOICE_PROVIDER=deepgram says so.
  */
-function composeGateqVoice(apply: {
-  readonly intake: Parameters<typeof createGateqVoiceInterview>[0]["intake"];
-  readonly conversation: Parameters<
-    typeof createGateqVoiceInterview
-  >[0]["conversation"];
-}) {
+function composeGateqVoice(
+  apply: {
+    readonly intake: Parameters<typeof createGateqVoiceInterview>[0]["intake"];
+    readonly conversation: Parameters<
+      typeof createGateqVoiceInterview
+    >[0]["conversation"];
+  },
+  ports: ReturnType<typeof createGateqInterviewPorts>,
+) {
   const voiceConfig = gateqVoiceConfigFrom(process.env);
   const choice = selectGateqVoiceProvider(process.env);
   const voiceLogger = createLogger(apiServiceIdentity(config), {
@@ -1127,6 +1138,7 @@ function composeGateqVoice(apply: {
     intake: apply.intake,
     conversation: apply.conversation,
     bridgePath: GATEQ_VOICE_BRIDGE_PATH,
+    interviewOptions: ports.options,
   });
   // Sessions past their end are closed even after a restart; the bridge
   // already refuses every line after the end.
@@ -2971,6 +2983,22 @@ const memoryCorrection = createMemoryCorrection(
   }),
 );
 
+// B12: interview options from the application's own gateway version, and
+// the gateway organisation's plan for paid video interviews.
+const gateqInterviewPorts = createGateqInterviewPorts({
+  gateways: gateqGateways,
+  versions: gateqVersions,
+  entitlements,
+});
+const gateqVideoInterview =
+  gateqApply === undefined
+    ? undefined
+    : composeGateqVideo(gateqApply, gateqInterviewPorts);
+const gateqVoiceInterview =
+  gateqApply === undefined
+    ? undefined
+    : composeGateqVoice(gateqApply, gateqInterviewPorts);
+
 const { app, logger } = createApp(config, security, {
   // RECOVERY F4 (A-04): readiness answers 503 when the database is down.
   healthProbes: readinessProbes(database),
@@ -3577,13 +3605,24 @@ const { app, logger } = createApp(config, security, {
       )?.investorOrganisationId ?? null,
   }),
   gateqVideo:
-    gateqApply === undefined
+    gateqVideoInterview === undefined
       ? undefined
-      : { video: composeGateqVideo(gateqApply) },
+      : { video: gateqVideoInterview },
   gateqVoice:
+    gateqVoiceInterview === undefined
+      ? undefined
+      : { voice: gateqVoiceInterview },
+  gateqInterviewModes:
     gateqApply === undefined
       ? undefined
-      : { voice: composeGateqVoice(gateqApply) },
+      : {
+          modes: createGateqInterviewModes({
+            intake: gateqApply.intake,
+            options: gateqInterviewPorts.options,
+            video: gateqVideoInterview,
+            voice: gateqVoiceInterview,
+          }),
+        },
   gateqApply,
   // Live D5 (2026-11-13): every visit by a signed-in founder made a new
   // draft. Their own unsent draft at the gateway is reopened instead; a new

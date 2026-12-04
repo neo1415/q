@@ -168,7 +168,13 @@ function memoryStore(clock: () => number): GateqVideoSessionStore & {
   };
 }
 
-function world(config: Partial<GateqVideoConfig> = {}) {
+function world(
+  config: Partial<GateqVideoConfig> = {},
+  extra: Pick<
+    Parameters<typeof createGateqVideoInterview>[0],
+    "interviewOptions" | "videoPlan"
+  > = {},
+) {
   let now = Date.parse("2026-10-15T09:00:00Z");
   const clock = () => now;
   const store = memoryStore(clock);
@@ -228,6 +234,7 @@ function world(config: Partial<GateqVideoConfig> = {}) {
     conversation,
     bridgePath: "/v1/gateq/video/bridge",
     eventsPath: "/v1/gateq/video/events",
+    ...extra,
     now: clock,
     setTimer: (run: () => void, ms: number) => {
       const timer = { at: now + ms, run, cancelled: false };
@@ -691,5 +698,191 @@ describe("the provider bridge", () => {
       status: "ENDED",
       endedReason: "TIME_LIMIT",
     });
+  });
+});
+
+/**
+ * B12 (directive 2026-11-13 §5): the gateway's permitted modes and the
+ * organisation's plan for paid video interviews.
+ */
+function planMeter(limit: number) {
+  const units = new Map<string, "TAKEN" | "RELEASED">();
+  const used = () => [...units.values()].filter((u) => u === "TAKEN").length;
+  return {
+    units,
+    used,
+    port: {
+      check: vi.fn(() => Promise.resolve({ allowed: used() < limit })),
+      consume: vi.fn((input: { idempotencyKey: string }) => {
+        // As billing.consume: a repeated key is the same unit.
+        if (units.has(input.idempotencyKey))
+          return Promise.resolve({ allowed: true });
+        if (used() >= limit) return Promise.resolve({ allowed: false });
+        units.set(input.idempotencyKey, "TAKEN");
+        return Promise.resolve({ allowed: true });
+      }),
+      release: vi.fn((input: { idempotencyKey: string }) => {
+        if (units.get(input.idempotencyKey) === "TAKEN")
+          units.set(input.idempotencyKey, "RELEASED");
+        return Promise.resolve();
+      }),
+    },
+  };
+}
+
+const VIDEO_PERMITTED = () =>
+  Promise.resolve({
+    permitted: ["TEXT", "VOICE", "VIDEO"] as ("TEXT" | "VOICE" | "VIDEO")[],
+    defaultMode: "VIDEO" as const,
+  });
+const VOICE_ONLY = () =>
+  Promise.resolve({
+    permitted: ["TEXT", "VOICE"] as ("TEXT" | "VOICE" | "VIDEO")[],
+    defaultMode: "VOICE" as const,
+  });
+
+describe("B12: plan-based video interview availability", () => {
+  it("is not offered, and refused on start, when the gateway does not permit video", async () => {
+    const plan = planMeter(5);
+    const w = world({}, { interviewOptions: VOICE_ONLY, videoPlan: plan.port });
+    expect(await w.video.availability(TOKEN)).toEqual({
+      available: false,
+      reason: "NOT_PERMITTED",
+    });
+    await expect(
+      w.video.start({ token: TOKEN, correlationId: "c" }),
+    ).rejects.toMatchObject({ reason: "NOT_PERMITTED" });
+    // Nothing billable was created or metered.
+    expect(w.provider.createRoom).not.toHaveBeenCalled();
+    expect(plan.port.consume).not.toHaveBeenCalled();
+    expect(w.store.rows).toHaveLength(0);
+  });
+
+  it("offers video while the plan has units, and checking takes none", async () => {
+    const plan = planMeter(1);
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    expect(await w.video.availability(TOKEN)).toEqual({
+      available: true,
+      reason: null,
+    });
+    expect(plan.used()).toBe(0);
+  });
+
+  it("takes exactly one unit when the applicant starts, keyed by the session", async () => {
+    const plan = planMeter(5);
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    const session = await w.video.start({ token: TOKEN, correlationId: "c" });
+    expect(session.status).toBe("LIVE");
+    expect(plan.used()).toBe(1);
+    expect([...plan.units.keys()]).toEqual([
+      `gateq-video-session:${session.id}`,
+    ]);
+    // A reconnect returns the same room and takes nothing more.
+    const again = await w.video.start({ token: TOKEN, correlationId: "c2" });
+    expect(again.id).toBe(session.id);
+    expect(plan.used()).toBe(1);
+    expect(w.provider.createRoom).toHaveBeenCalledTimes(1);
+  });
+
+  it("when the plan is used up: no offer, no room, no session, and the applicant falls back", async () => {
+    const plan = planMeter(0);
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    expect(await w.video.availability(TOKEN)).toEqual({
+      available: false,
+      reason: "LIMIT_REACHED",
+    });
+    await expect(
+      w.video.start({ token: TOKEN, correlationId: "c" }),
+    ).rejects.toMatchObject({ reason: "LIMIT_REACHED" });
+    expect(w.provider.createRoom).not.toHaveBeenCalled();
+    // The application's own session allowance is not spent by the refusal.
+    expect(w.store.rows).toHaveLength(0);
+  });
+
+  it("gives the unit back when the provider fails before a room exists", async () => {
+    const plan = planMeter(5);
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    w.provider.createRoom.mockImplementationOnce(() =>
+      Promise.reject(new Error("provider down")),
+    );
+    await expect(
+      w.video.start({ token: TOKEN, correlationId: "c" }),
+    ).rejects.toMatchObject({ reason: "PROVIDER_UNAVAILABLE" });
+    expect(plan.used()).toBe(0);
+    expect(plan.port.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the unit when the room existed (it may bill)", async () => {
+    const plan = planMeter(5);
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    const markLive = vi
+      .spyOn(w.store, "markLive")
+      .mockImplementationOnce(() => Promise.reject(new Error("db down")));
+    await expect(
+      w.video.start({ token: TOKEN, correlationId: "c" }),
+    ).rejects.toMatchObject({ reason: "PROVIDER_UNAVAILABLE" });
+    markLive.mockRestore();
+    expect(w.provider.endRoom).toHaveBeenCalledTimes(1);
+    expect(plan.used()).toBe(1);
+    expect(plan.port.release).not.toHaveBeenCalled();
+  });
+
+  it("gives the unit back when the session is refused for another limit", async () => {
+    const plan = planMeter(5);
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    w.store.limits.platformFull = true;
+    await expect(
+      w.video.start({ token: TOKEN, correlationId: "c" }),
+    ).rejects.toMatchObject({ reason: "PROVIDER_UNAVAILABLE" });
+    expect(plan.used()).toBe(0);
+    expect(plan.port.release).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failed plan read is no offer, never an error", async () => {
+    const plan = planMeter(5);
+    plan.port.check.mockImplementationOnce(() =>
+      Promise.reject(new Error("db down")),
+    );
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    expect(await w.video.availability(TOKEN)).toEqual({
+      available: false,
+      reason: "NOT_OFFERED",
+    });
+  });
+
+  it("asks the ports about the applicant's own application, never another", async () => {
+    const plan = planMeter(5);
+    const options = vi.fn(VIDEO_PERMITTED);
+    const w = world({}, { interviewOptions: options, videoPlan: plan.port });
+    await w.video.start({ token: OTHER_TOKEN, correlationId: "c" });
+    expect(options).toHaveBeenCalledWith(
+      expect.objectContaining({ id: OTHER_APP, tenantId: TENANT }),
+    );
+    expect(plan.port.consume).toHaveBeenCalledWith(
+      expect.objectContaining({
+        application: expect.objectContaining({ id: OTHER_APP }),
+      }),
+    );
   });
 });

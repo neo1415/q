@@ -168,6 +168,8 @@ function build(options: {
     publishVersion: notUnderTest,
     qualifyCompany: notUnderTest,
     authoriseEdit: notUnderTest,
+    interviewOptions: notUnderTest,
+    setInterviewOptions: notUnderTest,
     publicGateway: () => Promise.resolve(null),
   };
   const { app } = createApp(

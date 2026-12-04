@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { createUuidIdSchema } from "@capital-q/contracts";
+import {
+  createUuidIdSchema,
+  GatewayInterviewOptionsSchema,
+} from "@capital-q/contracts";
 import { TenantIdSchema, UserIdSchema } from "@capital-q/security";
 
 /**
@@ -302,6 +305,13 @@ export const GatewayVersionSchema = z
     publicDescription: z.string().min(1).max(2000).nullable(),
     /** The engine contract this version's results were produced under. */
     qualificationPolicyVersion: z.string().min(1).max(64),
+    /**
+     * B12: how applicants may do the interview under this version. Frozen
+     * with the rest of the policy once published. Optional only so
+     * domain-only fakes need not set it; absent means today's behaviour
+     * (DEFAULT_GATEWAY_INTERVIEW_OPTIONS).
+     */
+    interviewOptions: GatewayInterviewOptionsSchema.optional(),
     createdByUserId: UserIdSchema,
     publishedByUserId: UserIdSchema.nullable(),
     publishedAt: z.string().datetime({ offset: true }).nullable(),
