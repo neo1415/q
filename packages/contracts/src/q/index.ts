@@ -1400,6 +1400,10 @@ export * from "./ui-act-receipts.js";
 export * from "./fast-navigation.js";
 export * from "./q-pitch-qa.js";
 export * from "./arrival-snapshot.js";
+// Mobile phase 2 (4 Dec 2026): the arrival briefing, assembled by the Q API.
+export * from "./arrival-briefing.js";
+// Mobile phase 2: the GPT-Live line's HTTP contracts (moved from q-api).
+export * from "./voice-live.js";
 
 // W2 (2026-10-10): external person identity card, subject and evidence-classed brief.
 export * from "./external-person.js";

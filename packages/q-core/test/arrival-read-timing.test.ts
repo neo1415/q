@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   ARRIVAL_SNAPSHOT_VERSION,
+  ArrivalBriefingSchema,
   ArrivalSnapshotSchema,
   QApprovalViewSchema,
   QPendingApprovalSchema,
@@ -13,9 +14,9 @@ import {
 
 import {
   readArrival,
+  type ArrivalOwnContext,
   type ArrivalReads,
-} from "@/features/briefing/arrival-read";
-import type { OwnContext } from "@/features/q/context";
+} from "../src/arrival/public.js";
 
 /**
  * Speed lane 2026-10-20: the arrival read's waterfall, timed with a
@@ -98,7 +99,7 @@ const after = <T>(ms: number, value: T): Promise<T> =>
   new Promise((resolve) => setTimeout(() => resolve(value), ms));
 
 function readsFor(
-  context: OwnContext,
+  context: ArrivalOwnContext,
   snapshot: "WARM" | "COLD" | "DOWN",
   calls: string[],
 ): ArrivalReads {
@@ -146,19 +147,19 @@ function readsFor(
   };
 }
 
-const FOUNDER: OwnContext = {
+const FOUNDER: ArrivalOwnContext = {
   kind: "FOUNDER",
   companyId: id(77),
   label: "Zino",
 };
-const INVESTOR: OwnContext = {
+const INVESTOR: ArrivalOwnContext = {
   kind: "INVESTOR",
   investorOrganisationId: id(78),
   label: "Halyard",
 };
 
 async function timed(
-  context: OwnContext,
+  context: ArrivalOwnContext,
   snapshot: "WARM" | "COLD" | "DOWN",
 ): Promise<{
   readonly ms: number;
@@ -182,6 +183,9 @@ async function timed(
   });
   await vi.runAllTimersAsync();
   const data = await reading;
+  // Mobile phase 2: what the web was given is exactly the Q API contract's
+  // shape (nothing dropped, nothing added by validation).
+  expect(ArrivalBriefingSchema.parse(data)).toEqual(data);
   return { ms: settledAt - started, calls, cards: data.cards.length };
 }
 

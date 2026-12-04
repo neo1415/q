@@ -191,6 +191,8 @@ export {
   getQRun,
   rejectQApproval,
 } from "./q.js";
+// Mobile phase 2: the arrival briefing the Q API assembles.
+export { getArrivalBriefing } from "./arrival.js";
 
 export {
   streamQRunEvents,
