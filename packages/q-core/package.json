@@ -24,6 +24,10 @@
     "./names": {
       "types": "./dist/names/public.d.ts",
       "default": "./dist/names/public.js"
+    },
+    "./arrival": {
+      "types": "./dist/arrival/public.d.ts",
+      "default": "./dist/arrival/public.js"
     }
   },
   "main": "./dist/index.js",

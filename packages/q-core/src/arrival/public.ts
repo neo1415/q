@@ -1,0 +1,48 @@
+/**
+ * The arrival briefing's composition (mobile phase 2, owner decision
+ * 4 Dec 2026: the Q API assembles it). Pure: every read is injected by
+ * the caller under the person's own token, so what is said first, the
+ * order of the decisions and the wording rules are one source for the
+ * web, a phone and Q's voice.
+ */
+export {
+  attentionFromReads,
+  attentionFromSnapshot,
+  sourceOfNotice,
+  type AttentionReads,
+} from "./attention.js";
+export { deckReviewHref, pendingDeckSections } from "./deck.js";
+export {
+  decisionGroups,
+  decisionTitle,
+  draftChain,
+  draftsForApproval,
+  heldDecisions,
+  HELD_WORDS,
+  isChatSend,
+  relationshipOf,
+  type Decision,
+  type DecisionGroup,
+  type HeldDecision,
+} from "./decision-queue.js";
+export { founderStartOf } from "./founder-start.js";
+export {
+  ARRIVAL_MATCHES_MAX,
+  FIT_IS_NOT_QUALITY,
+  matchOpinion,
+  newMatchesFor,
+} from "./matches.js";
+export { groupNotices, type NoticeDay, type NoticeGroup } from "./notices.js";
+export {
+  companyFromMemberships,
+  type ArrivalOwnContext,
+} from "./own-context.js";
+export { readPlan } from "./plan.js";
+export {
+  ARRIVAL_READ_TIMEOUT_MS,
+  CARDS_MAX,
+  readArrival,
+  shownOf,
+  type ArrivalReadInput,
+  type ArrivalReads,
+} from "./read.js";
