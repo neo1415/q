@@ -609,64 +609,6 @@ export type GateqVoiceStateDto = z.infer<typeof GateqVoiceStateDtoSchema>;
 export const GateqVoiceStartRequestSchema = GateqVideoStartRequestSchema;
 export const GateqVoiceEndRequestSchema = GateqVideoEndRequestSchema;
 
-/**
- * B12: which ways of doing the interview this applicant has now, and why
- * not. The gateway version they applied under says what is permitted; the
- * services, the session limits and the organisation's plan say what is
- * available. Typing is always available until submission, and every mode
- * writes to the same interview, so switching never loses an answer. Its
- * own path so web and API releases deploy in either order (an older API
- * answers 404 and the page keeps today's behaviour).
- */
-export const GATEQ_APPLY_INTERVIEW_MODES_PATH =
-  "/v1/gateq/apply/interview-modes" as const;
-export const GATEQ_INTERVIEW_MODE_UNAVAILABLE_REASONS = [
-  /** The investor's gateway does not offer this way. */
-  "NOT_PERMITTED",
-  /** The service is not switched on or not configured. */
-  "NOT_OFFERED",
-  "SUBMITTED",
-  /** This application has used its sessions of this kind. */
-  "APPLICATION_SESSIONS_USED",
-  /** The person's shared weekly video allowance is spent. */
-  "WEEKLY_ALLOWANCE_USED",
-  /**
-   * The gateway's video interviews are used up for now (cost limit). The
-   * investor's plan is not named to the applicant.
-   */
-  "LIMIT_REACHED",
-] as const;
-export const GateqInterviewModeUnavailableReasonSchema = z.enum(
-  GATEQ_INTERVIEW_MODE_UNAVAILABLE_REASONS,
-);
-export type GateqInterviewModeUnavailableReason = z.infer<
-  typeof GateqInterviewModeUnavailableReasonSchema
->;
-const InterviewModeKeySchema = z.enum(["TEXT", "VOICE", "VIDEO"]);
-export const GateqInterviewModesDtoSchema = z
-  .object({
-    modes: z
-      .array(
-        z
-          .object({
-            mode: InterviewModeKeySchema,
-            permitted: z.boolean(),
-            available: z.boolean(),
-            reason: GateqInterviewModeUnavailableReasonSchema.nullable(),
-          })
-          .strict(),
-      )
-      .length(3),
-    /** The investor's chosen first option. */
-    defaultMode: InterviewModeKeySchema,
-    /** The default when available, otherwise voice, otherwise typing. */
-    suggestedMode: InterviewModeKeySchema,
-  })
-  .strict();
-export type GateqInterviewModesDto = z.infer<
-  typeof GateqInterviewModesDtoSchema
->;
-
 export const GATEQ_CONTACT_CHANNELS = ["EMAIL", "PHONE"] as const;
 export const GateqContactChannelSchema = z.enum(GATEQ_CONTACT_CHANNELS);
 export type GateqContactChannel = z.infer<typeof GateqContactChannelSchema>;
