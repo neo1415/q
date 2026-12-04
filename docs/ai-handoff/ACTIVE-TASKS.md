@@ -12,7 +12,7 @@
      - move the remaining Next Q routes behind q-api (q-ask, q-navigate, q-choose, q-ui-acts, q-room, q-speech, q-stream relays).
   4. Voice relay findings (worker, not fixed): the web relay drops `routing` from the open reply, and answers 502 when a delegation's `move` has `navigateTarget`. Each is a one-line fix in `live-relay-proxy.ts`.
   5. `@capital-q/api-client` should become a runtime dependency of q-api.
-- **Owner items for mobile:** Apple Developer account, Google Play *organisation* account, Firebase project, app name and bundle ID, Sign in with Apple. FCM/APNs credential names are in `.env.example`.
+- **Owner items for mobile:** Apple Developer account, Google Play _organisation_ account, Firebase project, app name and bundle ID, Sign in with Apple. FCM/APNs credential names are in `.env.example`.
 - **Still open:** sycophancy eval (needs the `ANTHROPIC_API_KEY` from a fresh session); cost-pass connection measurement; the keyword-routing audit items; rotate the exposed tokens (Supabase sbp, Railway, the older Supabase token, Kathryn's password).
 
 ## Live board — 23 November 2026, 09:40 UTC (handover)
