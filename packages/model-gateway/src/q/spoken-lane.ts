@@ -132,3 +132,10 @@ export function spokenLaneResearch<
   }
   return { ...directive, mode: "OFFERED" };
 }
+
+/** The turn's research directive after the spoken lane (above). */
+export function spokenResearchFor<
+  Directive extends QResearchDirective | undefined,
+>(request: SpokenLaneInput, directive: Directive): Directive {
+  return spokenLaneResearch(spokenFastLaneOf(request), directive);
+}

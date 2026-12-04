@@ -166,24 +166,25 @@ export function knowledgeToFact(
   label: string,
   audience: SourceAudience = "OTHER",
 ): LabelledFact {
-  const parts = [
-    "Capital Q's current understanding",
-    // Where it came from, in words the answer can reuse: "you told me",
-    // "your document says", "a public source says" (CQ-Q-RESEARCH-001 §30).
-    provenanceOf(known.object.sourceEnvironment),
-    `${known.object.confidenceClass} confidence`,
-    `${String(known.evidence.length)} supporting evidence item(s)`,
-  ];
+  // Where it came from, in words the answer can reuse: "you told me",
+  // "your document says", "a public source says" (CQ-Q-RESEARCH-001 §30).
+  const provenance = provenanceOf(known.object.sourceEnvironment);
+  const warnings: string[] = [];
   if (known.freshness.stale) {
     // Said in the fact itself, not only in the notes, so a model reading
     // this line alone still cannot present it as current.
-    parts.push(
-      `last established ${String(known.freshness.ageDays ?? 0)} days ago and past its useful life for this metric`,
+    warnings.push(
+      `past its useful life for this metric (last established ${String(known.freshness.ageDays ?? 0)} days ago)`,
     );
   }
   if (known.disputed) {
-    parts.push("another authorised reading of the same period disagrees");
+    warnings.push("another authorised reading disagrees");
   }
+  const source = factSourceLabel(provenance, warnings, [
+    "Capital Q's current understanding",
+    `${known.object.confidenceClass} confidence`,
+    `${String(known.evidence.length)} supporting evidence item(s)`,
+  ]);
   const refs: QEvidenceRef[] = [
     ...known.evidence.map((item): QEvidenceRef => ({
       kind: "EVIDENCE_ITEM",
@@ -199,7 +200,7 @@ export function knowledgeToFact(
     statement: known.object.statement,
     truthClass: known.object.truthClass,
     evidenceStatus: known.object.evidenceStatus,
-    source: parts.join(" · "),
+    source,
     ref: label,
     ...(known.object.validFrom === null
       ? {}
@@ -215,6 +216,37 @@ export function knowledgeToFact(
     disputed: known.disputed,
     validAt: known.object.validFrom,
   };
+}
+
+/** The prompt contract's limit on a fact's source line (AuthorisedFactSchema). */
+export const FACT_SOURCE_MAX = 200;
+
+/**
+ * A fact's source line, always within the prompt's limit. Provenance and
+ * the stale and disputed warnings are never dropped: they are what stops a
+ * figure being presented as current or settled. The context parts give way
+ * first, last one first (live gate 4 Dec 2026: a stale, disputed fact's
+ * line reached 236 characters as its age grew and the company analysis
+ * failed to render).
+ */
+export function factSourceLabel(
+  provenance: string,
+  warnings: readonly string[],
+  context: readonly string[],
+): string {
+  const kept = [...context];
+  const join = () => {
+    const [lead, ...rest] = kept;
+    return [
+      ...(lead === undefined ? [] : [lead]),
+      provenance,
+      ...rest,
+      ...warnings,
+    ].join(" · ");
+  };
+  while (join().length > FACT_SOURCE_MAX && kept.length > 0) kept.pop();
+  // Only reachable if the fixed words themselves outgrow the limit.
+  return join().slice(0, FACT_SOURCE_MAX);
 }
 
 /** Labels are positional and per-render. They identify nothing outside this call. */
