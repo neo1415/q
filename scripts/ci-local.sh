@@ -157,16 +157,20 @@ step_static() {
 # (--only: without re-running their ^build dependencies, already built)
 # plus the root tsc, exactly as `pnpm typecheck`; build runs the apps'
 # builds, which with the prebuild is exactly `pnpm build`.
+# --force (4 Dec 2026): with --only, turbo's cache key for an app leaves out
+# the packages it depends on, so a commit that changed only a package got
+# the previous commit's app build and typecheck back (gate b4995de79
+# measured a stale web bundle). Both steps always run fresh.
 step_prebuild() {
   pnpm exec turbo run build --filter=./packages/* --output-logs=errors-only
 }
 step_typecheck() {
-  pnpm exec turbo run typecheck --only &&
+  pnpm exec turbo run typecheck --only --force &&
     node --max-old-space-size=7168 node_modules/typescript/bin/tsc --noEmit -p tsconfig.json
 }
 # W4-A: then each web route's first-load JS against apps/web/bundle-budget.json.
 step_build() {
-  pnpm exec turbo run build --filter=./apps/* --only &&
+  pnpm exec turbo run build --filter=./apps/* --only --force &&
     node apps/web/scripts/bundle-budget.mjs
 }
 step_test() { pnpm test; }
