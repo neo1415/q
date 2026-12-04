@@ -263,6 +263,7 @@ import {
   type PromiseGrounds,
 } from "./promise-check.js";
 import { toolLoopBudget } from "./tool-loop-budget.js";
+import { spokenFastLaneOf, spokenLaneResearch } from "./spoken-lane.js";
 import {
   meetingIntentOf,
   meetingVehicleDecision,
@@ -5815,7 +5816,13 @@ export function createModelGatewayQAnswer(
           ? { mode: "NEVER", announceSourceChange: false }
           : request.research === undefined
             ? undefined
-            : await request.research;
+            : // Owner 26 Nov 2026: spoken advice or an action does not
+              // wait on a web search begun with the turn; the model keeps
+              // the tool (spoken-lane.ts).
+              spokenLaneResearch(
+                spokenFastLaneOf(request),
+                await request.research,
+              );
       took("reading");
       // A question to Q (fallback) keeps the web in the model's hands even
       // when nothing forces a search (web search 2026-10-06: "three
@@ -12880,6 +12887,7 @@ I've updated **${revisedArtifact.title}** — that's version ${String(revisedArt
             qRunId: request.runId,
             taskClass,
             budgetClass,
+            spokenLane: spokenFastLaneOf(request),
             reasoning: answerThinking.reasoning,
             reasoningKey: answerThinking.reasoningKey ?? null,
             promptBundleVersion: rendered.bundle.bundleVersion,
@@ -13154,6 +13162,11 @@ export {
   type QPageMoveSubject,
   type QPlacedSubject,
 } from "./navigation-decision.js";
+export {
+  spokenFastLaneOf,
+  spokenLaneResearch,
+  type SpokenFastLane,
+} from "./spoken-lane.js";
 // W3-A: moved verbatim into sibling modules; the public surface is unchanged.
 export {
   ANSWER_REASONING_V1,
