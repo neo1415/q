@@ -1418,4 +1418,11 @@ export const GATEQ_AR: Readonly<Record<string, string>> = {
     "أُرسلت هذه الرسالة من قبل بكلمات مختلفة. لم يُرسل شيء جديد.",
   "Too many emails to applicants in a short time. Nothing was sent; try again later.":
     "رسائل كثيرة إلى مقدّمي الطلبات في وقت قصير. لم يُرسل شيء؛ حاول لاحقاً.",
+  // B12: interview options in the gateway studio.
+  "Ways to do the interview": "طرق إجراء المقابلة",
+  "How applicants talk with Q": "كيف يتحدث مقدّمو الطلبات مع Q",
+  "Offered first": "يُعرض أولاً",
+  "Save interview options": "حفظ خيارات المقابلة",
+  "Only an admin of your firm can change these.":
+    "لا يغيّر هذه الإعدادات إلا مسؤول في شركتك.",
 };
