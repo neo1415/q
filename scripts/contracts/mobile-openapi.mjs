@@ -1,0 +1,623 @@
+#!/usr/bin/env node
+// Mobile groundwork (2026-12-04; Flutter feasibility audit gap 4): an
+// OpenAPI 3.1 document for the endpoints a native app needs, generated from
+// the Zod contracts in @capital-q/contracts -- the single source. Nothing
+// here restates a field: paths come from the contracts' path constants and
+// bodies from their schemas, through Zod's own JSON Schema output.
+//
+// A schema Zod cannot represent (a transform on a response, a Date, a
+// custom check) makes the generator throw, naming the component: it is
+// never dropped or loosened to `{}` silently.
+//
+//   node scripts/contracts/mobile-openapi.mjs             # out/contracts/mobile-openapi.json (gitignored)
+//   node scripts/contracts/mobile-openapi.mjs --snapshot  # docs/api/mobile-openapi.json (committed)
+//   node scripts/contracts/mobile-openapi.mjs --out <dir>
+//
+// Needs the contracts package built
+// (pnpm exec turbo run build --filter=@capital-q/contracts). The committed
+// snapshot is compared by scripts/contracts/mobile-openapi.test.ts, so a
+// contract change that alters the mobile surface fails until the snapshot
+// is regenerated on purpose.
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+export const REPO_ROOT = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+);
+export const SNAPSHOT_PATH = join(REPO_ROOT, "docs/api/mobile-openapi.json");
+export const DEFAULT_OUT_DIR = join(REPO_ROOT, "out/contracts");
+
+/** `/v1/x/:id` -> `/v1/x/{id}` (OpenAPI path templating). */
+export function openApiPath(expressPath) {
+  return expressPath.replace(/:([A-Za-z][A-Za-z0-9_]*)/gu, "{$1}");
+}
+
+async function load(root) {
+  // The same zod copy the contracts are built against.
+  const require = createRequire(join(root, "packages/contracts/package.json"));
+  const zod = await import(pathToFileURL(require.resolve("zod")).href);
+  const contracts = await import(
+    pathToFileURL(join(root, "packages/contracts/dist/index.js")).href
+  );
+  return { zod, contracts };
+}
+
+function need(contracts, name) {
+  const value = contracts[name];
+  if (value === undefined) {
+    throw new Error(
+      `mobile-openapi: @capital-q/contracts has no export ${name}`,
+    );
+  }
+  return value;
+}
+
+const BEARER = [{ bearerAuth: [] }];
+const ref = (id) => ({ $ref: `#/components/schemas/${id}` });
+const json = (id) => ({ "application/json": { schema: ref(id) } });
+
+function uuidParam(name, description) {
+  return {
+    name,
+    in: "path",
+    required: true,
+    description,
+    schema: { type: "string", format: "uuid" },
+  };
+}
+
+/**
+ * Every operation: where it lives (api or q-api), its method and path (from
+ * the contracts), and the components its body and answers use. Request
+ * bodies and query parameters are the schema's INPUT (defaults optional);
+ * responses are its OUTPUT.
+ */
+function operations(c) {
+  const runPath = `${need(c, "Q_RUNS_PATH")}/:runId`;
+  const idempotencyKey = {
+    name: need(c, "IDEMPOTENCY_KEY_HEADER"),
+    in: "header",
+    required: true,
+    description:
+      "A fresh key per logical action; a retry with the same key returns the original result.",
+    schema: { type: "string", minLength: 1, maxLength: 200 },
+  };
+  const companyId = uuidParam("companyId", "The canonical company.");
+  return [
+    // ---- q-api: Q runs and their event stream -------------------------
+    {
+      service: "q-api",
+      method: "post",
+      path: need(c, "Q_RUNS_PATH"),
+      operationId: "createQRun",
+      summary: "Ask Q: start a run (accepted, not yet answered).",
+      parameters: [idempotencyKey],
+      request: ["CreateQRunRequest", "CreateQRunRequestSchema"],
+      responses: {
+        202: ["QRunHandle", "CreateQRunResponseSchema", "Accepted."],
+      },
+    },
+    {
+      service: "q-api",
+      method: "get",
+      path: runPath,
+      operationId: "getQRun",
+      summary: "A run's current summary.",
+      parameters: [uuidParam("runId", "The run.")],
+      responses: { 200: ["QRunSummary", "QRunSummarySchema", "The run."] },
+    },
+    {
+      service: "q-api",
+      method: "post",
+      path: `${runPath}${need(c, "Q_RUN_MESSAGES_SUFFIX")}`,
+      operationId: "appendQRunMessage",
+      summary: "Add the person's next message to a run.",
+      parameters: [uuidParam("runId", "The run."), idempotencyKey],
+      request: ["AppendQRunMessageRequest", "AppendQRunMessageRequestSchema"],
+      responses: {
+        200: [
+          "AppendQRunMessageResponse",
+          "AppendQRunMessageResponseSchema",
+          "Replayed: the message as first stored.",
+        ],
+        201: [
+          "AppendQRunMessageResponse",
+          "AppendQRunMessageResponseSchema",
+          "Stored.",
+        ],
+      },
+    },
+    {
+      service: "q-api",
+      method: "post",
+      path: `${runPath}${need(c, "Q_RUN_CANCEL_SUFFIX")}`,
+      operationId: "cancelQRun",
+      summary: "Cancel a run.",
+      parameters: [uuidParam("runId", "The run.")],
+      responses: { 200: ["QRunSummary", "QRunSummarySchema", "The run."] },
+    },
+    {
+      service: "q-api",
+      method: "get",
+      path: `${runPath}${need(c, "Q_RUN_EVENTS_SUFFIX")}`,
+      operationId: "streamQRunEvents",
+      summary: "The run's events as Server-Sent Events (resumable).",
+      parameters: [
+        uuidParam("runId", "The run."),
+        {
+          name: need(c, "LAST_EVENT_ID_HEADER"),
+          in: "header",
+          required: false,
+          description:
+            "The last durable sequence processed; the stream resumes after it. 0 or absent: from the beginning.",
+          schema: { type: "string", pattern: "^(0|[1-9][0-9]{0,9})$" },
+        },
+      ],
+      sse: "QStreamEvent",
+      sseSchema: "QStreamEventSchema",
+    },
+    // ---- q-api: navigation, choices, UI act receipts ------------------
+    {
+      service: "q-api",
+      method: "post",
+      path: need(c, "Q_FAST_NAVIGATION_PATH"),
+      operationId: "resolveQNavigation",
+      summary:
+        "Resolve a spoken or typed 'take me to...' without a model turn.",
+      request: ["QFastNavigationRequest", "QFastNavigationRequestSchema"],
+      responses: {
+        200: [
+          "QFastNavigationResponse",
+          "QFastNavigationResponseSchema",
+          "Where to go, or what to ask.",
+        ],
+      },
+    },
+    {
+      service: "q-api",
+      method: "post",
+      path: need(c, "Q_NAVIGATION_CHOOSE_PATH"),
+      operationId: "chooseQNavigation",
+      summary: "Pick one of the places Q offered.",
+      request: ["QNavigationChooseRequest", "QNavigationChooseRequestSchema"],
+      responses: {
+        200: [
+          "QNavigationChooseResponse",
+          "QNavigationChooseResponseSchema",
+          "The chosen place.",
+        ],
+      },
+    },
+    {
+      service: "q-api",
+      method: "post",
+      path: need(c, "Q_UI_ACT_RECEIPTS_PATH"),
+      operationId: "reportQUiActReceipts",
+      summary: "Report what the screen did with Q's UI acts and navigations.",
+      request: ["QUiActReceiptsRequest", "QUiActReceiptsRequestSchema"],
+      responses: {
+        200: [
+          "QUiActReceiptsResponse",
+          "QUiActReceiptsResponseSchema",
+          "Accepted count.",
+        ],
+      },
+    },
+    {
+      service: "q-api",
+      method: "post",
+      path: need(c, "Q_VOICE_SPEECH_PATH"),
+      operationId: "createQSpeech",
+      summary: "Hear Q say a short line (text in, audio out; no session).",
+      request: ["CreateQSpeechRequest", "CreateQSpeechRequestSchema"],
+      audio: need(c, "Q_SPEECH_MEDIA_TYPE"),
+    },
+    // ---- api: Discover, cards, profile ---------------------------------
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "DISCOVERY_COMPANIES_PATH"),
+      operationId: "listDiscoveryCompanies",
+      summary: "The investor's Discover feed: a cursor page of the slate.",
+      parameters: [
+        {
+          name: "limit",
+          in: "query",
+          required: false,
+          schema: { type: "integer", minimum: 1 },
+        },
+        {
+          name: "cursor",
+          in: "query",
+          required: false,
+          description: "Opaque; from the previous page. Never an offset.",
+          schema: { type: "string" },
+        },
+      ],
+      query: ["DiscoverFiltersQuery", "DiscoverFiltersQuerySchema"],
+      responses: {
+        200: [
+          "DiscoveryCompanySlate",
+          "DiscoveryCompanySlateDtoSchema",
+          "One page.",
+        ],
+      },
+    },
+    {
+      service: "api",
+      method: "get",
+      path: `${need(c, "Q_CARDS_PATH")}/:subjectType/:subjectId`,
+      operationId: "getQCard",
+      summary: "A person's or organisation's Q Card.",
+      parameters: [
+        {
+          name: "subjectType",
+          in: "path",
+          required: true,
+          schemaFrom: "QCardSubjectTypeSchema",
+        },
+        uuidParam("subjectId", "The card's subject."),
+      ],
+      responses: { 200: ["QCard", "QCardDtoSchema", "The card."] },
+    },
+    {
+      service: "api",
+      method: "get",
+      path: `${need(c, "COMPANIES_PATH")}/:companyId${need(c, "COMPANY_PROFILE_SEGMENT")}`,
+      operationId: "getCompanyProfile",
+      summary: "A company's profile, as this viewer may see it.",
+      parameters: [companyId],
+      responses: {
+        200: ["CompanyProfile", "CompanyProfileDtoSchema", "The profile."],
+      },
+    },
+    // ---- api: relationships and interest -------------------------------
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "NETWORK_INVESTOR_RELATIONSHIPS_PATH"),
+      operationId: "listInvestorRelationships",
+      summary: "The investor organisation's own relationships.",
+      responses: {
+        200: ["RelationshipList", "RelationshipListDtoSchema", "The list."],
+      },
+    },
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "NETWORK_COMPANY_RELATIONSHIPS_PATH"),
+      operationId: "listCompanyRelationships",
+      summary: "A company's own relationships.",
+      parameters: [companyId],
+      responses: {
+        200: ["RelationshipList", "RelationshipListDtoSchema", "The list."],
+      },
+    },
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "NETWORK_COMPANY_INTEREST_PATH"),
+      operationId: "getCompanyInterest",
+      summary: "The caller's investor organisation's interest in a company.",
+      parameters: [companyId],
+      responses: {
+        200: [
+          "CompanyInterestStatus",
+          "CompanyInterestStatusDtoSchema",
+          "The interest, or null.",
+        ],
+      },
+    },
+    {
+      service: "api",
+      method: "post",
+      path: need(c, "NETWORK_COMPANY_EXPRESS_INTEREST_PATH"),
+      operationId: "expressInterest",
+      summary: "Express interest in a company (server-confirmed; not a match).",
+      parameters: [companyId, idempotencyKey],
+      request: ["ExpressInterestRequest", "ExpressInterestRequestSchema"],
+      responses: {
+        200: [
+          "ExpressInterestResult",
+          "ExpressInterestResultDtoSchema",
+          "Replayed.",
+        ],
+        201: [
+          "ExpressInterestResult",
+          "ExpressInterestResultDtoSchema",
+          "Expressed.",
+        ],
+      },
+    },
+    // ---- api: native push devices --------------------------------------
+    {
+      service: "api",
+      method: "post",
+      path: need(c, "PUSH_DEVICES_PATH"),
+      operationId: "registerPushDevice",
+      summary: "Register or refresh this install's push token.",
+      request: ["PushDeviceRegisterRequest", "PushDeviceRegisterRequestSchema"],
+      responses: {
+        200: ["PushDevice", "PushDeviceDtoSchema", "Already registered."],
+        201: ["PushDevice", "PushDeviceDtoSchema", "Registered."],
+      },
+    },
+    {
+      service: "api",
+      method: "delete",
+      path: need(c, "PUSH_DEVICE_PATH"),
+      operationId: "unregisterPushDevice",
+      summary: "Unregister one of the person's own devices.",
+      parameters: [uuidParam("deviceId", "The device.")],
+      responses: { 204: [null, null, "Unregistered."] },
+    },
+  ];
+}
+
+/** Zod -> JSON Schema for one registry; throws naming what failed. */
+function schemasFor(zod, entries, io) {
+  const registry = zod.registry();
+  for (const [id, schema] of entries) registry.add(schema, { id });
+  try {
+    return zod.toJSONSchema(registry, {
+      io,
+      target: "draft-2020-12",
+      unrepresentable: "throw",
+      reused: "ref",
+      uri: (id) => `#/components/schemas/${id}`,
+    }).schemas;
+  } catch (error) {
+    // Find which one, so the message names it.
+    for (const [id, schema] of entries) {
+      try {
+        zod.toJSONSchema(schema, { io, unrepresentable: "throw" });
+      } catch (inner) {
+        throw new Error(
+          `mobile-openapi: ${id} (${io}) cannot be represented as JSON Schema: ${inner instanceof Error ? inner.message : String(inner)}`,
+          { cause: inner },
+        );
+      }
+    }
+    throw error;
+  }
+}
+
+/**
+ * Zod puts sub-schemas used more than once in a `__shared` entry's $defs and
+ * points at them as `<uri>__shared#/$defs/schemaN`, which is not a valid
+ * reference inside one OpenAPI document. Each becomes its own component
+ * (`InputShared3`, `OutputShared7`: input and output differ, so the
+ * prefixes keep them apart) and every reference is rewritten to it.
+ */
+function flattenShared(schemas, prefix) {
+  const { __shared: shared, ...named } = schemas;
+  const defs = shared?.$defs ?? {};
+  const rename = (name) => `${prefix}Shared${name.replace(/^schema/u, "")}`;
+  const rewrite = (value) => {
+    if (Array.isArray(value)) return value.map(rewrite);
+    if (value === null || typeof value !== "object") return value;
+    const out = {};
+    for (const [key, inner] of Object.entries(value)) {
+      if (key === "$schema" || key === "$id") continue;
+      if (key === "$ref" && typeof inner === "string") {
+        const match = /^#\/components\/schemas\/__shared#\/\$defs\/(.+)$/u.exec(
+          inner,
+        );
+        out[key] =
+          match?.[1] === undefined
+            ? inner
+            : `#/components/schemas/${rename(match[1])}`;
+        if (inner.includes("__shared") && match === null) {
+          throw new Error(`mobile-openapi: unexpected reference ${inner}`);
+        }
+        continue;
+      }
+      out[key] = rewrite(inner);
+    }
+    return out;
+  };
+  const out = {};
+  for (const [id, schema] of Object.entries(named)) out[id] = rewrite(schema);
+  for (const [name, schema] of Object.entries(defs)) {
+    out[rename(name)] = rewrite(schema);
+  }
+  return out;
+}
+
+export async function buildMobileOpenApi(root = REPO_ROOT) {
+  const { zod, contracts: c } = await load(root);
+  const ops = operations(c);
+
+  const inputs = new Map();
+  const outputs = new Map();
+  const add = (map, pair) => {
+    const [id, exportName] = pair;
+    const schema = need(c, exportName);
+    const existing = map.get(id);
+    if (existing !== undefined && existing !== schema) {
+      throw new Error(`mobile-openapi: component ${id} names two schemas`);
+    }
+    map.set(id, schema);
+  };
+  for (const op of ops) {
+    if (op.request) add(inputs, op.request);
+    if (op.query) add(inputs, op.query);
+    for (const [, id, exportName] of Object.entries(op.responses ?? {}).map(
+      ([status, value]) => [status, ...value],
+    )) {
+      if (id !== null) add(outputs, [id, exportName]);
+    }
+    if (op.sse) add(outputs, [op.sse, op.sseSchema]);
+  }
+  add(outputs, ["ProblemDetails", "ProblemDetailsSchema"]);
+  for (const id of inputs.keys()) {
+    if (outputs.has(id)) {
+      throw new Error(`mobile-openapi: ${id} is both a request and a response`);
+    }
+  }
+
+  const inputSchemas = flattenShared(
+    schemasFor(zod, [...inputs], "input"),
+    "Input",
+  );
+  const outputSchemas = flattenShared(
+    schemasFor(zod, [...outputs], "output"),
+    "Output",
+  );
+  const components = Object.fromEntries(
+    Object.entries({ ...inputSchemas, ...outputSchemas }).sort(([a], [b]) =>
+      a < b ? -1 : a > b ? 1 : 0,
+    ),
+  );
+
+  const problemContent = {
+    [need(c, "PROBLEM_CONTENT_TYPE")]: { schema: ref("ProblemDetails") },
+  };
+  const servers = {
+    api: [
+      {
+        url: "{apiOrigin}",
+        description: "Capital Q API (apps/api)",
+        variables: { apiOrigin: { default: "https://api.example.invalid" } },
+      },
+    ],
+    "q-api": [
+      {
+        url: "{qApiOrigin}",
+        description: "Capital Q Q API (apps/q-api)",
+        variables: {
+          qApiOrigin: { default: "https://q-api.example.invalid" },
+        },
+      },
+    ],
+  };
+
+  const paths = {};
+  for (const op of ops) {
+    const path = openApiPath(op.path);
+    const item = (paths[path] ??= { servers: servers[op.service] });
+    if (item.servers !== servers[op.service]) {
+      throw new Error(`mobile-openapi: ${path} is served by two services`);
+    }
+    const parameters = (op.parameters ?? []).map((parameter) => {
+      if (parameter.schemaFrom === undefined) return parameter;
+      const { schemaFrom, ...rest } = parameter;
+      const schema = zod.toJSONSchema(need(c, schemaFrom), {
+        io: "input",
+        unrepresentable: "throw",
+      });
+      delete schema.$schema;
+      return { ...rest, schema };
+    });
+    if (op.query) {
+      const [id] = op.query;
+      const schema = inputSchemas[id];
+      if (schema?.type !== "object" || schema.properties === undefined) {
+        throw new Error(`mobile-openapi: query ${id} is not a flat object`);
+      }
+      const required = new Set(schema.required ?? []);
+      for (const [name, property] of Object.entries(schema.properties)) {
+        parameters.push({
+          name,
+          in: "query",
+          required: required.has(name),
+          schema: property,
+        });
+      }
+    }
+    const responses = {};
+    if (op.sse) {
+      responses[200] = {
+        description:
+          "Server-Sent Events. Each event's `event:` is the QStreamEvent `type`, `data:` its JSON, and `id:` the durable sequence (durable events only). Heartbeats are SSE comments.",
+        content: {
+          [need(c, "Q_SSE_CONTENT_TYPE")]: {
+            schema: { type: "string" },
+            "x-sse-event-data": ref(op.sse),
+          },
+        },
+      };
+    }
+    if (op.audio) {
+      responses[200] = {
+        description: "The audio.",
+        content: {
+          [op.audio]: {
+            schema: { type: "string", contentMediaType: op.audio },
+          },
+        },
+      };
+    }
+    for (const [status, [id, , description]] of Object.entries(
+      op.responses ?? {},
+    )) {
+      responses[status] =
+        id === null ? { description } : { description, content: json(id) };
+    }
+    responses.default = {
+      description: "RFC 9457 problem details.",
+      content: problemContent,
+    };
+    item[op.method] = {
+      operationId: op.operationId,
+      summary: op.summary,
+      tags: [op.service],
+      security: BEARER,
+      ...(parameters.length === 0 ? {} : { parameters }),
+      ...(op.request
+        ? { requestBody: { required: true, content: json(op.request[0]) } }
+        : {}),
+      responses,
+    };
+  }
+
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "Capital Q mobile API",
+      version: "1",
+      description:
+        "Generated from @capital-q/contracts by scripts/contracts/mobile-openapi.mjs. Do not edit by hand. Bearer tokens are Supabase Auth access tokens; every route authorises on the server.",
+    },
+    jsonSchemaDialect: "https://json-schema.org/draft/2020-12/schema",
+    tags: [
+      { name: "api", description: "apps/api" },
+      { name: "q-api", description: "apps/q-api" },
+    ],
+    paths,
+    components: {
+      securitySchemes: {
+        bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+      },
+      schemas: components,
+    },
+  };
+}
+
+export function renderMobileOpenApi(document) {
+  return `${JSON.stringify(document, null, 2)}\n`;
+}
+
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (invokedDirectly) {
+  const args = process.argv.slice(2);
+  const outIndex = args.indexOf("--out");
+  const file = args.includes("--snapshot")
+    ? SNAPSHOT_PATH
+    : join(
+        outIndex === -1 ? DEFAULT_OUT_DIR : resolve(args[outIndex + 1] ?? ""),
+        "mobile-openapi.json",
+      );
+  const text = renderMobileOpenApi(await buildMobileOpenApi());
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+  console.log(`mobile-openapi: wrote ${file}`);
+}

@@ -100,3 +100,53 @@ export function loadWebPushConfig(env: EnvironmentInput): WebPushConfig {
     missing,
   };
 }
+
+/**
+ * Native app push (mobile groundwork, 2026-12-04): which FCM / APNs
+ * credentials are present, by NAME only. No transport is built yet, so the
+ * values are not read into memory at all; the workers log what is missing
+ * and keep every app transport disabled ("not connected").
+ *
+ *   FCM (Android, and iOS through Firebase): FCM_PROJECT_ID,
+ *     FCM_SERVICE_ACCOUNT_JSON (secret: the service account key JSON).
+ *   APNs (iOS direct): APNS_KEY_ID, APNS_TEAM_ID, APNS_BUNDLE_ID,
+ *     APNS_PRIVATE_KEY (secret: the .p8 token-signing key),
+ *     APNS_ENVIRONMENT (production | sandbox).
+ *
+ * A value beginning `disabled-` counts as absent, as for VAPID.
+ */
+export const FCM_ENV_NAMES = [
+  "FCM_PROJECT_ID",
+  "FCM_SERVICE_ACCOUNT_JSON",
+] as const;
+export const APNS_ENV_NAMES = [
+  "APNS_KEY_ID",
+  "APNS_TEAM_ID",
+  "APNS_BUNDLE_ID",
+  "APNS_PRIVATE_KEY",
+  "APNS_ENVIRONMENT",
+] as const;
+
+export type MobilePushCredentialStatus = {
+  readonly fcm: { readonly present: boolean; readonly missing: string[] };
+  readonly apns: { readonly present: boolean; readonly missing: string[] };
+};
+
+export function mobilePushCredentialStatus(
+  env: EnvironmentInput,
+): MobilePushCredentialStatus {
+  const absent = (name: string): boolean => {
+    const value = env[name];
+    return (
+      typeof value !== "string" ||
+      value.trim() === "" ||
+      value.trim().startsWith("disabled-")
+    );
+  };
+  const fcmMissing = FCM_ENV_NAMES.filter(absent);
+  const apnsMissing = APNS_ENV_NAMES.filter(absent);
+  return {
+    fcm: { present: fcmMissing.length === 0, missing: fcmMissing },
+    apns: { present: apnsMissing.length === 0, missing: apnsMissing },
+  };
+}

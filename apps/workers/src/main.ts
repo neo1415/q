@@ -243,9 +243,13 @@ import {
   createNotificationDelivery,
   createPostgresMeetingDirectory,
   createWebPushSender,
+  disabledMobilePushProviders,
   unavailableWebPushSender,
 } from "@capital-q/communication";
-import { loadWebPushConfig } from "@capital-q/config/web-push";
+import {
+  loadWebPushConfig,
+  mobilePushCredentialStatus,
+} from "@capital-q/config/web-push";
 import { runNoticeDeliveryTicker } from "./integrations/notice-delivery-ticker.js";
 import { loadAppEmailConfig } from "@capital-q/config/app-email";
 import {
@@ -1605,6 +1609,17 @@ if (webPush.vapid === undefined) {
     "web push disabled: VAPID not configured (in-app and email continue)",
   );
 }
+// Native app push (mobile groundwork, 2026-12-04): no FCM/APNs transport is
+// built yet, so app devices are registered but never sent to. Say so, with
+// the credential NAMES still missing, rather than imply delivery.
+const mobilePushCredentials = mobilePushCredentialStatus(process.env);
+logger.info(
+  {
+    fcmMissing: mobilePushCredentials.fcm.missing,
+    apnsMissing: mobilePushCredentials.apns.missing,
+  },
+  "app push not connected: no FCM/APNs transport yet (web push, in-app and email continue)",
+);
 const noticeEmailDirectory = createPostgresMeetingDirectory({
   sql: database.sql,
 });
@@ -1618,6 +1633,7 @@ const noticeDelivery = createNotificationDelivery({
           privateKey: webPush.vapid.privateKey.reveal(),
           subject: webPush.vapid.subject,
         }),
+  mobile: disabledMobilePushProviders,
   // ADMIN block: each notice email's outcome feeds the console's Email
   // panel too (audit 2026-10-01: notices were emailed but never recorded).
   email:

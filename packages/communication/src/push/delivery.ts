@@ -2,7 +2,17 @@ import type { DatabaseExecutor } from "@capital-q/database";
 
 import { noticeEmail } from "../email-templates.js";
 import type { AppEmailPort } from "../schedule/service.js";
-import type { PushSubscriptionKeys, WebPushSender } from "./web-push.js";
+import {
+  mobilePushConnected,
+  type MobilePushDevice,
+  type MobilePushOutcome,
+  type MobilePushProviders,
+} from "./mobile-push.js";
+import type {
+  PushMessage,
+  PushSubscriptionKeys,
+  WebPushSender,
+} from "./web-push.js";
 
 /**
  * Notice delivery beyond the app (AUTO, ADR 0030; spec auto.md §3.5).
@@ -11,6 +21,10 @@ import type { PushSubscriptionKeys, WebPushSender } from "./web-push.js";
  * - Web Push: every notice is pushed once, to each of the person's devices,
  *   when they keep push on. A device whose push service says "gone" is
  *   revoked.
+ * - Native app push (mobile groundwork, 2026-12-04): the same notice, under
+ *   the same push setting, to each registered iOS/Android device whose
+ *   transport (FCM/APNs) is connected. Unconnected transports are skipped,
+ *   never counted as sent.
  * - Email: a "Needs you" notice still unread after ten minutes is emailed
  *   once, when they keep email on. Updates are never emailed (no noise).
  *
@@ -112,6 +126,8 @@ export type PushSubscriptionStore = ReturnType<
 export function createNotificationDelivery(dependencies: {
   readonly sql: DatabaseExecutor;
   readonly push: WebPushSender;
+  /** Native app transports; absent or disabled: app devices are skipped. */
+  readonly mobile?: MobilePushProviders | undefined;
   readonly email: AppEmailPort;
   readonly emailOf: (userId: string) => Promise<string | null>;
   readonly appOrigin: string | null;
@@ -133,8 +149,55 @@ export function createNotificationDelivery(dependencies: {
     return { push: rows[0]?.push ?? true, email: rows[0]?.email ?? true };
   };
 
+  const mobile = dependencies.mobile ?? {};
+  const mobileConnected = mobilePushConnected(mobile);
+
+  const pushToApps = async (
+    notice: DueNotice,
+    message: PushMessage,
+  ): Promise<void> => {
+    const devices = await sql<MobilePushDevice[]>`
+      select id, platform, provider, token from communication.push_devices
+       where user_id = ${notice.user_id} and revoked_at is null
+       limit 10`;
+    for (const device of devices) {
+      const provider = mobile[device.provider];
+      if (provider === undefined || !provider.available) continue;
+      // A transport error counts as one failure for that device: it must not
+      // stop the notice's other devices or its Web Push.
+      const outcome = await provider
+        .send(device, message)
+        .catch((): MobilePushOutcome => "FAILED");
+      if (outcome === "NOT_CONNECTED") continue;
+      if (outcome === "SENT") {
+        await sql`
+          update communication.push_devices
+             set last_success_at = clock_timestamp(), failures = 0
+           where id = ${device.id}`;
+      } else {
+        await sql`
+          update communication.push_devices
+             set failures = least(failures + 1, 1000),
+                 revoked_at = case when ${outcome === "GONE"} or failures + 1 >= ${MAX_FAILURES}
+                                   then clock_timestamp() else revoked_at end
+           where id = ${device.id}`;
+      }
+    }
+  };
+
   const pushOne = async (notice: DueNotice): Promise<void> => {
     const settings = await settingsOf(notice.user_id);
+    const message: PushMessage = {
+      title: notice.title,
+      body: notice.body,
+      path: notice.link_path,
+      joinUrl: notice.join_url,
+      tag: notice.id,
+      urgent: notice.priority === "NEEDS_YOU",
+    };
+    if (mobileConnected && settings.push) {
+      await pushToApps(notice, message);
+    }
     if (push.available && settings.push) {
       const devices = await sql<
         { id: string; endpoint: string; p256dh: string; auth: string }[]
@@ -143,14 +206,7 @@ export function createNotificationDelivery(dependencies: {
          where user_id = ${notice.user_id} and revoked_at is null
          limit 10`;
       for (const device of devices) {
-        const outcome = await push.send(device, {
-          title: notice.title,
-          body: notice.body,
-          path: notice.link_path,
-          joinUrl: notice.join_url,
-          tag: notice.id,
-          urgent: notice.priority === "NEEDS_YOU",
-        });
+        const outcome = await push.send(device, message);
         if (outcome === "SENT") {
           await sql`
             update communication.push_subscriptions

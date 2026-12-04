@@ -121,6 +121,12 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "api/http/push.ts GET NOTIFICATION_SETTINGS_PATH": exempt(
     "the notification settings switches, shown in Settings and the notices panel",
   ),
+  "api/http/push.ts POST PUSH_DEVICES_PATH": exempt(
+    "the installed app registering its own push token after the operating system's permission prompt; only the device can do it",
+  ),
+  "api/http/push.ts DELETE PUSH_DEVICE_PATH": exempt(
+    "the installed app unregistering its own push token on sign-out; a device setting, not something Q does",
+  ),
 
   // R34 relationship chat.
   "api/http/chat.ts GET RELATIONSHIP_MESSAGES_PATH": cap("tool.list_messages"),
@@ -1496,6 +1502,17 @@ const ANALYTICS_OBSERVATIONS: ReadonlySet<string> = new Set([
   "api/http/engagement.ts POST INVESTOR_VIEWS_PATH",
 ]);
 
+/**
+ * Mobile groundwork (2026-12-04): the installed app registers and drops its
+ * own push token. Only the device holds the token (after the operating
+ * system's permission prompt), so this is never Q's to call and never a
+ * declarable app action, like the browser's Web Push subscription.
+ */
+const DEVICE_PUSH_TOKENS: ReadonlySet<string> = new Set([
+  "api/http/push.ts POST PUSH_DEVICES_PATH",
+  "api/http/push.ts DELETE PUSH_DEVICE_PATH",
+]);
+
 const DRAFT_WORD_EDITS: ReadonlySet<string> = new Set([
   "q-api/http/q-approvals.ts POST `${approvalPath}${Q_APPROVAL_EMAIL_DRAFT_SUFFIX}`",
   "q-api/http/q-approvals.ts POST `${approvalPath}${Q_APPROVAL_CHAT_DRAFT_SUFFIX}`",
@@ -1728,6 +1745,7 @@ describe("every route and page is something Q can do, or exempt with a reason (R
         !HELD_RETRY.has(key) &&
         !DRAFT_WORD_EDITS.has(key) &&
         !ANALYTICS_OBSERVATIONS.has(key) &&
+        !DEVICE_PUSH_TOKENS.has(key) &&
         // A read by POST (a search with a body) changes nothing.
         !READS_BY_POST.has(key) &&
         // ADR 0040: the operations console stays exempt (never Q's to act
