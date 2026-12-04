@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   ArrivalBriefingSchema,
@@ -59,8 +59,8 @@ describe("the arrival briefing's composition", () => {
   });
 
   it("does not wait past a source's budget: the slow read is absent", async () => {
-    const started = Date.now();
-    const data = await readArrival(
+    vi.useFakeTimers();
+    const pending = readArrival(
       reads({
         account: () => new Promise(() => undefined),
         workSince: () =>
@@ -84,7 +84,10 @@ describe("the arrival briefing's composition", () => {
         readTimeoutMs: 50,
       },
     );
-    expect(Date.now() - started).toBeLessThan(2_000);
+    // The read resolves once the budget passes, not after the never-ending source.
+    await vi.advanceTimersByTimeAsync(50);
+    const data = await pending;
+    vi.useRealTimers();
     expect(data.firstName).toBeNull();
     expect(data.timeZone).toBe("Africa/Accra");
     expect(data.activity?.sent).toEqual({ n: 1, names: ["Halyard"] });

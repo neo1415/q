@@ -75,7 +75,8 @@ import {
   createArrivalSnapshots,
   createPostgresArrivalProbe,
 } from "./composition/arrival-snapshot.js";
-import { createArrivalBriefingAssembler } from "./composition/arrival-briefing.js";
+import { arrivalBriefingFor } from "./composition/arrival-briefing.js";
+import { contentWords } from "./composition/content-words.js";
 import { createQApiGateQCompanyProjectionPort } from "./composition/gateq-projection.js";
 import { createSubmittedDocumentText } from "./composition/gateq-submitted-documents.js";
 import { createInvestorSectorFocusPort } from "./composition/investor-sector-focus.js";
@@ -7435,17 +7436,6 @@ const uploadedDeckText = async (
     .join("\n")
     .slice(0, 6_000);
 };
-/** Every string in a document's content, in order: the deck's words. */
-const contentWords = (value: unknown, out: string[] = []): string[] => {
-  if (typeof value === "string") {
-    if (value.length > 1 && !/^https?:\/\//.test(value)) out.push(value);
-  } else if (Array.isArray(value)) {
-    for (const item of value) contentWords(item, out);
-  } else if (value !== null && typeof value === "object") {
-    for (const item of Object.values(value)) contentWords(item, out);
-  }
-  return out;
-};
 // Rehearsing with a researched external person: the sourced public brief per
 // viewer (written by the people research), and the latency board the live
 // line and the persona preparation report to.
@@ -9162,15 +9152,7 @@ const { app, logger: appLogger } = createApp(
     attention: qTools.attention,
     // Owner 14 Nov 2026: the account digest, for the resume opening.
     accountDigest: qTools.accountDigest,
-    // Mobile phase 2: the arrival briefing, read from its owners' public
-    // contracts under the person's own token.
-    ...(config.voice.apiBaseUrl === undefined
-      ? {}
-      : {
-          arrivalBriefing: createArrivalBriefingAssembler(
-            config.voice.apiBaseUrl,
-          ),
-        }),
+    arrivalBriefing: arrivalBriefingFor(config.voice.apiBaseUrl),
     arrivalSnapshots,
     // DECISIONS 101: opening Q after 15+ idle minutes warms the reader's
     // route with one tiny call that carries nothing about anyone.

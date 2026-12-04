@@ -242,14 +242,8 @@ import {
   createMeetingMailer,
   createNotificationDelivery,
   createPostgresMeetingDirectory,
-  createWebPushSender,
-  disabledMobilePushProviders,
-  unavailableWebPushSender,
 } from "@capital-q/communication";
-import {
-  loadWebPushConfig,
-  mobilePushCredentialStatus,
-} from "@capital-q/config/web-push";
+import { pushTransports } from "./integrations/push-transports.js";
 import { runNoticeDeliveryTicker } from "./integrations/notice-delivery-ticker.js";
 import { loadAppEmailConfig } from "@capital-q/config/app-email";
 import {
@@ -1602,38 +1596,12 @@ const meetingMail = createMeetingMailer({
 
 // AUTO block (ADR 0030): notices beyond the app -- Web Push to the
 // person's devices (VAPID, free) and email for "Needs you" left unread.
-const webPush = loadWebPushConfig(process.env);
-if (webPush.vapid === undefined) {
-  logger.info(
-    { missing: webPush.missing },
-    "web push disabled: VAPID not configured (in-app and email continue)",
-  );
-}
-// Native app push (mobile groundwork, 2026-12-04): no FCM/APNs transport is
-// built yet, so app devices are registered but never sent to. Say so, with
-// the credential NAMES still missing, rather than imply delivery.
-const mobilePushCredentials = mobilePushCredentialStatus(process.env);
-logger.info(
-  {
-    fcmMissing: mobilePushCredentials.fcm.missing,
-    apnsMissing: mobilePushCredentials.apns.missing,
-  },
-  "app push not connected: no FCM/APNs transport yet (web push, in-app and email continue)",
-);
 const noticeEmailDirectory = createPostgresMeetingDirectory({
   sql: database.sql,
 });
 const noticeDelivery = createNotificationDelivery({
   sql: database.sql,
-  push:
-    webPush.vapid === undefined
-      ? unavailableWebPushSender
-      : createWebPushSender({
-          publicKey: webPush.vapid.publicKey,
-          privateKey: webPush.vapid.privateKey.reveal(),
-          subject: webPush.vapid.subject,
-        }),
-  mobile: disabledMobilePushProviders,
+  ...pushTransports(process.env, logger),
   // ADMIN block: each notice email's outcome feeds the console's Email
   // panel too (audit 2026-10-01: notices were emailed but never recorded).
   email:

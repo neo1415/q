@@ -1,5 +1,9 @@
 import type { DatabaseExecutor } from "@capital-q/database";
 
+import { by, COLUMN, formerEmail, q, type SqlPiece } from "./inventory-sql.js";
+
+export type { ErasurePerson, SqlFragment, SqlPiece } from "./inventory-sql.js";
+
 /**
  * The personal-data inventory (owner decision 107): every table in the
  * Capital Q application schemas, classified once. The export reads it, the
@@ -31,27 +35,6 @@ export const DATA_CLASSES = [
   "NOT_PERSONAL",
 ] as const;
 export type DataClass = (typeof DATA_CLASSES)[number];
-
-/** Whose rows: the person's profile id and sign-in email (lower case). */
-export type ErasurePerson = {
-  readonly userId: string;
-  readonly email: string;
-};
-
-const _fragmentShape = (sql: DatabaseExecutor) => sql`select 1`;
-/** A composable piece of a statement (postgres.js fragment). */
-export type SqlFragment = ReturnType<typeof _fragmentShape>;
-
-export type SqlPiece = {
-  /** The condition or expression in words of SQL, for documents and tests. */
-  readonly text: string;
-  readonly build: (sql: DatabaseExecutor, person: ErasurePerson) => SqlFragment;
-};
-
-const q = (text: string, build: SqlPiece["build"]): SqlPiece => ({
-  text,
-  build,
-});
 
 export type InventoryEntry = {
   readonly table: string;
@@ -86,31 +69,6 @@ export type InventoryEntry = {
 
 /** A neutral label for a former user's name in another party's record. */
 export const FORMER_USER = "Former user";
-
-/** A syntactically valid, undeliverable address (RFC 2606 .invalid). */
-function formerEmail(sql: DatabaseExecutor): SqlFragment {
-  return sql`'former-user-' || left(md5(gen_random_uuid()::text), 12) || '@deleted.invalid'`;
-}
-
-const COLUMN = /^[a-z_][a-z0-9_]*$/u;
-
-function by(...columns: readonly string[]): SqlPiece {
-  for (const column of columns) {
-    if (!COLUMN.test(column)) throw new Error(`bad column name: ${column}`);
-  }
-  return q(
-    columns.length === 1
-      ? `${columns[0]} = $1`
-      : `(${columns.map((c) => `${c} = $1`).join(" or ")})`,
-    (sql, p) => {
-      const [first, ...rest] = columns.map(
-        (column) => sql`${sql(column)} = ${p.userId}`,
-      );
-      if (first === undefined) return sql`false`;
-      return sql`(${rest.reduce((all, one) => sql`${all} or ${one}`, first)})`;
-    },
-  );
-}
 
 const viaConversation = q(
   "conversation_id in (select id from q_runtime.conversations where user_id = $1)",

@@ -437,3 +437,12 @@ export function createArrivalBriefingAssembler(
   return (input) =>
     assembleArrivalBriefing({ apiBaseUrl, fetch: fetchImpl }, input);
 }
+
+/** The assembler when the API's address is configured (CQ_API_URL); otherwise none, and no route. */
+export function arrivalBriefingFor(
+  apiBaseUrl: string | undefined,
+): ReturnType<typeof createArrivalBriefingAssembler> | undefined {
+  return apiBaseUrl === undefined
+    ? undefined
+    : createArrivalBriefingAssembler(apiBaseUrl);
+}

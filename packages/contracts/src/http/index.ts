@@ -1550,34 +1550,8 @@ export {
   type AttributionRowDto,
   type DisputeRowDto,
 } from "./admin.js";
-// AUTO block: Web Push and notification settings (ADR 0030).
-export {
-  NOTIFICATION_SETTINGS_PATH,
-  NotificationSettingsDtoSchema,
-  NotificationSettingsRequestSchema,
-  PUSH_KEY_PATH,
-  PUSH_SUBSCRIPTION_PATH,
-  PUSH_DEVICE_PATH,
-  PUSH_DEVICES_PATH,
-  PUSH_SUBSCRIPTION_REMOVE_PATH,
-  PushDeviceDtoSchema,
-  PushDeviceParamsSchema,
-  PushDevicePlatformSchema,
-  PushDeviceProviderSchema,
-  PushDeviceRegisterRequestSchema,
-  PushKeyDtoSchema,
-  PushSubscriptionRequestSchema,
-  PushUnsubscribeRequestSchema,
-  type NotificationSettingsDto,
-  type NotificationSettingsRequest,
-  type PushDeviceDto,
-  type PushDevicePlatform,
-  type PushDeviceProvider,
-  type PushDeviceRegisterRequest,
-  type PushKeyDto,
-  type PushSubscriptionRequest,
-  type PushUnsubscribeRequest,
-} from "./push.js";
+// AUTO block: Web Push, app push devices and notification settings (ADR 0030).
+export * from "./push.js";
 // end AUTO block
 
 // ADMIN block
