@@ -8,6 +8,7 @@ import {
   type BriefingCommandRequest,
   type BriefingCommandResultDto,
 } from "@capital-q/contracts";
+import { shownOf } from "@capital-q/q-core/arrival";
 import { sameShownMessage } from "@capital-q/q-core/speech";
 
 import { sendChatMessageAction } from "@/features/chat/chat-actions";
@@ -20,7 +21,6 @@ import { qApiSession } from "@/features/q/context";
 import { retryHeldAction } from "@/features/work/held-actions";
 
 import type { ArrivalData } from "./arrival";
-import { shownOf } from "./arrival-read";
 import {
   readArrivalBriefing,
   type ArrivalBrowserInput,
