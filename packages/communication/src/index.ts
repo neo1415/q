@@ -227,6 +227,18 @@ export {
   type MobilePushProviders,
   type MobilePushTransport,
 } from "./push/mobile-push.js";
+export {
+  createFcmPushProvider,
+  fcmAssertion,
+  type FcmServiceAccount,
+} from "./push/fcm.js";
+export {
+  apnsProviderToken,
+  createApnsPushProvider,
+  nodeHttp2Exchange,
+  type ApnsCredentials,
+  type Http2Exchange,
+} from "./push/apns.js";
 // end AUTO block
 // AUTO block: calendar invites without Google (2026-10-02).
 export { meetingIcs, type IcsInvite } from "./schedule/ics.js";

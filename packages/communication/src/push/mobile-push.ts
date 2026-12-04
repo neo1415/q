@@ -6,9 +6,10 @@ import type { PushMessage, PushOutcome } from "./web-push.js";
  * Web Push sender. One provider per transport (FCM, APNs); the provider SDK
  * or HTTP client stays behind this interface.
  *
- * No real transport is wired yet. Until one is, every provider is the
- * disabled one: `available` is false, delivery skips it, and a direct send
- * answers NOT_CONNECTED. It never reports a send that did not happen.
+ * The senders are `fcm.ts` and `apns.ts`; the workers build each one only
+ * when its credentials are all set. Otherwise the provider is the disabled
+ * one: `available` is false, delivery skips it, and a direct send answers
+ * NOT_CONNECTED. It never reports a send that did not happen.
  */
 
 export type MobilePushTransport = "fcm" | "apns";

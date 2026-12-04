@@ -102,10 +102,10 @@ export function loadWebPushConfig(env: EnvironmentInput): WebPushConfig {
 }
 
 /**
- * Native app push (mobile groundwork, 2026-12-04): which FCM / APNs
- * credentials are present, by NAME only. No transport is built yet, so the
- * values are not read into memory at all; the workers log what is missing
- * and keep every app transport disabled ("not connected").
+ * Native app push (mobile, 2026-12-04): which FCM / APNs credentials are
+ * present, by NAME only; `loadMobilePushConfig` below reads the values for
+ * the workers' senders. A transport with any credential missing (or a
+ * service account that is not valid JSON) stays disabled ("not connected").
  *
  *   FCM (Android, and iOS through Firebase): FCM_PROJECT_ID,
  *     FCM_SERVICE_ACCOUNT_JSON (secret: the service account key JSON).
@@ -149,4 +149,79 @@ export function mobilePushCredentialStatus(
     fcm: { present: fcmMissing.length === 0, missing: fcmMissing },
     apns: { present: apnsMissing.length === 0, missing: apnsMissing },
   };
+}
+
+const ServiceAccountSchema = z.object({
+  client_email: z.string().email(),
+  private_key: z.string().min(1),
+  token_uri: z.string().url().default("https://oauth2.googleapis.com/token"),
+});
+
+/** A PEM kept in one env line usually arrives with its newlines escaped. */
+const pem = (value: string): string => value.replace(/\\n/g, "\n");
+
+export type MobilePushConfig = {
+  readonly fcm:
+    | {
+        readonly projectId: string;
+        readonly clientEmail: string;
+        readonly privateKey: ProviderCredential;
+        readonly tokenUri: string;
+      }
+    | undefined;
+  readonly apns:
+    | {
+        readonly keyId: string;
+        readonly teamId: string;
+        readonly bundleId: string;
+        readonly privateKey: ProviderCredential;
+        readonly environment: "production" | "sandbox";
+      }
+    | undefined;
+  /** Credential NAMES that are absent or unusable, per transport. */
+  readonly fcmMissing: readonly string[];
+  readonly apnsMissing: readonly string[];
+};
+
+export function loadMobilePushConfig(env: EnvironmentInput): MobilePushConfig {
+  const status = mobilePushCredentialStatus(env);
+  const value = (name: string): string => (env[name] ?? "").trim();
+  let fcm: MobilePushConfig["fcm"];
+  const fcmMissing = [...status.fcm.missing];
+  if (status.fcm.present) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value("FCM_SERVICE_ACCOUNT_JSON"));
+    } catch {
+      parsed = null;
+    }
+    const account = ServiceAccountSchema.safeParse(parsed);
+    if (account.success) {
+      fcm = {
+        projectId: value("FCM_PROJECT_ID"),
+        clientEmail: account.data.client_email,
+        privateKey: new ProviderCredential(pem(account.data.private_key)),
+        tokenUri: account.data.token_uri,
+      };
+    } else {
+      fcmMissing.push("FCM_SERVICE_ACCOUNT_JSON");
+    }
+  }
+  let apns: MobilePushConfig["apns"];
+  const apnsMissing = [...status.apns.missing];
+  if (status.apns.present) {
+    const environment = value("APNS_ENVIRONMENT");
+    if (environment === "production" || environment === "sandbox") {
+      apns = {
+        keyId: value("APNS_KEY_ID"),
+        teamId: value("APNS_TEAM_ID"),
+        bundleId: value("APNS_BUNDLE_ID"),
+        privateKey: new ProviderCredential(pem(value("APNS_PRIVATE_KEY"))),
+        environment,
+      };
+    } else {
+      apnsMissing.push("APNS_ENVIRONMENT");
+    }
+  }
+  return { fcm, apns, fcmMissing, apnsMissing };
 }
