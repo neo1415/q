@@ -225,7 +225,7 @@ describe("push device routes", () => {
         "/v1/push/devices",
         payload,
       );
-      expect(response.statusCode).toBe(400);
+      expect(response.statusCode).toBe(422);
       expect(response.headers["content-type"]).toContain(
         "application/problem+json",
       );

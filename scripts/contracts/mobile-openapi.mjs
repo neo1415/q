@@ -379,6 +379,7 @@ function schemasFor(zod, entries, io) {
       } catch (inner) {
         throw new Error(
           `mobile-openapi: ${id} (${io}) cannot be represented as JSON Schema: ${inner instanceof Error ? inner.message : String(inner)}`,
+          { cause: inner },
         );
       }
     }
@@ -506,10 +507,11 @@ export async function buildMobileOpenApi(root = REPO_ROOT) {
     const parameters = (op.parameters ?? []).map((parameter) => {
       if (parameter.schemaFrom === undefined) return parameter;
       const { schemaFrom, ...rest } = parameter;
-      const { $schema: _d, ...schema } = zod.toJSONSchema(need(c, schemaFrom), {
+      const schema = zod.toJSONSchema(need(c, schemaFrom), {
         io: "input",
         unrepresentable: "throw",
       });
+      delete schema.$schema;
       return { ...rest, schema };
     });
     if (op.query) {
