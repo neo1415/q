@@ -8,7 +8,7 @@ import { DeckSectionCodeSchema } from "../http/deck.js";
 import {
   DISCOVER_FILTER_LIST_MAX,
   DiscoverRaiseFilterSchema,
-} from "../http/discovery.js";
+} from "../http/discover-filters.js";
 import { TaxonomyCanonicalCodeSchema } from "../http/taxonomy.js";
 import { QEvidenceRefsSchema } from "./evidence-ref.js";
 import type { QManifestTab } from "./screen-manifest.js";

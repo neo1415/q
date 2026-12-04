@@ -3,7 +3,6 @@ import { z } from "zod";
 import { UtcTimestampSchema } from "../common/time.js";
 import { UuidSchema } from "../common/ids.js";
 import { CurrencyCodeSchema } from "../common/money.js";
-import { StageCodeSchema } from "./companies.js";
 import { CompanyRaiseViewSchema } from "./company-raise.js";
 import { PitchSummaryDtoSchema } from "./media.js";
 import { PublicCardDtoSchema } from "./public-identity.js";
@@ -148,140 +147,28 @@ export const MandateRuleCodeDtoSchema = z
 // positive fact, so only a company that has it passes.
 // ---------------------------------------------------------------------------
 
-export const DISCOVER_FILTER_DIMENSIONS = [
-  "sector",
-  "stage",
-  "country",
-  "raise",
-] as const;
-export const DiscoverFilterDimensionSchema = z.enum(DISCOVER_FILTER_DIMENSIONS);
-export type DiscoverFilterDimension = z.infer<
-  typeof DiscoverFilterDimensionSchema
->;
-
-/** A non-negative exact amount, bounded; never a float. */
-export const DiscoverRaiseAmountSchema = z
-  .string()
-  .regex(
-    /^(?:0|[1-9]\d{0,14})(?:\.\d{1,2})?$/,
-    "expected an amount such as 500000",
-  );
-
-export const DISCOVER_FILTER_LIST_MAX = 12;
-
-export const DiscoverRaiseFilterSchema = z
-  .object({
-    min: DiscoverRaiseAmountSchema.optional(),
-    max: DiscoverRaiseAmountSchema.optional(),
-    currency: CurrencyCodeSchema,
-  })
-  .strict();
-export type DiscoverRaiseFilter = z.infer<typeof DiscoverRaiseFilterSchema>;
-
-export const DiscoverFiltersSchema = z
-  .object({
-    /** Taxonomy node ids (sector vocabularies); a parent includes its children. */
-    sectorNodeIds: z
-      .array(UuidSchema)
-      .max(DISCOVER_FILTER_LIST_MAX)
-      .default([]),
-    stageCodes: z
-      .array(StageCodeSchema)
-      .max(DISCOVER_FILTER_LIST_MAX)
-      .default([]),
-    /** ISO 3166-1 alpha-2, uppercase, as company records store them. */
-    countryCodes: z
-      .array(z.string().regex(/^[A-Z]{2}$/))
-      .max(DISCOVER_FILTER_LIST_MAX)
-      .default([]),
-    raise: DiscoverRaiseFilterSchema.nullable().default(null),
-    /** Only companies whose raise is shared with this reader (and in range). */
-    raiseDisclosedOnly: z.boolean().default(false),
-    verifiedOnly: z.boolean().default(false),
-    hasPitch: z.boolean().default(false),
-    unicornPotentialMin: z.number().int().min(0).max(100).optional(),
-    unicornPotentialSort: z.boolean().optional(),
-  })
-  .strict();
-export type DiscoverFilters = z.infer<typeof DiscoverFiltersSchema>;
-
-export const NO_DISCOVER_FILTERS: DiscoverFilters = Object.freeze({
-  sectorNodeIds: [],
-  stageCodes: [],
-  countryCodes: [],
-  raise: null,
-  raiseDisclosedOnly: false,
-  verifiedOnly: false,
-  hasPitch: false,
-});
-
-/** True when nothing narrows the slate. */
-export function isEmptyDiscoverFilters(filters: DiscoverFilters): boolean {
-  return (
-    filters.sectorNodeIds.length === 0 &&
-    filters.stageCodes.length === 0 &&
-    filters.countryCodes.length === 0 &&
-    (filters.raise === null ||
-      (filters.raise.min === undefined && filters.raise.max === undefined)) &&
-    !filters.raiseDisclosedOnly &&
-    !filters.verifiedOnly &&
-    !filters.hasPitch &&
-    filters.unicornPotentialMin === undefined &&
-    filters.unicornPotentialSort !== true
-  );
-}
-
-/** How many filter groups are on: the badge on the filter button. */
-export function activeDiscoverFilterCount(filters: DiscoverFilters): number {
-  return [
-    filters.sectorNodeIds.length > 0,
-    filters.stageCodes.length > 0,
-    filters.countryCodes.length > 0,
-    (filters.raise !== null &&
-      (filters.raise.min !== undefined || filters.raise.max !== undefined)) ||
-      filters.raiseDisclosedOnly,
-    filters.verifiedOnly,
-    filters.hasPitch,
-    filters.unicornPotentialMin !== undefined ||
-      filters.unicornPotentialSort === true,
-  ].filter(Boolean).length;
-}
-
-/** Sorted, de-duplicated, empty raise dropped: equal filters compare equal. */
-export function canonicalDiscoverFilters(
-  filters: DiscoverFilters,
-): DiscoverFilters {
-  const sorted = (values: readonly string[]): string[] =>
-    [...new Set(values)].sort();
-  const raise =
-    filters.raise === null ||
-    (filters.raise.min === undefined && filters.raise.max === undefined)
-      ? null
-      : {
-          ...(filters.raise.min === undefined
-            ? {}
-            : { min: filters.raise.min }),
-          ...(filters.raise.max === undefined
-            ? {}
-            : { max: filters.raise.max }),
-          currency: filters.raise.currency,
-        };
-  return {
-    sectorNodeIds: sorted(filters.sectorNodeIds.map((id) => id.toLowerCase())),
-    stageCodes: sorted(filters.stageCodes),
-    countryCodes: sorted(filters.countryCodes),
-    raise,
-    raiseDisclosedOnly: filters.raiseDisclosedOnly,
-    verifiedOnly: filters.verifiedOnly,
-    hasPitch: filters.hasPitch,
-    ...(filters.unicornPotentialMin === undefined
-      ? {}
-      : { unicornPotentialMin: filters.unicornPotentialMin }),
-    ...(filters.unicornPotentialSort === true
-      ? { unicornPotentialSort: true }
-      : {}),
-  };
-}
+import {
+  DiscoverFilterDimensionSchema,
+  DiscoverRaiseAmountSchema,
+  DiscoverFiltersSchema,
+  type DiscoverFilters,
+  canonicalDiscoverFilters,
+} from "./discover-filters.js";
+export {
+  DISCOVER_FILTER_DIMENSIONS,
+  DiscoverFilterDimensionSchema,
+  type DiscoverFilterDimension,
+  DiscoverRaiseAmountSchema,
+  DISCOVER_FILTER_LIST_MAX,
+  DiscoverRaiseFilterSchema,
+  type DiscoverRaiseFilter,
+  DiscoverFiltersSchema,
+  type DiscoverFilters,
+  NO_DISCOVER_FILTERS,
+  isEmptyDiscoverFilters,
+  activeDiscoverFilterCount,
+  canonicalDiscoverFilters,
+} from "./discover-filters.js";
 
 /** The query parameters, all optional; lists are comma-separated. */
 export const DISCOVER_FILTER_QUERY_KEYS = [

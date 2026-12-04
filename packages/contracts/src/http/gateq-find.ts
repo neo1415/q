@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { DiscoverFilters } from "./discovery.js";
+import type { DiscoverFilters } from "./discover-filters.js";
 
 /**
  * F3 (2026-10-06): "Find my startup" in GateQ, one tab, two jobs by role.
