@@ -22,18 +22,16 @@ import {
   type SequenceState,
 } from "@capital-q/q-core/speech";
 import type {
-  ArrivalSnapshot,
+  ArrivalBriefing,
+  ArrivalCard,
   BriefingCommandRequest,
   BriefingCommandResultDto,
-  NamedPicture,
-  QAttentionReport,
   ReadinessFollowUp,
 } from "@capital-q/contracts";
 
 import { attentionLines, unreadWords } from "./attention";
-import type { FounderStart } from "./founder-start";
 import { greetingSeed, warmGreeting } from "./greeting";
-import { matchesWords, type ArrivalMatches } from "./matches";
+import { matchesWords } from "./matches";
 import { openerOf, type Opener } from "./opener";
 import { arabicArrivalWords } from "./arrival-ar";
 
@@ -57,86 +55,13 @@ const ARRIVAL_COMPOSERS: Readonly<Record<string, typeof arabicArrivalWords>> = {
  * are in arrival-actions.ts, the sequence itself in q-core.
  */
 
-/** One decision, with the exact content its verbs act on. */
-export type ArrivalCard = {
-  readonly key: string;
-  readonly kind: "APPROVAL" | "HELD";
-  readonly approvalId: string | null;
-  readonly draftId: string | null;
-  readonly relationshipId: string | null;
-  /** The other side's name, when known. */
-  readonly counterpart: string | null;
-  readonly named: NamedPicture | null;
-  /** What the card is, in a line ("Reply to Halyard Security"). */
-  readonly title: string;
-  /** The card's own plain summary. */
-  readonly summary: string;
-  /** The exact message Q would send; null when the card is not a message. */
-  readonly message: string | null;
-  /** Their latest words, when they wrote last. */
-  readonly theySaid: string | null;
-  /** Held: why Q held it back. */
-  readonly reason: string | null;
-  readonly canDecide: boolean;
-  readonly at: string;
-};
-
-export type ArrivalData = {
-  readonly firstName: string | null;
-  /** Their own zone from Capital Q; null: the browser's is used. */
-  readonly timeZone: string | null;
-  /** Null: what happened could not be read (said nothing about it). */
-  readonly activity: ArrivalActivity | null;
-  /** Hours since the last visit this browser knows; null: unknown. */
-  readonly hoursAway: number | null;
-  readonly cards: readonly ArrivalCard[];
-  /**
-   * Notices still waiting on them ("Zino Aviation is waiting for a
-   * reply"), as their titles; absent or empty: none.
-   */
-  readonly waiting?: readonly string[] | undefined;
-  /**
-   * RECOVERY-2026-10 E2: everything that needs them, one report (the lead
-   * contract), with the sources that could not be read. Absent from an
-   * older read; null: the report itself could not be put together.
-   */
-  readonly attention?: QAttentionReport | null | undefined;
-  /**
-   * W1: the Arrival Snapshot this briefing was said from (the same object
-   * Q's turns and the live voice are given); absent when it could not be
-   * read, in which case the attention read or its bridge was used.
-   */
-  readonly snapshot?: ArrivalSnapshot | undefined;
-  /** Where each attention line is acted on, by item key (in-app paths). */
-  readonly attentionLinks?: Readonly<Record<string, string>> | undefined;
-  /** What their agents finished in the window; null: not read. */
-  readonly jobsDone?: ActivityCountLike | null | undefined;
-  /** Investors: new companies matching their mandate; null: not read. */
-  readonly matches?: ArrivalMatches | null | undefined;
-  /**
-   * Founders (Q.01): the interview questions Q still has, answerable in
-   * place; null: not read; absent: not a founder.
-   */
-  readonly questions?: readonly ReadinessFollowUp[] | null | undefined;
-  /**
-   * Today's setup reminder (Home's continue-setup card), as Home's own
-   * `setupRemindersWaiting` counts it: 0 or 1; absent: none.
-   */
-  readonly setupReminders?: number | undefined;
-  /**
-   * Founders (lead 2026-10-16): Q's deck reading waiting on their check,
-   * shown with Q's questions and counted as one thing waiting; absent or
-   * null: nothing pending (or not a founder).
-   */
-  readonly deckReview?:
-    { readonly pending: number; readonly href: string } | null | undefined;
-  /**
-   * Founders: Q's first answer after onboarding, from their stored
-   * readiness and Q's jobs (founder-start.ts); absent: not a founder or
-   * the readiness could not be read.
-   */
-  readonly start?: FounderStart | undefined;
-};
+/**
+ * One decision and the whole briefing, as the Q API's contract has them
+ * (`ArrivalBriefingSchema`, mobile phase 2): the web shows exactly what a
+ * phone is given.
+ */
+export type { ArrivalCard } from "@capital-q/contracts";
+export type ArrivalData = ArrivalBriefing;
 
 /**
  * The card in focus as a line ready to say as it is (q-core `cardLine`),

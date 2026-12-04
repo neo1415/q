@@ -2,9 +2,21 @@ import "server-only";
 
 import { loadWebServerConfig } from "@capital-q/config/web";
 import {
-  QClientActionIntentSchema,
-  QVoiceDestinationSchema,
-  QVoiceLiveTrialSchema,
+  LiveAvailabilitySchema,
+  LiveCancelResultSchema,
+  LiveDelegationIdSchema,
+  LiveDelegationRequestSchema,
+  LiveDelegationResultSchema,
+  LiveEndSchema,
+  LiveMoveSchema,
+  LiveOpenRequestSchema,
+  LiveOpenResultSchema,
+  LiveTranscriptReportSchema,
+  LiveTranscriptResultSchema,
+  LiveUsageReportSchema,
+  LiveUsageResultSchema,
+  Q_VOICE_LIVE_SESSION_HEADER,
+  Q_VOICE_LIVE_SESSION_TOKEN_MAX,
   Q_VOICE_LIVE_TRIAL_SPENT,
 } from "@capital-q/contracts";
 import { z } from "zod";
@@ -19,163 +31,25 @@ import { getSessionAccessToken } from "@/auth/session";
  * reach the browser. The provider key never passes through here: the Q API
  * holds it and does the SDP exchange.
  *
- * These schemas mirror apps/q-api/src/voice/live/contracts.ts (an app may
- * not import another app); they move to @capital-q/contracts when the line
- * joins the product voice UI.
+ * The schemas are the Q API's own (`@capital-q/contracts`, mobile phase 2).
+ * Replies are read as the relay always read them: unknown fields are
+ * dropped (not refused), and the open reply and a delegation's move carry
+ * only the fields this relay passed before the schemas were shared.
  */
 
-const SESSION_TOKEN_HEADER = "x-q-voice-session";
-const SESSION_TOKEN_MAX = 8192;
-const DelegationId = z
-  .string()
-  .min(1)
-  .max(200)
-  .regex(/^[\w.:-]+$/u);
+const SESSION_TOKEN_HEADER = Q_VOICE_LIVE_SESSION_HEADER;
+const SESSION_TOKEN_MAX = Q_VOICE_LIVE_SESSION_TOKEN_MAX;
 
-const OpenBody = z
-  .object({
-    voiceSessionId: z.string().uuid().optional(),
-    voice: z.enum(["FEMALE", "MALE"]).optional(),
-    sdp: z.string().min(10).max(100_000),
-    briefingOpening: z.boolean().optional(),
-    firstName: z.string().trim().min(1).max(40).optional(),
-    role: z.enum(["founder", "investor"]).optional(),
-    locale: z
-      .string()
-      .max(16)
-      .regex(/^[A-Za-z0-9-]+$/u)
-      .optional(),
-  })
-  .strict();
-const OpenResult = z.object({
-  voiceSessionId: z.string(),
-  sessionToken: z.string().optional(),
-  sdp: z.string(),
-  provider: z.literal("openai"),
-  model: z.string().nullable(),
-  maxSessionMs: z.number().int().positive(),
-  idleMs: z.number().int().positive(),
-  context: z.string().max(2_000).nullable().optional(),
-  trial: QVoiceLiveTrialSchema.optional(),
-});
-const DelegateBody = z
-  .object({
-    delegationId: DelegationId,
-    request: z.string().max(2_000),
-    context: z
-      .array(
-        z
-          .object({ role: z.enum(["user", "q"]), text: z.string().max(2_000) })
-          .strict(),
-      )
-      .max(12)
-      .optional(),
-    early: z.boolean().optional(),
-    // Audit 15 Nov RC1 (the Q API's own contract): Q's last line was cut
-    // before its end; this request completes a split utterance.
-    lastLineCut: z.boolean().optional(),
-    replaces: DelegationId.optional(),
-  })
-  .strict();
+/** The relay's reading of a reply: the shared shape, unknown keys dropped. */
+const OpenResult = z.object(LiveOpenResultSchema.omit({ routing: true }).shape);
 const DelegateResult = z.object({
-  delegationId: z.string(),
-  commentary: z.string().nullable(),
-  // RC5: Q's exact words and their run; stripped here, the bridge could
-  // neither replay them nor check what the voice said.
-  said: z.string().max(6_000).nullable().optional(),
-  runId: z.string().uuid().optional(),
-  stale: z.boolean(),
-  approvalPending: z.boolean(),
-  failed: z.boolean(),
-  ended: z.boolean().optional(),
-  unheard: z.boolean().optional(),
-  partial: z.boolean().optional(),
-  holding: z.literal(true).optional(),
-  // Without it here the relay strips it, and the call never leaves.
-  leave: z.literal(true).optional(),
-  move: z
-    .object({
-      navigate: QVoiceDestinationSchema.nullable(),
-      action: QClientActionIntentSchema.nullable(),
-    })
-    .strict()
-    .optional(),
+  ...LiveDelegationResultSchema.shape,
+  move: LiveMoveSchema.omit({ navigateTarget: true }).optional(),
 });
-const UsageBody = z
-  .object({
-    seconds: z
-      .number()
-      .int()
-      .min(0)
-      .max(24 * 3600),
-    final: z.boolean().optional(),
-    // A trial call's own speech count: a hint the Q API bounds.
-    speechSeconds: z
-      .number()
-      .min(0)
-      .max(24 * 3600)
-      .optional(),
-  })
-  .strict();
-const UsageResult = z.object({
-  recordedSeconds: z.number().int().min(0),
-  remainingMs: z.number().int().min(0),
-  capReached: z.boolean().optional(),
-  trial: QVoiceLiveTrialSchema.optional(),
-  trialSpent: z.boolean().optional(),
-});
-const EndBody = z
-  .object({
-    reason: z
-      .string()
-      .min(1)
-      .max(64)
-      .regex(/^[\w.-]+$/u),
-  })
-  .strict();
-const TranscriptBody = z
-  .object({
-    segments: z
-      .array(
-        z
-          .object({
-            role: z.enum(["USER", "Q"]),
-            text: z.string().min(1).max(4_000),
-            at: z.number().int().min(0),
-            // B1: part of a turn handed to Q (the Q API's own contract);
-            // without it here every marked batch would be refused.
-            delegated: z.boolean().optional(),
-            // RC5 telemetry (the Q API's own contract).
-            runId: z.string().uuid().optional(),
-            handed: z.string().min(1).max(4_000).optional(),
-            audioStartAt: z.number().int().min(0).optional(),
-            audioEndAt: z.number().int().min(0).optional(),
-            diverged: z.boolean().optional(),
-            speechEndAt: z.number().int().min(0).optional(),
-          })
-          .strict(),
-      )
-      .min(1)
-      .max(12),
-    // The line's measured latencies ride with the transcript (the Q API's
-    // own contract). Live 2026-10-27: without them here every batch that
-    // carried them was refused, and those were the batches holding what
-    // the person had just said: their words never reached the record.
-    timings: z
-      .object({
-        firstAudioMs: z.number().int().min(0).max(120_000).optional(),
-        turnLatencyMs: z
-          .array(z.number().int().min(0).max(120_000))
-          .max(24)
-          .optional(),
-      })
-      .strict()
-      .optional(),
-  })
-  .strict();
-const TranscriptResult = z.object({ recorded: z.number().int().min(0) });
+const UsageResult = z.object(LiveUsageResultSchema.shape);
+const TranscriptResult = z.object(LiveTranscriptResultSchema.shape);
 const NoBody = z.object({}).strict();
-const CancelResult = z.object({ cancelled: z.boolean() });
+const CancelResult = z.object(LiveCancelResultSchema.shape);
 
 type Relay = {
   readonly path: (id: string, delegationId: string | null) => string | null;
@@ -187,13 +61,13 @@ type Relay = {
   readonly lineless?: boolean | undefined;
 };
 
-const Availability = z.object({ available: z.boolean() });
+const Availability = z.object(LiveAvailabilitySchema.shape);
 
 const base = "/v1/q/voice/live/sessions";
 const RELAYS: Readonly<Record<string, Relay>> = {
   open: {
     path: () => base,
-    body: OpenBody,
+    body: LiveOpenRequestSchema,
     result: OpenResult,
     lineless: true,
   },
@@ -208,7 +82,7 @@ const RELAYS: Readonly<Record<string, Relay>> = {
   },
   delegate: {
     path: (id) => `${base}/${id}/delegations`,
-    body: DelegateBody,
+    body: LiveDelegationRequestSchema,
     result: DelegateResult,
   },
   cancel: {
@@ -221,15 +95,15 @@ const RELAYS: Readonly<Record<string, Relay>> = {
   },
   usage: {
     path: (id) => `${base}/${id}/usage`,
-    body: UsageBody,
+    body: LiveUsageReportSchema,
     result: UsageResult,
   },
   transcript: {
     path: (id) => `${base}/${id}/transcript`,
-    body: TranscriptBody,
+    body: LiveTranscriptReportSchema,
     result: TranscriptResult,
   },
-  end: { path: (id) => `${base}/${id}/end`, body: EndBody, result: null },
+  end: { path: (id) => `${base}/${id}/end`, body: LiveEndSchema, result: null },
 };
 
 const problem = (status: number) =>
@@ -293,7 +167,8 @@ export async function relayLive(
   const delegation =
     params.delegationId === undefined
       ? null
-      : (DelegationId.safeParse(params.delegationId).data ?? undefined);
+      : (LiveDelegationIdSchema.safeParse(params.delegationId).data ??
+        undefined);
   if (delegation === undefined) return problem(404);
   const path = relay.path(id, delegation);
   if (path === null) return problem(404);
