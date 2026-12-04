@@ -1,6 +1,30 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 23 November 2026, 09:40 UTC (handover to the next account)
+## CURRENT — 4 December 2026, 12:45 UTC (integration lead, Claude)
+
+- Production `recovery/2026-09-12` = `59aae8c7a` on all four services (12:18 UTC, gate receipt PASS). Rollback point `5c7cda4ea`. Hosted migrations **321**, none pending (`20261231600600_communication_push_devices` applied before the deploy).
+- **In this release:**
+  - the spoken fast lane;
+  - the admin console exports (permission `exports.read`, ADMIN_PERMISSIONS v7);
+  - mobile phase 1 (server half): `ifConversationUnavailable`;
+  - mobile phase 2:
+    - q-api `POST /v1/q/arrival/briefing`;
+    - the voice-live contracts in `@capital-q/contracts`;
+    - api `POST/DELETE /v1/push/devices`;
+    - `docs/api/mobile-openapi.json`;
+  - the fix for company-analyst rendering failures (a stale, disputed fact's source line passed the 200-character prompt limit).
+- **Live checks:**
+  - arrival briefing as Savanna and Thames: 200, with all nine sources read (cold 4.2 s, warm 1.4 s); an extra body field gets 422;
+  - push devices: 201, the token is never returned, 204 on delete, 404 for another person's device;
+  - with no token, both new routes answer 401;
+  - routes `/home`, `/discover`, `/work` and `/settings` load at 200;
+  - a typed Q turn shows its first text at 2.7 s.
+- **Next release:**
+  - B12 `gateq-interview-plan` (54f7218f7; migration 600400 goes BEFORE the deploy);
+  - mobile-api-2 commit 4 (`b8382080a`, web becomes a thin caller of the q-api arrival briefing);
+  - the web half of mobile phase 1 (`mobile-api` `b6f035296`).
+
+## PREVIOUS — 23 November 2026, 09:40 UTC (handover to the next account)
 
 - Production `recovery/2026-09-12` = `ae65cb274` on all four services (22 Nov 11:46 UTC). Hosted migrations 319, none pending. Healthy as of 23 Nov 09:33 UTC. Integration has W5-C tests (`49c39446f`) not yet gated or deployed (tests only).
 - **Full handover: [`HANDOFF-2026-11-23.md`](HANDOFF-2026-11-23.md).**

@@ -1,5 +1,20 @@
 # Active tasks — authoritative cross-model board
 
+## Live board — 4 December 2026, 12:45 UTC (integration lead, Claude)
+
+- **Live:** `59aae8c7a` (see STATE.md).
+- **Next actions, in order:**
+  1. Merge B12 `origin/gateq-interview-plan` (54f7218f7, reviewed; its trigger rewrite matches the only earlier definition), and run its pgTAP in the gate. Apply `20261231600400` BEFORE the deploy. Then report the video-interview plan limits to the owner: free 3, founder_pro 10, launch 60, investor_pro 60, fund 200 a month.
+  2. Cherry-pick `b8382080a` (mobile-api-2 commit 4: web becomes a thin caller of the arrival briefing, since q-api is now live). Merge the web half of phase 1 from `mobile-api` (`b6f035296`).
+  3. Mobile next slices:
+     - FCM v1 and APNs senders (Node `fetch`/`crypto`/`http2`, no new dependency);
+     - Sign in with Apple in Supabase;
+     - move the remaining Next Q routes behind q-api (q-ask, q-navigate, q-choose, q-ui-acts, q-room, q-speech, q-stream relays).
+  4. Voice relay findings (worker, not fixed): the web relay drops `routing` from the open reply, and answers 502 when a delegation's `move` has `navigateTarget`. Each is a one-line fix in `live-relay-proxy.ts`.
+  5. `@capital-q/api-client` should become a runtime dependency of q-api.
+- **Owner items for mobile:** Apple Developer account, Google Play *organisation* account, Firebase project, app name and bundle ID, Sign in with Apple. FCM/APNs credential names are in `.env.example`.
+- **Still open:** sycophancy eval (needs the `ANTHROPIC_API_KEY` from a fresh session); cost-pass connection measurement; the keyword-routing audit items; rotate the exposed tokens (Supabase sbp, Railway, the older Supabase token, Kathryn's password).
+
 ## Live board — 23 November 2026, 09:40 UTC (handover)
 
 - Production `ae65cb274`; nothing in flight. The board is unchanged from 22 Nov below: nine owner questions, then the optional work. Read [`HANDOFF-2026-11-23.md`](HANDOFF-2026-11-23.md) §4–§5.

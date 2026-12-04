@@ -2334,3 +2334,15 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Owner asked for a seamless handover to the next account. Wrote `HANDOFF-2026-11-23.md` and pointed `START-HERE.md`, `STATE.md` and `ACTIVE-TASKS.md` at it.
 - Moved the lead's live-check drivers from session scratch into `scripts/handoff/live/browser/` (`health.sh`, `routes.mjs`, `q-turn.mjs`, `who.mjs`, `common.mjs`) and `railway/setvar.mjs`. Fictional accounts only, with secrets from the environment. `routes.mjs` (3 routes) and `health.sh` ran clean.
 - Production `ae65cb274` was healthy at every hourly check from 22 Nov 19:32 to 23 Nov 09:33 UTC: no errors, heartbeat fresh, 0 stuck runs.
+
+## 4 Dec 2026, 13:45 Lagos — integration lead (Claude)
+
+- Released `59aae8c7a` (gate PASS; migration 600600 applied first; live-verified, see STATE.md). Rollback `5c7cda4ea`.
+- **Gate a246d4bfb failed twice over. Fixes:**
+  - **Company Intelligence:** `knowledgeToFact` source lines could exceed `AuthorisedFactSchema.source` max 200, so company-analyst v38 rendering threw.
+    - `factSourceLabel` now always fits: context gives way first, while provenance and the stale and disputed warnings stay.
+    - The shared limit was left alone, because raising it would change every locked prompt hash.
+  - **Debt guard:** the spoken-lane lines moved out of the Q seam file. The mobile batch's growth in q-api/workers main, the contracts index and the data-rights inventory was moved into new modules.
+  - **q-api capability parity:** the arrival briefing is classed as a read by POST.
+- **Lesson:** workers should run `apps/api/test/debt-guard.test.ts` and `apps/q-api/test/route-capability-parity.test.ts` before handing back.
+
