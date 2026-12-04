@@ -1166,3 +1166,26 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - `/work`, `/home`, `/board`, `/discover` and `/relationships` load at 200.
   - Seven of the 14 web LOGIC items are now in the APIs.
   - **Debt noted:** the lane-stop SQL in the q-runtime port duplicates `apps/q-api/src/composition/work/store.ts` `stopLane`.
+- **439d1499f deployed 20:27 UTC on 4 Dec** (gate PASS 20:26:43Z; rollback point `669e1b979`; no migrations). Two earlier gate runs failed and were fixed: audit doc formatting, then a stale tenant-guard baseline entry for the removed lane-stop SQL.
+  - **Shipped:**
+    - the last seven web LOGIC items moved behind the APIs, so all 14 found by the audit are moved (page loaders not yet audited):
+      - q-api `GET /v1/q/search/palette`;
+      - app action `company.founder_background.me.save`;
+      - api `GET /v1/companies/:id/fundraising/export` and `GET /v1/admin/attribution/export`;
+      - app actions `gateway.open`, `gateway.policy.publish` and `gateway.interview_options.publish`;
+      - the `VISITOR_START` guest throttle on GateQ application start (visitor header read only from the private network, stored as a digest);
+    - FCM v1 and APNs senders, each disabled until all its credentials are set;
+    - the live voice relay passes `routing` and a move's `navigateTarget`;
+    - `GatewayNotFoundError` answers 404 instead of 500;
+    - the lane stop is deduplicated;
+    - `@capital-q/api-client` is a runtime dependency of q-api.
+  - **Live, using Savanna and the fictional Wardora founder (nothing written):**
+    - search palette: 200 (`NAMES`); 401 without a token;
+    - raise CSV: Wardora's own 200 with its header row; Savanna on Wardora 404;
+    - attribution CSV as Savanna: 404;
+    - founder background: Savanna on Wardora 404 with a valid body; 422 without a key;
+    - own gateway: a founder with no investor organisation 404; a smuggled organisation id 422;
+    - an unknown gateway: versions 404 (was 500); live interview options 404;
+    - `/home`, `/gateq`, `/discover`, `/relationships` and `/work` load at 200.
+  - **Not exercised live:** the visitor start limit (it would create applications), and real FCM/APNs sends (no credentials yet).
+  - **Account note:** `scripts/handoff/live/browser/who.mjs` `halyard` resolves to a founder whose email is on gmail.com, although it is marked fictional. It was not used; Wardora's fictional-domain founder was used instead.

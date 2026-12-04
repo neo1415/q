@@ -2350,3 +2350,9 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 
 - Released `9d70b3151` (mandate start-discover app action, relationship digests) and `669e1b979` (Q reply draft read, work report step app action). Both gated, deployed and live-checked as the fictional Savanna; nothing outward was sent. The evidence is in BASELINE-LEDGER.
 - Next: dedupe the lane-stop SQL, then the remaining seven LOGIC items in the audit.
+
+## 4 Dec 2026, 21:40 Lagos — integration lead (Claude)
+
+- Released `439d1499f`: two workers moved the last seven web LOGIC items behind the APIs, plus FCM/APNs senders, voice relay fixes and the GateQ 404 fix. Gate PASS on the third run; deployed and live-checked with Savanna and the fictional Wardora founder, with nothing written. The evidence is in BASELINE-LEDGER.
+- Note: the `halyard` live account helper resolves to a gmail.com founder; use fictional-domain founders for live checks.
+- Next: audit the page loaders.

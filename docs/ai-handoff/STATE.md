@@ -1,6 +1,12 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 4 December 2026, 18:50 UTC (integration lead, Claude)
+## CURRENT — 4 December 2026, 20:40 UTC (integration lead, Claude)
+
+- Production = `439d1499f` (20:27 UTC); rollback point `669e1b979`. Hosted migrations 322, none pending.
+- All 14 web LOGIC items from the audit are now behind the APIs. Also added: FCM/APNs senders (off until their credentials are set), the voice relay fixes, and GateQ not-found now answering 404 instead of 500. Live checks are in BASELINE-LEDGER.
+- Next: audit the page loaders, then Sign in with Apple once the owner has the Apple account.
+
+## PREVIOUS — 4 December 2026, 18:50 UTC (integration lead, Claude)
 
 - Production = `669e1b979` (18:31 UTC); rollback point `9d70b3151`. Hosted migrations 322, none pending.
 - Added: the Q reply draft read (q-api) and the work report step as app action `q.work.report.step` (api). Seven of the 14 web LOGIC items are now in the APIs; live checks are in BASELINE-LEDGER.

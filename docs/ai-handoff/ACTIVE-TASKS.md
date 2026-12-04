@@ -1,19 +1,19 @@
 # Active tasks — authoritative cross-model board
 
-## Live board — 4 December 2026, 18:50 UTC (integration lead, Claude)
+## Live board — 4 December 2026, 20:40 UTC (integration lead, Claude)
 
-- **Live:** `669e1b979` (see STATE.md). Seven of the 14 web LOGIC items have moved into the APIs (audit `audits/2026-12-04-web-logic-to-api.md`).
+- **Live:** `439d1499f` (see STATE.md). All 14 web LOGIC items from the audit are behind the APIs (`audits/2026-12-04-web-logic-to-api.md`); page loaders are not audited yet.
 - **Next actions, in order:**
   1. DONE, live in `9351323a5`: merge B12 `origin/gateq-interview-plan` (54f7218f7, reviewed; its trigger rewrite matches the only earlier definition), and run its pgTAP in the gate. Apply `20261231600400` BEFORE the deploy. Then report the video-interview plan limits to the owner: free 3, founder_pro 10, launch 60, investor_pro 60, fund 200 a month.
   2. DONE, live in `9351323a5`: cherry-pick `b8382080a` (mobile-api-2 commit 4: web becomes a thin caller of the arrival briefing, since q-api is now live). Merge the web half of phase 1 from `mobile-api` (`b6f035296`).
   3. Mobile next slices:
-     - FCM v1 and APNs senders (Node `fetch`/`crypto`/`http2`, no new dependency);
+     - DONE, live in `439d1499f`: FCM v1 and APNs senders (no new dependency), off until the owner sets their credentials;
      - Sign in with Apple in Supabase;
      - move the remaining Next Q routes behind q-api (q-ask, q-navigate, q-choose, q-ui-acts, q-room, q-speech, q-stream relays).
-  4. Voice relay findings (worker, not fixed): the web relay drops `routing` from the open reply, and answers 502 when a delegation's `move` has `navigateTarget`. Each is a one-line fix in `live-relay-proxy.ts`.
-  5. `@capital-q/api-client` should become a runtime dependency of q-api.
-  6. Remaining web LOGIC items: P3 search palette, founder background, GateQ open gateway, GateQ interview options read, GateQ visitor rate limit (in memory), capital CSV export, admin attribution CSV. Page loaders are not audited yet.
-  7. Debt: q-api `composition/work/store.ts` `stopLane` duplicates the lane-stop SQL in q-runtime `postgres-work-report-steps.ts`; make them share one function.
+  4. DONE, live in `439d1499f`: voice relay findings: the web relay drops `routing` from the open reply, and answers 502 when a delegation's `move` has `navigateTarget`. Each is a one-line fix in `live-relay-proxy.ts`.
+  5. DONE: `@capital-q/api-client` is a runtime dependency of q-api.
+  6. DONE, live in `439d1499f`: the remaining seven web LOGIC items. Next: audit the page loaders (server components that compose several reads).
+  7. DONE: the lane stop is one function (q-runtime port).
 - **Owner items for mobile:** Apple Developer account, Google Play _organisation_ account, Firebase project, app name and bundle ID, Sign in with Apple. FCM/APNs credential names are in `.env.example`.
 - **Still open:** sycophancy eval (needs the `ANTHROPIC_API_KEY` from a fresh session); cost-pass connection measurement; the keyword-routing audit items; rotate the exposed tokens (Supabase sbp, Railway, the older Supabase token, Kathryn's password).
 
