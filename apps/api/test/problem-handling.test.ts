@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 
 import { parseApiConfig } from "@capital-q/config/api";
 import { ContractValidationError } from "@capital-q/contracts";
+import { GatewayNotFoundError } from "@capital-q/gateq";
 
 import { createApp, type ApiSecurityDependencies } from "../src/app.js";
 
@@ -61,6 +62,10 @@ function buildTestApp(): FastifyInstance {
     });
   });
 
+  app.get("/__fixture/no-gateway", () => {
+    throw new GatewayNotFoundError();
+  });
+
   return app;
 }
 
@@ -89,6 +94,19 @@ describe("problem responses", () => {
 
     // No route internals, no framework HTML.
     expect(JSON.stringify(body)).not.toContain("does-not-exist");
+    await app.close();
+  });
+
+  it("answers a GateQ gateway that is missing or not theirs as 404, not 500", async () => {
+    const app = buildTestApp();
+    const response = await app.inject({
+      method: "GET",
+      url: "/__fixture/no-gateway",
+    });
+    expect(response.statusCode).toBe(404);
+    expect(response.json<Record<string, unknown>>()["code"]).toBe(
+      "RESOURCE_NOT_FOUND",
+    );
     await app.close();
   });
 

@@ -99,6 +99,7 @@ import {
   IntakeRefusedError,
   InterviewUnavailableError,
 } from "@capital-q/gateq-intake";
+import { GatewayNotFoundError } from "@capital-q/gateq";
 import {
   ClaimNotFoundError,
   ClaimRevisionConflictError,
@@ -452,7 +453,9 @@ function toProblem(
     error instanceof QCardNotFoundError ||
     error instanceof ProfileImageUploadNotFoundError ||
     // Not a party, no such thread or message: one answer (R34).
-    error instanceof ChatNotFoundError
+    error instanceof ChatNotFoundError ||
+    // GateQ: "no such gateway" and "not yours" are one answer.
+    error instanceof GatewayNotFoundError
   ) {
     return createProblemDetails({ code: "RESOURCE_NOT_FOUND", requestId });
   }
