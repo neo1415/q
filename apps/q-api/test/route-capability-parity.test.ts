@@ -178,6 +178,12 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
     DOWNLOAD,
   "api/http/company-material.ts GET `${base}${COMPANY_FOUNDER_SEGMENT}`":
     cap("tool.get_company"),
+  // Mobile page loaders (5 Dec 2026): the founders in one read, and the
+  // reader's own standing beside the profile; Q reads both with get_company.
+  "api/http/company-material.ts GET `${base}${COMPANY_FOUNDERS_SEGMENT}`":
+    cap("tool.get_company"),
+  "api/http/company-profile-viewer.ts GET `${COMPANIES_PATH}/:companyId${COMPANY_PROFILE_VIEWER_SEGMENT}`":
+    cap("tool.get_company"),
   // Investor promises (2026-10-07): each screen read is a Q tool too.
   "api/http/company-material.ts GET `${base}${COMPANY_ASSUMPTIONS_SEGMENT}`":
     cap("tool.company_assumptions"),

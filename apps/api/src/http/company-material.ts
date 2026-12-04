@@ -12,6 +12,9 @@ import {
   COMPANY_DECK_OPEN_SEGMENT,
   COMPANY_DECK_SEGMENT,
   COMPANY_FOUNDER_SEGMENT,
+  COMPANY_FOUNDERS_LIMIT,
+  COMPANY_FOUNDERS_SEGMENT,
+  CompanyFounderListDtoSchema,
   COMPANY_QUESTIONS_SEGMENT,
   COMPANY_REQUESTS_SEGMENT,
   CompanyDeckViewSchema,
@@ -57,6 +60,7 @@ import {
  *   GET /v1/companies/:companyId/deck                              the deck and Q's sections
  *   GET /v1/companies/:companyId/deck/open                         the deck, inline
  *   GET /v1/companies/:companyId/founders/:position                a founder as a person
+ *   GET /v1/companies/:companyId/founders                          the first founders, in one read
  *   GET /v1/companies/:companyId/requests                          the founder's requests inbox
  *   GET /v1/companies/:companyId/questions                         an investor's own questions
  *   GET /v1/data-room/documents/:documentId/access                 who can see one document
@@ -76,6 +80,14 @@ export type CompanyMaterialRoutesDependencies = ActorContextDependencies & {
         companyId: string,
         position: number,
       ) => Promise<FounderPersonDto | null>)
+    | undefined;
+  /** The first `limit` founders the reader may open; null: the company is not theirs to see. */
+  readonly founderPeople?:
+    | ((
+        actor: ActorContext,
+        companyId: string,
+        limit: number,
+      ) => Promise<FounderPersonDto[] | null>)
     | undefined;
   /** Founder documents (2026-10-08). Absent: those reads do not register. */
   readonly founderRequests?:
@@ -293,6 +305,26 @@ export function registerCompanyMaterialRoutes(
         if (person === null) throw new DocumentNotFoundError();
         void reply.header("Cache-Control", "no-store");
         return FounderPersonDtoSchema.parse(person);
+      },
+    );
+  }
+
+  // Mobile page loaders (5 Dec 2026): the Team tab's founders in one read,
+  // where the page asked position by position; the same rule as above.
+  const founderPeople = dependencies.founderPeople;
+  if (founderPeople !== undefined) {
+    app.get(
+      `${base}${COMPANY_FOUNDERS_SEGMENT}`,
+      { onRequest: withContext },
+      async (request, reply) => {
+        const items = await founderPeople(
+          getActorContext(request),
+          uuidParam(request, "companyId"),
+          COMPANY_FOUNDERS_LIMIT,
+        );
+        if (items === null) throw new DocumentNotFoundError();
+        void reply.header("Cache-Control", "no-store");
+        return CompanyFounderListDtoSchema.parse({ items });
       },
     );
   }

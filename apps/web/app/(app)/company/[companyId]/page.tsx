@@ -1,31 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
 
 import {
   getCompanyAssumptions,
   getCompanyDataRoom,
   getCompanyDeck,
-  getCompanyFounder,
   getCompanyProfile,
-  getDiligence,
-  getOwnInterest,
-  getRelationshipWithCompany,
+  getCompanyProfileViewer,
   listClaimableCompanies,
-  listRelationshipMeetings,
-  listTaxonomyNodes,
+  listCompanyFounders,
 } from "@capital-q/api-client";
 import {
-  isMatchedRelationshipState,
-  RelationshipStateV2Schema,
-  type CompanyDeckView,
-  type DataRoomView,
+  COMPANY_FOUNDERS_LIMIT,
+  type CompanyProfileViewerDto,
+  type FounderPersonDto,
 } from "@capital-q/contracts";
 import { buttonClassName } from "@capital-q/ui/button";
 import { EmptyState } from "@capital-q/ui/states";
 
 import { PageContainer } from "@/components/app-shell/page-container";
-import type { QuestionsRoute } from "@/features/assumptions/assumptions-section";
 import {
   CompanyProfileView,
   profileTabOf,
@@ -63,6 +56,12 @@ export const dynamic = "force-dynamic";
  *
  * Back returns to Discover, where the feed controller restores the same
  * card from the position it persisted (doc 20 §146).
+ *
+ * Mobile page loaders (5 Dec 2026): the reader's own standing (interest,
+ * relationship, diligence titles, the questions route, calls, sector
+ * labels, arrival values) is the API's `GET .../profile/viewer`, read
+ * beside the profile; the founders' pages are one read. This page only
+ * words and lays out what it is given.
  */
 export default async function CompanyPage({
   params,
@@ -78,10 +77,13 @@ export default async function CompanyPage({
   const { companyId } = await params;
   const session = await apiSession();
 
-  const profile =
+  const [profile, standing] =
     session === null
-      ? null
-      : await getCompanyProfile(session, companyId).catch(() => null);
+      ? [null, null]
+      : await Promise.all([
+          getCompanyProfile(session, companyId).catch(() => null),
+          getCompanyProfileViewer(session, companyId).catch(() => null),
+        ]);
 
   if (profile === null && session !== null) {
     // F3 (2026-10-08): a founder with no organisation yet opening their own
@@ -139,45 +141,32 @@ export default async function CompanyPage({
   }
 
   const investor = profile.viewer === "INVESTOR";
-  const [interest, standing, sectorLabels] = await Promise.all([
-    investor
-      ? getOwnInterest(session, profile.companyId).catch(() => null)
-      : null,
-    investor
-      ? getRelationshipWithCompany(session, profile.companyId).catch(() => null)
-      : null,
-    // The industry vocabulary is reference data; the profile carries only
-    // node ids. Only the most specific of a lineage is named.
-    profile.overview === null || profile.overview.sectorNodeIds.length === 0
-      ? []
-      : listTaxonomyNodes(session, "industry", { status: "ACTIVE", limit: 100 })
-          .then((page) => {
-            const wanted = new Set(profile.overview?.sectorNodeIds ?? []);
-            const nodes = page.items.filter((node) => wanted.has(node.id));
-            const deepest = Math.max(...nodes.map((node) => node.depth));
-            return nodes
-              .filter((node) => node.depth === deepest)
-              .map((node) => node.displayName);
-          })
-          .catch(() => []),
-  ]);
-
-  // In diligence, what the company shared with this relationship, read
-  // through the diligence area's own authorisation (never inferred here).
-  const relationship = standing?.relationship ?? null;
-  const inDiligence =
-    relationship !== null &&
-    relationship.milestones.some((m) => m.state === "IN_DILIGENCE") &&
-    isMatchedRelationshipState(relationship.state);
-  const area = inDiligence
-    ? await getDiligence(session, relationship.relationshipId).catch(() => null)
-    : null;
-  const diligence = inDiligence
-    ? {
-        href: `/relationships/company/${encodeURIComponent(profile.companyId)}#diligence`,
-        titles: (area?.shares ?? []).map((share) => share.title),
-      }
-    : null;
+  // The API's viewer facts; an unreadable answer is "none known", as each
+  // of its parts is when the API could not read it.
+  const viewer: CompanyProfileViewerDto = standing ?? {
+    companyId: profile.companyId,
+    viewer: profile.viewer,
+    interest: null,
+    relationship: null,
+    connected: false,
+    met: false,
+    questionsRoute: { kind: "NOT_CONNECTED" },
+    diligence: null,
+    meetings: null,
+    sectorLabels: [],
+    arrival:
+      profile.viewer === "OWNER"
+        ? null
+        : { deckVersion: null, openDocuments: null },
+    unavailable: [],
+  };
+  const diligence =
+    viewer.diligence === null
+      ? null
+      : {
+          href: `/relationships/company/${encodeURIComponent(profile.companyId)}#diligence`,
+          titles: viewer.diligence.titles,
+        };
 
   // A founder viewing another company has only the Elevator; anyone else
   // opens on the overview, or the tab the URL names (A1).
@@ -198,41 +187,35 @@ export default async function CompanyPage({
       : null;
   // Q.07: the investor's assumptions to test, built by the API from what
   // this investor may see (confirmed readings only); never for others.
-  // The next-step ribbon needs the questions board, the data room and the
-  // reader's own calls at once: read side by side, each the API's own
-  // authorisation, each failing to "none".
-  const matched =
-    relationship !== null && isMatchedRelationshipState(relationship.state);
-  const [assumptions, dataRoom, meetings] = await Promise.all([
+  // Read beside the data room, each the API's own authorisation, each
+  // failing to "none".
+  const [assumptions, dataRoom] = await Promise.all([
     investor && profile.overview !== null
       ? getCompanyAssumptions(session, profile.companyId).catch(() => null)
       : null,
     profile.overview !== null
       ? getCompanyDataRoom(session, profile.companyId).catch(() => null)
       : null,
-    investor && matched
-      ? listRelationshipMeetings(session, relationship.relationshipId)
-          .then((list) => list.items)
-          .catch(() => null)
-      : null,
   ]);
   // The founders' own pages (identity checked or not), by position, for the
-  // Team tab: streamed, and only what each founder page allows this reader.
-  const founderCount =
-    profile.overview?.team.filter((member) => member.isFounder).length ?? 0;
-  const founders = Promise.all(
-    Array.from({ length: Math.min(founderCount, 6) }, (_, index) =>
-      getCompanyFounder(session, profile.companyId, index + 1).catch(
-        () => null,
-      ),
-    ),
+  // Team tab: one streamed read, and only what each founder page allows
+  // this reader.
+  const founderCount = Math.min(
+    profile.overview?.team.filter((member) => member.isFounder).length ?? 0,
+    COMPANY_FOUNDERS_LIMIT,
   );
-  const questionsRoute: QuestionsRoute =
-    relationship === null || !isMatchedRelationshipState(relationship.state)
-      ? { kind: "NOT_CONNECTED" }
-      : inDiligence
-        ? { kind: "DILIGENCE", relationshipId: relationship.relationshipId }
-        : { kind: "CHAT", relationshipId: relationship.relationshipId };
+  const founders: Promise<readonly (FounderPersonDto | null)[]> =
+    founderCount === 0
+      ? Promise.resolve([])
+      : listCompanyFounders(session, profile.companyId)
+          .then(({ items }) =>
+            Array.from(
+              { length: founderCount },
+              (_, index) =>
+                items.find((person) => person.position === index + 1) ?? null,
+            ),
+          )
+          .catch(() => []);
 
   return (
     <PageContainer className="flex flex-col gap-6">
@@ -332,63 +315,30 @@ export default async function CompanyPage({
         )}
         {/* W5.2: what is new here since the investor last looked. */}
         {profile.viewer === "OWNER" ? null : (
-          <Suspense fallback={null}>
-            <CompanyArrival
-              companyId={profile.companyId}
-              name={profile.canonicalName}
-              deck={deck}
-              dataRoom={dataRoom}
-            />
-          </Suspense>
+          <ArrivalFacts
+            page={`company:${profile.companyId}`}
+            facts={companyArrivalFacts(viewer.arrival, profile.canonicalName)}
+          />
         )}
         <CompanyProfileView
           translate={t}
           profile={profile}
           tab={tab}
-          interest={interest?.interest ?? null}
-          connected={isMatchedRelationshipState(
-            standing?.relationship?.state ?? "",
-          )}
-          sectorLabels={sectorLabels}
+          interest={viewer.interest}
+          connected={viewer.connected}
+          sectorLabels={viewer.sectorLabels}
           diligence={diligence}
           dataRoom={dataRoom}
           deck={deck}
           previewAsInvestor={query?.as === "investor"}
           assumptions={assumptions}
-          questionsRoute={questionsRoute}
-          meetings={meetings}
-          met={
-            relationship?.milestones.some((m) => m.state === "MEETING_HELD") ??
-            false
-          }
+          questionsRoute={viewer.questionsRoute}
+          meetings={viewer.meetings}
+          met={viewer.met}
           founders={founders}
-          relationshipState={
-            RelationshipStateV2Schema.safeParse(standing?.relationship?.state)
-              .data ?? null
-          }
+          relationshipState={viewer.relationship?.state ?? null}
         />
       </ProfileTabs>
     </PageContainer>
-  );
-}
-
-/** W5.2: the deck streams; its version is compared once it lands. */
-async function CompanyArrival({
-  companyId,
-  name,
-  deck,
-  dataRoom,
-}: {
-  readonly companyId: string;
-  readonly name: string;
-  readonly deck: Promise<CompanyDeckView | null> | null;
-  readonly dataRoom: DataRoomView | null;
-}) {
-  const read = deck === null ? null : await deck;
-  return (
-    <ArrivalFacts
-      page={`company:${companyId}`}
-      facts={companyArrivalFacts(read, dataRoom, name)}
-    />
   );
 }

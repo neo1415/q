@@ -1,6 +1,5 @@
 import type {
-  CompanyDeckView,
-  DataRoomView,
+  CompanyProfileViewerDto,
   RelationshipBrief,
   RelationshipStatusDto,
 } from "@capital-q/contracts";
@@ -90,18 +89,21 @@ export function relationshipArrivalFacts(
   return facts;
 }
 
-/** A company's page as an investor reads it: its deck and its room. */
+/**
+ * A company's page as an investor reads it: its deck and its room. The
+ * values are the API's (`GET /v1/companies/:companyId/profile/viewer`,
+ * `arrival`; null for the owner, whose own uploads are not news to them);
+ * only the words are the web's.
+ */
 export function companyArrivalFacts(
-  deck: CompanyDeckView | null,
-  dataRoom: DataRoomView | null,
+  arrival: CompanyProfileViewerDto["arrival"],
   name: string,
 ): ArrivalFact[] {
-  // The owner's own uploads are not news to the owner.
-  if (deck?.viewer === "OWNER" || dataRoom?.viewer === "OWNER") return [];
+  if (arrival === null) return [];
   return [
     {
       key: "deck-version",
-      value: deck === null ? null : (deck.deck?.versionNumber ?? 0),
+      value: arrival.deckVersion,
       news: "INCREASED",
       subject: name,
       line: "posted a new deck since you were last here.",
@@ -109,10 +111,7 @@ export function companyArrivalFacts(
     },
     {
       key: "data-room",
-      value:
-        dataRoom === null
-          ? null
-          : dataRoom.documents.filter((one) => one.access === "OPEN").length,
+      value: arrival.openDocuments,
       news: "INCREASED",
       subject: name,
       line: "added documents you can open in their data room since you were last here.",

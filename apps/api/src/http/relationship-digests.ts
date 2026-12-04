@@ -44,7 +44,7 @@ import {
  */
 
 /** A read of this app's own route refused or failed. */
-class OwnReadError extends Error {
+export class OwnReadError extends Error {
   readonly status: number;
   readonly body: string;
   readonly contentType: string | undefined;
@@ -60,7 +60,7 @@ class OwnReadError extends Error {
 /** Only the caller's own credentials and selection are carried in. */
 const CARRIED = ["authorization", "x-organisation-id"] as const;
 
-function ownReader(app: FastifyInstance, request: FastifyRequest) {
+export function ownReader(app: FastifyInstance, request: FastifyRequest) {
   const headers: Record<string, string> = {};
   for (const name of CARRIED) {
     const value = request.headers[name];

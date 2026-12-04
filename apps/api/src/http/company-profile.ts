@@ -49,6 +49,7 @@ import {
   type RaiseSharing,
 } from "../pitch-claims.js";
 import type { CompanyNetworkViewPort } from "./companies.js";
+import { registerCompanyProfileViewerRoute } from "./company-profile-viewer.js";
 
 /**
  * A company's profile from Discover (founder request 2026-10-02).
@@ -574,4 +575,15 @@ export function registerCompanyProfileRoutes(
       return CompanyProfileDeckDownloadDtoSchema.parse(link);
     },
   );
+
+  // Mobile page loaders (5 Dec 2026): the reader's own standing, beside
+  // the profile, on the same company read and the same role decision.
+  registerCompanyProfileViewerRoute(app, {
+    withContext,
+    companyIdOf: companyIdParam,
+    companyFor,
+    viewerOf,
+    idOf: (company) => company.id,
+    sectorNodeIds: profile.sectorNodeIds,
+  });
 }

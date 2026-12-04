@@ -366,5 +366,62 @@ export function createProfileMaterial(dependencies: {
     });
   };
 
-  return { dataRoom, companyDeck, founderPerson, founderRequests };
+  /**
+   * The Team tab's founders in one read (mobile page loaders, 5 Dec 2026):
+   * the same rule and projection as `founderPerson`, with the company, the
+   * pitch rule and the data room asked once instead of once per position.
+   */
+  const founderPeople = async (
+    actor: ActorContext,
+    companyId: string,
+    limit: number,
+  ): Promise<FounderPersonDto[] | null> => {
+    const company = await reads.company(companyId);
+    if (company === null) return null;
+    const owner = company.organisationId === actor.organisationId;
+    if (
+      !owner &&
+      !(await dependencies
+        .investorMayFind(actor, company.id)
+        .catch(() => false))
+    )
+      return null;
+    const [sources, room] = await Promise.all([
+      founders.foundersUpTo({
+        tenantId: company.tenantId,
+        companyId: company.id,
+        count: limit,
+      }),
+      owner ? null : dataRoom.view(actor, company.id).catch(() => null),
+    ]);
+    const open = new Set(
+      room?.viewer === "INVESTOR"
+        ? room.documents
+            .filter((document) => document.access === "OPEN")
+            .map((document) => document.documentId)
+        : [],
+    );
+    const today = new Date();
+    return sources.flatMap(({ position, source }) =>
+      source === null
+        ? []
+        : [
+            projectFounderPerson(source, {
+              companyId: company.id,
+              companyName: company.name,
+              position,
+              openDocumentIds: open,
+              today,
+            }),
+          ],
+    );
+  };
+
+  return {
+    dataRoom,
+    companyDeck,
+    founderPerson,
+    founderPeople,
+    founderRequests,
+  };
 }

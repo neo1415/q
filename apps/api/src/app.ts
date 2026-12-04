@@ -399,6 +399,7 @@ export type ApiModules = {
   readonly dataRoom?: DataRoomService | undefined;
   readonly companyDeck?: CompanyDeckService | undefined;
   readonly founderPerson?: CompanyMaterialRoutesDependencies["founderPerson"];
+  readonly founderPeople?: CompanyMaterialRoutesDependencies["founderPeople"];
   /** Founder documents (2026-10-08): requests inbox, access editor, answers. */
   readonly founderRequests?: FounderRequestsService | undefined;
   /** Post-meeting outcomes (2026-10-02). Absent: those routes do not register. */
@@ -1130,6 +1131,7 @@ export function createApp(
       dataRoom: modules.dataRoom,
       companyDeck: modules.companyDeck,
       founderPerson: modules.founderPerson,
+      founderPeople: modules.founderPeople,
       founderRequests: modules.founderRequests,
     });
   }

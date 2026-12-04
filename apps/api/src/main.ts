@@ -3141,6 +3141,7 @@ const { app, logger } = createApp(config, security, {
   dataRoom: profileMaterial.dataRoom,
   companyDeck: profileMaterial.companyDeck,
   founderPerson: profileMaterial.founderPerson,
+  founderPeople: profileMaterial.founderPeople,
   founderRequests: profileMaterial.founderRequests,
   // BILLING block (ADR 0034)
   billing: {

@@ -24,6 +24,8 @@
 
 export * from "./common/index.js";
 export * from "./http/index.js";
+// Its own barrel line: http/index.ts is at its line baseline.
+export * from "./http/company-profile-viewer.js";
 export * from "./messaging/index.js";
 export * from "./evidence/index.js";
 export * from "./events/index.js";

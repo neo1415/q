@@ -313,19 +313,17 @@ describe("W5.2 page facts", () => {
   });
 
   it("the company's owner gets no arrival news about their own uploads", () => {
-    expect(
-      companyArrivalFacts(
-        {
-          viewer: "OWNER",
-          companyId: "c",
-          deck: null,
-          extraction: null,
-          coaching: null,
-        },
-        null,
-        "Mine",
-      ),
-    ).toEqual([]);
+    // The API answers `arrival: null` for the owner.
+    expect(companyArrivalFacts(null, "Mine")).toEqual([]);
+  });
+
+  it("an investor's company page compares the API's values; unread stays unknown", () => {
+    const facts = companyArrivalFacts(
+      { deckVersion: 3, openDocuments: null },
+      "Brightwell",
+    );
+    expect(facts.find((one) => one.key === "deck-version")?.value).toBe(3);
+    expect(facts.find((one) => one.key === "data-room")?.value).toBeNull();
   });
 });
 

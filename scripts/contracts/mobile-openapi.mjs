@@ -276,6 +276,38 @@ function operations(c) {
         200: ["CompanyProfile", "CompanyProfileDtoSchema", "The profile."],
       },
     },
+    {
+      service: "api",
+      method: "get",
+      path: `${need(c, "COMPANIES_PATH")}/:companyId${need(c, "COMPANY_PROFILE_VIEWER_SEGMENT")}`,
+      operationId: "getCompanyProfileViewer",
+      summary:
+        "The reader's own standing with a company, beside its profile: own interest, the relationship, where questions go, diligence titles, calls, sector labels and arrival values. Not-found exactly where the profile is; an unreadable part is named in `unavailable`.",
+      parameters: [companyId],
+      responses: {
+        200: [
+          "CompanyProfileViewer",
+          "CompanyProfileViewerDtoSchema",
+          "The viewer facts.",
+        ],
+      },
+    },
+    {
+      service: "api",
+      method: "get",
+      path: `${need(c, "COMPANIES_PATH")}/:companyId${need(c, "COMPANY_FOUNDERS_SEGMENT")}`,
+      operationId: "listCompanyFounders",
+      summary:
+        "The company's first founders as people (the profile's Team tab), only those the reader may open, each with its position.",
+      parameters: [companyId],
+      responses: {
+        200: [
+          "CompanyFounderList",
+          "CompanyFounderListDtoSchema",
+          "The founders.",
+        ],
+      },
+    },
     // ---- api: relationships and interest -------------------------------
     {
       service: "api",
