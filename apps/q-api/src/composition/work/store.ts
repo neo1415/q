@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { DatabaseExecutor } from "@capital-q/database";
+import { createPostgresWorkReportSteps } from "@capital-q/q-runtime";
 import type {
   DelegationRef,
   LanePatch,
@@ -84,6 +85,7 @@ const LANE_COLUMNS = (sql: DatabaseExecutor) => sql`
   report_at, meeting_id, replies_sent, observed_fingerprint, last_step, updated_at`;
 
 export function createPostgresWorkStore(sql: DatabaseExecutor) {
+  const laneSteps = createPostgresWorkReportSteps(sql);
   const delegation = async (id: string): Promise<DelegationRow | null> => {
     const rows = await sql<DelegationRow[]>`
       select * from q_runtime.delegations where id = ${id}`;
@@ -356,14 +358,8 @@ export function createPostgresWorkStore(sql: DatabaseExecutor) {
              and stage not in ('DECLINED', 'DONE', 'STOPPED', 'FAILED')`;
         return true;
       }
-      const rows = await sql<{ id: string }[]>`
-        update q_runtime.delegation_lanes
-           set stage = 'STOPPED', last_step = 'You stopped this one.', needs = null,
-               updated_at = clock_timestamp()
-         where id = ${laneId} and delegation_id = ${delegationId}
-           and stage not in ('DECLINED', 'DONE', 'STOPPED', 'FAILED')
-        returning id`;
-      return rows.length > 0;
+      // One lane-stop for the work page and the mobile report step.
+      return laneSteps.stopLane(owner, delegationId, laneId);
     },
 
     /** The person's word on one lane, for the engine to read next tick. */
