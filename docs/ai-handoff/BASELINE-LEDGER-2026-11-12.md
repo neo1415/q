@@ -1138,3 +1138,11 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - `prepared`: her own run 200; Thames's run 404; malformed id 422;
     - `/home` and `/work` load at 200.
   - **Next LOGIC, in priority order:** Q room cards (`q/room/room-actions.ts`); activate the draft mandate (needs an app action); relationship digests; reply drafts (needs a design decision); work reports.
+- **3a5e63d0c deployed 16:18 UTC on 4 Dec** (gate PASS 16:18:00Z; rollback point `2076962df`; no migrations).
+  - **Shipped:** the Q room cards move into q-api as `GET /v1/q/room/cards/:object/:id?title=` (composition in `@capital-q/q-core/room`); the web is now a thin caller.
+  - **Live as Savanna:**
+    - company profile (Halyard): 200 in 2.3 s;
+    - thesis: 200 — her own thesis whatever the id, as the web always read it;
+    - data room (Halyard): 200, empty, because nothing is shared with her;
+    - an unknown GateQ application: 404 with fixed wording;
+    - no token: 401; an unknown kind: 422.
