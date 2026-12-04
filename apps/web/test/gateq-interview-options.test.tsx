@@ -74,11 +74,11 @@ describe("B12: the gateway's interview options", () => {
       />,
     );
     expect(
-      (
-        screen.getByRole("checkbox", {
+      screen
+        .getByRole("checkbox", {
           name: /Face to face/,
-        }) as HTMLInputElement
-      ).matches(":disabled"),
+        })
+        .matches(":disabled"),
     ).toBe(true);
     expect(
       screen.queryByRole("button", { name: /Save interview options/ }),
