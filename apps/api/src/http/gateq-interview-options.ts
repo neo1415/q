@@ -5,7 +5,6 @@ import {
   GATEQ_APPLY_INTERVIEW_MODES_PATH,
   GATEQ_GATEWAY_INTERVIEW_OPTIONS_PATH,
   GatewayInterviewOptionsDtoSchema,
-  GatewayInterviewOptionsRequestSchema,
   GateqInterviewModesDtoSchema,
   parseContract,
   PROBLEM_CONTENT_TYPE,
@@ -27,6 +26,7 @@ import {
   FEATURE_VIDEO_INTERVIEWS,
   type EntitlementService,
 } from "@capital-q/billing";
+import type { GateqInterviewOptionsPort } from "@capital-q/app-actions";
 import type { ActorContext } from "@capital-q/security";
 
 import {
@@ -38,8 +38,9 @@ import {
 /**
  * B12 (directive 2026-11-13 §5): plan-based interview availability.
  *
- * The studio's route sets which interview options a draft version permits
- * and shows the organisation's plan for paid video interviews. Authority
+ * The studio reads which interview options a draft version permits and
+ * the organisation's plan for paid video interviews; it changes them
+ * through the generated app action route (same path, PUT). Authority
  * is GateQ's own: the gateway's owning organisation, read from its row,
  * with investor.gateway.view to read and investor.gateway.edit to change
  * (admins; members read only). Another organisation's gateway, or a
@@ -66,7 +67,7 @@ export type GateqInterviewModesRoutesDependencies = {
 function problem(
   request: FastifyRequest,
   reply: FastifyReply,
-  code: "RESOURCE_NOT_FOUND" | "RESOURCE_CONFLICT",
+  code: "RESOURCE_NOT_FOUND",
   detail: string,
 ) {
   const body = createProblemDetails({ code, requestId: request.id, detail });
@@ -98,13 +99,13 @@ const idsOf = (
   };
 };
 
-export function registerGateqInterviewOptionsRoutes(
-  app: FastifyInstance,
-  dependencies: GateqInterviewOptionsRoutesDependencies,
-): void {
-  const withContext = requireActorContextHook(dependencies);
-  const { gateq, entitlements } = dependencies;
+type OptionsDependencies = Pick<
+  GateqInterviewOptionsRoutesDependencies,
+  "gateq" | "entitlements"
+>;
 
+/** The options as the studio reads them, with the plan standing. */
+function optionsReader({ gateq, entitlements }: OptionsDependencies) {
   /** The gateway organisation's video interview standing, or null. */
   const videoPlan = async (
     actor: ActorContext,
@@ -125,7 +126,7 @@ export function registerGateqInterviewOptionsRoutes(
     }
   };
 
-  const answer = async (
+  return async (
     actor: ActorContext,
     ids: { gatewayId: GatewayId; versionId: GatewayVersionId },
   ) => {
@@ -137,6 +138,47 @@ export function registerGateqInterviewOptionsRoutes(
       videoPlan: await videoPlan(actor, read.gateway.organisationId),
     });
   };
+}
+
+/**
+ * ADR 0040: the studio's change is the declared app action
+ * `gateway.interview_options.set` (its route is generated); this is the
+ * service it runs. GateQ authorises on the gateway's row, as for a read.
+ */
+export function gateqInterviewOptionsPort(
+  dependencies: OptionsDependencies,
+): GateqInterviewOptionsPort {
+  const answer = optionsReader(dependencies);
+  return {
+    set: async ({ actor, gatewayId, versionId, options }) => {
+      const ids = {
+        gatewayId: gatewayId as GatewayId,
+        versionId: versionId as GatewayVersionId,
+      };
+      try {
+        await dependencies.gateq.setInterviewOptions({
+          actor,
+          ...ids,
+          options,
+        });
+        return { ok: true, value: await answer(actor, ids) };
+      } catch (error: unknown) {
+        if (error instanceof GatewayNotFoundError)
+          return { ok: false, reason: "NOT_FOUND" };
+        if (error instanceof GatewayVersionNotDraftError)
+          return { ok: false, reason: "NOT_DRAFT" };
+        throw error;
+      }
+    },
+  };
+}
+
+export function registerGateqInterviewOptionsRoutes(
+  app: FastifyInstance,
+  dependencies: GateqInterviewOptionsRoutesDependencies,
+): void {
+  const withContext = requireActorContextHook(dependencies);
+  const answer = optionsReader(dependencies);
 
   const refused = (
     error: unknown,
@@ -145,13 +187,6 @@ export function registerGateqInterviewOptionsRoutes(
   ) => {
     if (error instanceof GatewayNotFoundError)
       return problem(request, reply, "RESOURCE_NOT_FOUND", "No such gateway.");
-    if (error instanceof GatewayVersionNotDraftError)
-      return problem(
-        request,
-        reply,
-        "RESOURCE_CONFLICT",
-        "Only a draft's interview options can be changed. Start a new draft to change them.",
-      );
     throw error;
   };
 
@@ -161,28 +196,6 @@ export function registerGateqInterviewOptionsRoutes(
     async (request, reply) => {
       try {
         const dto = await answer(getActorContext(request), idsOf(request));
-        void reply.header("Cache-Control", "no-store");
-        return dto;
-      } catch (error: unknown) {
-        return refused(error, request, reply);
-      }
-    },
-  );
-
-  app.put(
-    GATEQ_GATEWAY_INTERVIEW_OPTIONS_PATH,
-    { onRequest: withContext },
-    async (request, reply) => {
-      const options = parseContract(
-        GatewayInterviewOptionsRequestSchema,
-        request.body,
-        "The interview options are not valid.",
-      );
-      const actor = getActorContext(request);
-      const ids = idsOf(request);
-      try {
-        await gateq.setInterviewOptions({ actor, ...ids, options });
-        const dto = await answer(actor, ids);
         void reply.header("Cache-Control", "no-store");
         return dto;
       } catch (error: unknown) {

@@ -153,6 +153,7 @@ import {
   type GateqVideoRoutesDependencies,
 } from "./http/gateq-video.js";
 import {
+  gateqInterviewOptionsPort,
   registerGateqInterviewModesRoutes,
   registerGateqInterviewOptionsRoutes,
   type GateqInterviewModesRoutesDependencies,
@@ -950,6 +951,15 @@ export function createApp(
       ...(modules.gateqGatewayAdmin === undefined
         ? {}
         : { gateqGatewayAdmin: modules.gateqGatewayAdmin }),
+      // B12: a draft's interview options (GateQ authorises on its row).
+      ...(modules.gateq === undefined
+        ? {}
+        : {
+            gateqInterviewOptions: gateqInterviewOptionsPort({
+              gateq: modules.gateq,
+              entitlements: modules.billing?.entitlements,
+            }),
+          }),
       ...(modules.companyClaims === undefined
         ? {}
         : { companyClaims: modules.companyClaims }),

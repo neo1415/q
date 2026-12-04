@@ -284,6 +284,13 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "api/http/gateq-voice.ts POST GATEQ_APPLY_VOICE_END_PATH": PUBLIC,
   "api/http/gateq-voice.ts POST `${GATEQ_VOICE_BRIDGE_PATH}/chat/completions`":
     WEBHOOK,
+  // B12: the applicant's interview modes, by the same guest credential.
+  "api/http/gateq-interview-options.ts GET GATEQ_APPLY_INTERVIEW_MODES_PATH":
+    PUBLIC,
+  // B12: a draft's interview options, read on the Gateway page, where Q
+  // offers it; the change is the app action gateway.interview_options.set.
+  "api/http/gateq-interview-options.ts GET GATEQ_GATEWAY_INTERVIEW_OPTIONS_PATH":
+    cap("offer.gateway_mandate"),
   ...Object.fromEntries(
     [
       "POST GATEQ_GATEWAYS_PATH",

@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   GATEQ_EMBED_ORIGINS_MAX,
   GATEQ_GATEWAY_APPEARANCE_PATH,
+  GATEQ_GATEWAY_INTERVIEW_OPTIONS_PATH,
   GATEQ_GATEWAY_BRAND_SUGGESTION_PATH,
   GATEQ_GATEWAY_POLICY_EXTRACTIONS_PATH,
   GATEQ_GATEWAY_STATUS_PATH,
@@ -11,12 +12,16 @@ import {
   GatewayBrandSuggestionDtoSchema,
   GatewayBrandSuggestionRequestSchema,
   GatewayDtoSchema,
+  GatewayInterviewOptionsDtoSchema,
+  GatewayInterviewOptionsRequestSchema,
   GatewayStatusRequestSchema,
   normaliseEmbedOrigin,
   PolicyExtractionDtoSchema,
   PolicyExtractionRequestSchema,
   UuidSchema,
   type GatewayBrandSuggestionDto,
+  type GatewayInterviewOptions,
+  type GatewayInterviewOptionsDto,
   type PolicyExtractionDto,
   type QSubjectRef,
 } from "@capital-q/contracts";
@@ -530,9 +535,102 @@ const SET_STATUS = defineAppAction<
   },
 });
 
+// ---------------------------------------------------------------------------
+// B12 (directive 2026-11-13 §5): how applicants may do a draft version's
+// interview (typing, voice, video). Who may change it is GateQ's own
+// authorise step on the gateway's row (investor.gateway.edit, admins; a
+// DRAFT version only), whoever calls. It changes nothing applicants see
+// until the version is published, and paid video then draws on the
+// organisation's plan, so it is classed with the gateway's other settings:
+// the studio's Save press is the approval; Q offers the Gateway page.
+// ---------------------------------------------------------------------------
+
+/** Refused: not their gateway or version (one 404), or not a draft. */
+export type GateqInterviewOptionsResult =
+  | { readonly ok: true; readonly value: GatewayInterviewOptionsDto }
+  | { readonly ok: false; readonly reason: "NOT_FOUND" | "NOT_DRAFT" };
+
+export type GateqInterviewOptionsPort = {
+  readonly set: (command: {
+    readonly actor: ActorContext;
+    readonly gatewayId: string;
+    readonly versionId: string;
+    readonly options: GatewayInterviewOptions;
+  }) => Promise<GateqInterviewOptionsResult>;
+};
+
+const InterviewOptions = z
+  .object({
+    gatewayId: UuidSchema,
+    versionId: UuidSchema,
+    input: GatewayInterviewOptionsRequestSchema,
+  })
+  .strict();
+
+const WAYS: Readonly<Record<GatewayInterviewOptions["defaultMode"], string>> = {
+  TEXT: "typing",
+  VOICE: "voice",
+  VIDEO: "video",
+};
+
+const SET_INTERVIEW_OPTIONS = defineAppAction<
+  z.infer<typeof InterviewOptions>,
+  GateqInterviewOptionsResult
+>({
+  name: "gateway.interview_options.set",
+  short: "set gateway interview options",
+  area: "gateway",
+  classification: "CONSEQUENTIAL",
+  does: "Sets which ways applicants may do their GateQ interview (typing, voice, video) and the first one offered, on a draft version of their gateway.",
+  input: InterviewOptions,
+  output: z.custom<GateqInterviewOptionsResult>(),
+  authorize: serviceDecides,
+  run: (ports, context, input) =>
+    (ports.gateqInterviewOptions ?? portMissing("gateqInterviewOptions")).set({
+      actor: context.actor,
+      gatewayId: input.gatewayId,
+      versionId: input.versionId,
+      options: input.input,
+    }),
+  targets: () => [],
+  card: (input) => ({
+    summary: "Set how applicants may be interviewed",
+    preview: `${input.input.permitted.map((mode) => WAYS[mode]).join(", ")}; ${WAYS[input.input.defaultMode]} first.`,
+  }),
+  done: (out) =>
+    out.ok
+      ? "Your draft's interview options are saved."
+      : out.reason === "NOT_DRAFT"
+        ? "Only a draft's interview options can be changed."
+        : NOT_THEIRS,
+  succeeded: (out) => out.ok,
+  http: {
+    method: "PUT",
+    path: GATEQ_GATEWAY_INTERVIEW_OPTIONS_PATH,
+    fromRequest: (params, body) => ({
+      gatewayId: params["gatewayId"],
+      versionId: params["versionId"],
+      input: body,
+    }),
+    respond: (out) =>
+      out.ok ? GatewayInterviewOptionsDtoSchema.parse(out.value) : null,
+    problem: (out) =>
+      !out.ok && out.reason === "NOT_DRAFT"
+        ? {
+            code: "RESOURCE_CONFLICT",
+            detail:
+              "Only a draft's interview options can be changed. Start a new draft to change them.",
+          }
+        : null,
+    notFound: (out) => !out.ok && out.reason === "NOT_FOUND",
+  },
+  qCapability: "offer.gateway_mandate",
+});
+
 export const GATEQ_ACTIONS: readonly AnyAppAction[] = [
   READ_MANDATE,
   SET_APPEARANCE,
   SUGGEST_BRAND,
   SET_STATUS,
+  SET_INTERVIEW_OPTIONS,
 ];
