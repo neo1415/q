@@ -5,6 +5,7 @@ import type {
   WorkforceJobSummaryDto,
   WorkforceOverviewDto,
 } from "@capital-q/contracts";
+import { draftChain, HELD_WORDS } from "@capital-q/q-core/arrival";
 
 /**
  * Q's team on the Work page (founder brief J5, approved mockup
@@ -130,32 +131,8 @@ function nameOf(run: WorkforceAgentRunDto | undefined): string {
   return ROLE_NAMES[run.role];
 }
 
-export const HELD_WORDS: Readonly<Record<string, string>> = {
-  BELOW_BAR:
-    "Held after two tries: it still didn't reach your bar. Read it, send your own, or let it go.",
-  INTEGRITY: "It would have said something Capital Q can't stand behind.",
-  REVIEW_UNAVAILABLE:
-    "Q's reviewer couldn't check it, so it wasn't sent. Send it as it is, edit it, or ask Q to try again.",
-  WRITER_GAVE_UP: "It couldn't be written honestly from what you approved.",
-  CODE_CHECK: "A redraft broke a rule for this conversation.",
-  THREAD_MISMATCH:
-    "Held: it still didn't answer what they last asked or offered.",
-};
-
-/** The drafts behind one message, oldest first (draft 1, its redrafts). */
-export function draftChain(
-  drafts: readonly WorkforceDraftDto[],
-  last: WorkforceDraftDto,
-): readonly WorkforceDraftDto[] {
-  const byId = new Map(drafts.map((draft) => [draft.id, draft]));
-  const chain: WorkforceDraftDto[] = [last];
-  let at: WorkforceDraftDto | undefined = last;
-  while (at?.parentDraftId != null && chain.length < 8) {
-    at = byId.get(at.parentDraftId);
-    if (at !== undefined) chain.unshift(at);
-  }
-  return chain;
-}
+// One source with the arrival briefing the Q API assembles (mobile phase 2).
+export { draftChain, HELD_WORDS };
 
 /** The job's run log, oldest first. */
 export function jobLines(detail: WorkforceJobDetailDto): readonly JobLine[] {
