@@ -7,6 +7,8 @@ import {
   QRunReplyDraftSchema,
   qRoomCardPath,
   QRoomCardViewSchema,
+  QSearchPaletteResultSchema,
+  qSearchPalettePath,
   type QRoomObject,
 } from "@capital-q/contracts";
 
@@ -51,4 +53,18 @@ export function getRoomCard(
  */
 export function getQRunReplyDraft(session: ApiSession, runId: string) {
   return call(session, "GET", qRunReplyDraftPath(runId), QRunReplyDraftSchema);
+}
+
+/**
+ * The search palette for what the person typed (mobile, 4 Dec 2026): names
+ * among people they already see, network pitches, or a card by its whole
+ * @handle, read by the Q API as the person. A Q API session.
+ */
+export function getSearchPalette(session: ApiSession, text: string) {
+  return call(
+    session,
+    "GET",
+    qSearchPalettePath(text),
+    QSearchPaletteResultSchema,
+  );
 }

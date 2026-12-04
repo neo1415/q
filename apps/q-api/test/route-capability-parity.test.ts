@@ -896,6 +896,10 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "q-api/http/q-room-card.ts GET Q_ROOM_CARD_PATH": exempt(
     "the card Q brings into its own room, filled by code from page reads already classified here (profile, data room, deck, chat, work, readiness, GateQ inbox) under the person's token; Q already reads each through its own read tool",
   ),
+  // Mobile (2026-12-04): the search palette, from page reads as the person.
+  "q-api/http/q-search-palette.ts GET Q_SEARCH_PALETTE_PATH": exempt(
+    "the search palette (names among people the person already sees, a Q Card by its whole @handle, network videos), composed from reads already classified here under the person's token; the /search page is exempt the same way and Q links public Q Cards directly",
+  ),
   // Mobile phase 2: who the person acts as, the first read a phone makes.
   "q-api/http/q-me-context.ts GET Q_ME_CONTEXT_PATH": exempt(
     "the person's own acting context (their company, firm or none) and setup state, which every Q turn already resolves from the verified token before it answers; read here so a phone routes its first screen",

@@ -27,6 +27,10 @@ import {
   registerRoomCardRoutes,
   type RoomCardRead,
 } from "./http/q-room-card.js";
+import {
+  registerSearchPaletteRoutes,
+  type SearchPaletteRead,
+} from "./http/q-search-palette.js";
 import type { BriefingCommandReader } from "./composition/briefing-command.js";
 import type { MeetingHostRuntime } from "./composition/meeting-host-runtime.js";
 import type { RecallStatusWebhook } from "./composition/recall-bots.js";
@@ -264,6 +268,8 @@ export type QApiModules = {
   readonly meContext?: MeContextRead | undefined;
   /** Mobile phase 3: a Q room card (`GET /v1/q/room/cards/:object/:id`). */
   readonly roomCard?: RoomCardRead | undefined;
+  /** Mobile: the search palette (`GET /v1/q/search/palette`). */
+  readonly searchPalette?: SearchPaletteRead | undefined;
   readonly rehearsals?: RehearsalRoutesDependencies["rehearsals"] | undefined;
   /** Owner decision 35: Q's Tavus face in Google Meet (its bridge). */
   readonly meetingFace?: MeetingFaceService | undefined;
@@ -718,6 +724,15 @@ export function createApp(
       authenticator: security.authenticator,
       resolver: security.resolver,
       read: modules.roomCard,
+    });
+  }
+  // Mobile: the search palette, from the pages' own reads as the person.
+  if (modules.searchPalette !== undefined && security.resolver !== undefined) {
+    registerSearchPaletteRoutes(app, {
+      authenticator: security.authenticator,
+      resolver: security.resolver,
+      identity: security.identity,
+      read: modules.searchPalette,
     });
   }
   // Mobile phase 2: who the person acts as, the first read a phone makes.

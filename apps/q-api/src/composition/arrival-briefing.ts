@@ -48,6 +48,7 @@ import {
   ownContextReadsFor,
 } from "./me-context.js";
 import { createRoomCardReader } from "./room-cards.js";
+import { createSearchPaletteReader } from "./search-palette.js";
 
 /**
  * The arrival briefing, assembled by the Q API (mobile phase 2, owner
@@ -353,6 +354,8 @@ export function arrivalModulesFor(apiBaseUrl: string | undefined): {
     ReturnType<typeof createArrivalBriefingAssembler> | undefined;
   readonly meContext?: ReturnType<typeof createMeContextReader> | undefined;
   readonly roomCard?: ReturnType<typeof createRoomCardReader> | undefined;
+  readonly searchPalette?:
+    ReturnType<typeof createSearchPaletteReader> | undefined;
 } {
   return apiBaseUrl === undefined
     ? {}
@@ -360,5 +363,6 @@ export function arrivalModulesFor(apiBaseUrl: string | undefined): {
         arrivalBriefing: createArrivalBriefingAssembler(apiBaseUrl),
         meContext: createMeContextReader(apiBaseUrl),
         roomCard: createRoomCardReader(apiBaseUrl),
+        searchPalette: createSearchPaletteReader(apiBaseUrl),
       };
 }

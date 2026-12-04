@@ -1,35 +1,52 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("server-only", () => ({}));
+/**
+ * Search by name, among people already in view. The matching is the Q
+ * API's (q-core `readSearchPalette`; mobile 4 Dec 2026), tested there; the
+ * web keeps the word rule Explore shares, and its own words and links for
+ * each match. The palette action is a thin caller of
+ * `GET /v1/q/search/palette` under the person's own Q API session.
+ */
 
-const { context, discoverInvestors, ownRelationships } = vi.hoisted(() => ({
-  context: vi.fn<() => Promise<unknown>>(),
-  discoverInvestors: vi.fn<() => Promise<unknown>>(),
-  ownRelationships: vi.fn<() => Promise<unknown>>(),
-}));
+const COMPANY = "c1000000-0000-4000-8000-000000000001";
+const INVESTOR = "a1000000-0000-4000-8000-000000000001";
+const calls: { url: string; auth: string | null }[] = [];
+let answer: () => Response = () => Response.json({ kind: "EMPTY" });
+let signedIn = true;
 
 vi.mock("@/features/q/context", () => ({
-  resolveOwnContext: context,
-  apiSession: () => Promise.resolve({ token: "t" }),
-}));
-vi.mock("@capital-q/api-client", () => ({ discoverInvestors }));
-vi.mock("@/features/relationships/relationship-data", () => ({
-  ownRelationships,
+  qApiSession: vi.fn(() =>
+    Promise.resolve(
+      signedIn
+        ? {
+            baseUrl: "https://q-api.example.test",
+            accessToken: "tok",
+            fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+              calls.push({
+                url:
+                  typeof input === "string"
+                    ? input
+                    : input instanceof URL
+                      ? input.href
+                      : input.url,
+                auth: new Headers(init?.headers).get("authorization"),
+              });
+              return Promise.resolve(answer());
+            },
+          }
+        : null,
+    ),
+  ),
 }));
 
-const { matchesName, nameMatches } =
+const { matchesName, nameMatchOf } =
   await import("@/features/search/name-matches");
-
-const relationship = (id: string, name: string) => ({
-  relationshipId: `r-${id}`,
-  counterpart: { kind: "INVESTOR_ORGANISATION", id, name },
-  state: "CONNECTED",
-});
+const { searchPaletteAction } =
+  await import("@/features/search/search-actions");
 
 beforeEach(() => {
-  context.mockReset();
-  discoverInvestors.mockReset();
-  ownRelationships.mockReset();
+  calls.length = 0;
+  signedIn = true;
 });
 
 describe("search by name, among people already in view", () => {
@@ -38,34 +55,138 @@ describe("search by name, among people already in view", () => {
     expect(matchesName("Savanna Seed Partners", "lagoon")).toBe(false);
   });
 
-  it("for a founder: their relationships first, then Discover's investors, once each", async () => {
-    context.mockResolvedValue({ kind: "FOUNDER", companyId: "c1" });
-    ownRelationships.mockResolvedValue([relationship("i1", "Savanna Seed")]);
-    discoverInvestors.mockResolvedValue({
-      items: [
-        { investorOrganisationId: "i1", displayName: "Savanna Seed" },
-        { investorOrganisationId: "i2", displayName: "Savanna Angels" },
-      ],
+  it("words each match and links it where the person already sees it", () => {
+    expect(
+      nameMatchOf({
+        name: "Savanna Seed",
+        source: "RELATIONSHIP",
+        kind: "INVESTOR",
+        id: INVESTOR,
+        photoUrl: "https://cdn.test/i.jpg",
+      }),
+    ).toEqual({
+      name: "Savanna Seed",
+      detail: "Your relationship",
+      href: `/relationships/investor/${INVESTOR}`,
+      kind: "investor",
+      photoUrl: "https://cdn.test/i.jpg",
     });
-    const found = await nameMatches("savanna");
-    expect(found.map((match) => match.detail)).toEqual([
-      "Your relationship",
-      "In your Discover",
+    expect(
+      nameMatchOf({
+        name: "Ledgerfold",
+        source: "RELATIONSHIP",
+        kind: "COMPANY",
+        id: COMPANY,
+        photoUrl: null,
+      }),
+    ).toEqual({
+      name: "Ledgerfold",
+      detail: "Your relationship",
+      href: `/relationships/company/${COMPANY}`,
+      kind: "company",
+      companyId: COMPANY,
+    });
+    expect(
+      nameMatchOf({
+        name: "Savanna Angels",
+        source: "DISCOVER",
+        kind: "INVESTOR",
+        id: INVESTOR,
+        photoUrl: null,
+      }),
+    ).toMatchObject({
+      detail: "In your Discover",
+      href: `/investors/${INVESTOR}`,
+    });
+  });
+});
+
+describe("searchPaletteAction calls the Q API's palette", () => {
+  it("asks once under the person's own token and words the card from its fields", async () => {
+    answer = () =>
+      Response.json({
+        kind: "CARD",
+        card: {
+          handle: "ledgerfold",
+          name: "Ledgerfold",
+          subjectType: "COMPANY",
+          fields: [
+            {
+              key: "headquartersCity",
+              value: "Nairobi",
+              scope: "public_external",
+            },
+            {
+              key: "websiteUrl",
+              value: "https://www.ledgerfold.example/",
+              scope: "public_external",
+            },
+          ],
+          verified: ["ORGANISATION_VERIFIED"],
+          connect: { kind: "COMPANY", id: COMPANY },
+        },
+      });
+    const result = await searchPaletteAction("@Ledgerfold");
+    expect(calls).toEqual([
+      {
+        url: "https://q-api.example.test/v1/q/search/palette?q=%40Ledgerfold",
+        auth: "Bearer tok",
+      },
     ]);
-  });
-
-  it("for an investor: their relationships only; the feed is not read", async () => {
-    context.mockResolvedValue({
-      kind: "INVESTOR",
-      investorOrganisationId: "o1",
+    expect(result).toMatchObject({
+      kind: "CARD",
+      card: {
+        handle: "ledgerfold",
+        place: "Nairobi",
+        website: {
+          url: "https://www.ledgerfold.example/",
+          label: "ledgerfold.example",
+        },
+        verified: ["Organisation verified by Capital Q"],
+        connectHref: `/company/${COMPANY}`,
+      },
     });
-    ownRelationships.mockResolvedValue([]);
-    await nameMatches("ledgerfold");
-    expect(discoverInvestors).not.toHaveBeenCalled();
   });
 
-  it("finds nobody for someone with no side yet", async () => {
-    context.mockResolvedValue({ kind: "NONE" });
-    expect(await nameMatches("anyone")).toEqual([]);
+  it("maps names to the web's links, and passes videos on", async () => {
+    answer = () =>
+      Response.json({
+        kind: "NAMES",
+        query: "savanna",
+        people: [
+          {
+            name: "Savanna Angels",
+            source: "DISCOVER",
+            kind: "INVESTOR",
+            id: INVESTOR,
+            photoUrl: null,
+          },
+        ],
+        videos: [],
+      });
+    const result = await searchPaletteAction("savanna");
+    expect(result).toEqual({
+      kind: "NAMES",
+      query: "savanna",
+      people: [
+        {
+          name: "Savanna Angels",
+          detail: "In your Discover",
+          href: `/investors/${INVESTOR}`,
+          kind: "investor",
+          photoUrl: null,
+        },
+      ],
+      videos: [],
+    });
+  });
+
+  it("asks nothing for blank text; a failure or no session is ERROR", async () => {
+    expect(await searchPaletteAction("   ")).toEqual({ kind: "EMPTY" });
+    expect(calls).toEqual([]);
+    answer = () => new Response("down", { status: 503 });
+    expect(await searchPaletteAction("savanna")).toEqual({ kind: "ERROR" });
+    signedIn = false;
+    expect(await searchPaletteAction("savanna")).toEqual({ kind: "ERROR" });
   });
 });

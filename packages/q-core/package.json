@@ -36,6 +36,10 @@
     "./work": {
       "types": "./dist/work/public.d.ts",
       "default": "./dist/work/public.js"
+    },
+    "./search": {
+      "types": "./dist/search/public.d.ts",
+      "default": "./dist/search/public.js"
     }
   },
   "main": "./dist/index.js",

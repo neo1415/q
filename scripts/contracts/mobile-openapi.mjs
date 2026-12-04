@@ -511,6 +511,23 @@ function operations(c) {
         200: ["QRoomCardView", "QRoomCardViewSchema", "The card."],
       },
     },
+    // ---- q-api: the search palette ---------------------------------------
+    {
+      service: "q-api",
+      method: "get",
+      path: need(c, "Q_SEARCH_PALETTE_PATH"),
+      operationId: "getSearchPalette",
+      summary:
+        "Search as the person: names only among people they already see (their relationships and, for a founder, Discover's investors), a Q Card by its whole @handle in their audience, and network videos disclosure shows them. Codes and data; the client words them.",
+      query: ["QSearchPaletteQuery", "QSearchPaletteQuerySchema"],
+      responses: {
+        200: [
+          "QSearchPaletteResult",
+          "QSearchPaletteResultSchema",
+          "EMPTY, NAMES, CARD or NO_CARD.",
+        ],
+      },
+    },
   ];
 }
 

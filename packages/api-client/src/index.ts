@@ -202,6 +202,7 @@ export {
   getQRunPrepared,
   getQRunReplyDraft,
   getRoomCard,
+  getSearchPalette,
 } from "./me-context.js";
 
 export {
