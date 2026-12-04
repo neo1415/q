@@ -1408,6 +1408,8 @@ export * from "./me-context.js";
 export * from "./run-prepared.js";
 // Mobile: a reply Q drafted in a conversation, read without side effects.
 export * from "./run-reply-draft.js";
+// Mobile: a first-stage report's next step, sent on the person's yes.
+export * from "./work-report-step.js";
 // Mobile phase 3: a Q room card, filled by the Q API.
 export * from "./room-card.js";
 // Mobile phase 2: the GPT-Live line's HTTP contracts (moved from q-api).

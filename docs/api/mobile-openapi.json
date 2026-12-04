@@ -1285,6 +1285,96 @@
         }
       }
     },
+    "/v1/q/work/{delegationId}/lanes/{laneId}/report/steps": {
+      "servers": [
+        {
+          "url": "{apiOrigin}",
+          "description": "Capital Q API (apps/api)",
+          "variables": {
+            "apiOrigin": {
+              "default": "https://api.example.invalid"
+            }
+          }
+        }
+      ],
+      "post": {
+        "operationId": "sendQWorkReportStep",
+        "summary": "Send one of a first-stage report's next steps (a call, the open questions, or a polite pass) to the founder, on the person's own yes; the relationship is read from their own report. A pass also stops Q's work on that founder. A blocked step is a 409 with the reason; another person's report is a 404.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "delegationId",
+            "in": "path",
+            "required": true,
+            "description": "The caller's own delegation.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "laneId",
+            "in": "path",
+            "required": true,
+            "description": "The lane the report is on.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": true,
+            "description": "A fresh key per logical action; a retry with the same key returns the original result.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QWorkReportStepRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sent; and for a pass, whether Q's work was stopped.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QWorkReportStepResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/push/devices": {
       "servers": [
         {
@@ -10226,6 +10316,46 @@
         },
         "required": [
           "accepted"
+        ],
+        "additionalProperties": false
+      },
+      "QWorkReportStepRequest": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "CALL",
+              "QUESTIONS",
+              "PASS"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "step",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "QWorkReportStepResult": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "boolean",
+            "const": true
+          },
+          "stopped": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sent",
+          "stopped"
         ],
         "additionalProperties": false
       },

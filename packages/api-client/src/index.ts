@@ -455,6 +455,7 @@ export {
   saveNotificationSettings,
   setQPresence,
   stopQWork,
+  sendQWorkReportStep,
   listQWorkSuggestions,
   getQWorkSince,
   listQWorkDone,

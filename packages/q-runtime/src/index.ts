@@ -323,3 +323,9 @@ export {
   type OrganisationEtiquetteStore,
   type OrganisationEtiquetteVersion,
 } from "./infrastructure/postgres-organisation-etiquette.js";
+// Mobile (4 Dec 2026): a first-stage report's next steps, the person's own.
+export {
+  createPostgresWorkReportSteps,
+  type WorkReportOwner,
+  type WorkReportStepStore,
+} from "./infrastructure/postgres-work-report-steps.js";

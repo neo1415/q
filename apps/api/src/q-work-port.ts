@@ -9,6 +9,7 @@ import {
   type MaterialActionAuditWriter,
 } from "@capital-q/audit";
 import type { DatabaseExecutor, TransactionManager } from "@capital-q/database";
+import { createPostgresWorkReportSteps } from "@capital-q/q-runtime";
 
 const DELEGATION_ENABLED = AuditActionTypeSchema.parse("q.delegation.enabled");
 const DELEGATION_REVOKED = AuditActionTypeSchema.parse("q.delegation.revoked");
@@ -36,6 +37,8 @@ export function createQWorkPagePort(
   },
 ): QWorkPagePort {
   return {
+    // Mobile: a first-stage report's next steps (q.work.report.step).
+    reportSteps: createPostgresWorkReportSteps(sql),
     ...(audited === undefined
       ? {}
       : {

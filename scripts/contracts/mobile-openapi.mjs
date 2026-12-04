@@ -394,6 +394,28 @@ function operations(c) {
         ],
       },
     },
+    // ---- api: a first-stage report's next step ----------------------------
+    {
+      service: "api",
+      method: "post",
+      path: need(c, "Q_WORK_LANE_REPORT_STEPS_PATH"),
+      operationId: "sendQWorkReportStep",
+      summary:
+        "Send one of a first-stage report's next steps (a call, the open questions, or a polite pass) to the founder, on the person's own yes; the relationship is read from their own report. A pass also stops Q's work on that founder. A blocked step is a 409 with the reason; another person's report is a 404.",
+      parameters: [
+        uuidParam("delegationId", "The caller's own delegation."),
+        uuidParam("laneId", "The lane the report is on."),
+        idempotencyKey,
+      ],
+      request: ["QWorkReportStepRequest", "QWorkReportStepRequestSchema"],
+      responses: {
+        200: [
+          "QWorkReportStepResult",
+          "QWorkReportStepResultSchema",
+          "Sent; and for a pass, whether Q's work was stopped.",
+        ],
+      },
+    },
     // ---- api: native push devices --------------------------------------
     {
       service: "api",

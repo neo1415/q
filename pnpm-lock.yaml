@@ -685,6 +685,9 @@ importers:
       '@capital-q/q-actions':
         specifier: workspace:*
         version: link:../q-actions
+      '@capital-q/q-core':
+        specifier: workspace:*
+        version: link:../q-core
       '@capital-q/q-runtime':
         specifier: workspace:*
         version: link:../q-runtime

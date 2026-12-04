@@ -308,6 +308,9 @@ describe("the action registry", () => {
       ["q.work.delegation.set", "offer.work_delegation", "INSTANT"],
       // Recovery D6: stop one of Q's jobs; Q and the screen share it.
       ["q.work.job.stop", "stop_q_job", "INSTANT"],
+      // Mobile (2026-12-04): a first-stage report's next step; Q's own
+      // sends go through propose_chat_message, on a card.
+      ["q.work.report.step", "legacy:propose_chat_message", "CONSEQUENTIAL"],
       // P7: GateQ rules drafted from a mandate, confirmed on the Gateway page.
       ["gateway.policy.read_mandate", "offer.gateway_mandate", "INSTANT"],
       // B6/B7: the gateway's look, embed sites, paused or open, on a card.

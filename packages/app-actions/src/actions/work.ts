@@ -1,18 +1,30 @@
 import { z } from "zod";
 
 import {
+  IDEMPOTENCY_KEY_HEADER,
+  IdempotencyKeyHeaderSchema,
   InstructionDelegationRequestSchema,
   Q_WORK_DELEGATION_PATH,
   Q_WORK_PAUSE_PATH,
   Q_WORK_RESUME_PATH,
   Q_WORK_SUGGESTION_DISMISSALS_PATH,
   QWorkAcceptedDtoSchema,
+  Q_WORK_LANE_REPORT_STEPS_PATH,
+  QWorkReportStepRequestSchema,
+  QWorkReportStepResultSchema,
   QWorkSuggestionKeySchema,
   UuidSchema,
+  type QWorkReportDto,
 } from "@capital-q/contracts";
+import { stepBlocked, stepStopsLane } from "@capital-q/q-core/work";
 import type { ActorContext } from "@capital-q/security";
 
-import { defineAppAction, portMissing, type AnyAppAction } from "../define.js";
+import {
+  defineAppAction,
+  portMissing,
+  readyToSendLine,
+  type AnyAppAction,
+} from "../define.js";
 import type { AppActionPorts } from "../ports.js";
 
 /**
@@ -41,6 +53,24 @@ export type QWorkPagePort = {
   readonly setDelegation?:
     | ((actor: ActorContext, id: string, enabled: boolean) => Promise<boolean>)
     | undefined;
+  /** A first-stage report's next steps; absent, not offered. */
+  readonly reportSteps?: QWorkReportStepPort | undefined;
+};
+
+/** The person's own delegation and lane, every predicate theirs. */
+export type QWorkReportStepPort = {
+  /** Their own written report on one lane; null: not theirs, or none. */
+  readonly report: (
+    actor: ActorContext,
+    delegationId: string,
+    laneId: string,
+  ) => Promise<QWorkReportDto | null>;
+  /** One lane of their own running delegation; false: nothing to stop. */
+  readonly stopLane: (
+    actor: ActorContext,
+    delegationId: string,
+    laneId: string,
+  ) => Promise<boolean>;
 };
 
 const port = (ports: AppActionPorts) => ports.qWork ?? portMissing("qWork");
@@ -189,6 +219,123 @@ const DISMISS = defineAppAction<z.infer<typeof Dismiss>, null>({
   qCapability: "offer.work_suggestions",
 });
 
+const ReportStep = z
+  .object({
+    delegationId: UuidSchema,
+    laneId: UuidSchema,
+    idempotencyKey: IdempotencyKeyHeaderSchema,
+    input: QWorkReportStepRequestSchema,
+  })
+  .strict();
+
+type ReportStepOutcome =
+  | { readonly outcome: "NOT_FOUND" }
+  | { readonly outcome: "BLOCKED"; readonly reason: string }
+  | {
+      readonly outcome: "SENT";
+      readonly stopped: boolean;
+      readonly deduplicated: boolean;
+    };
+
+/**
+ * A first-stage report's prepared next step, sent on the person's yes
+ * (Prepare, Recommend, your yes, Execute), moved from the web so a phone
+ * takes the same step (mobile, 4 Dec 2026). The person's press on the
+ * report's sheet, with the words shown, is the declaration; the
+ * relationship is read again from their own report, never taken from the
+ * caller, and the chat service decides whether they are a party. A pass
+ * also stops Q's work on that founder (q-core's rules).
+ *
+ * Q has no tool for it: Q sends words to a founder only through
+ * propose_chat_message, on a card the person approves (and stops its work
+ * through stop_q_work), so Q never sends without an approval card.
+ */
+const REPORT_STEP = defineAppAction<
+  z.infer<typeof ReportStep>,
+  ReportStepOutcome
+>({
+  name: "q.work.report.step",
+  short: "send a report's next step",
+  area: "work",
+  classification: "CONSEQUENTIAL",
+  does: "Sends one of a first-stage report's next steps (a call, the open questions, or a polite pass) to the founder in their conversation, as the report's sheet does; a pass also stops Q's work on that founder.",
+  input: ReportStep,
+  output: z.custom<ReportStepOutcome>(),
+  // The port's reads are the person's own rows; the chat service decides
+  // whether they are a party to the relationship.
+  authorize: ownRows,
+  run: async (ports, context, input) => {
+    const steps = port(ports).reportSteps ?? portMissing("qWork");
+    const report = await steps.report(
+      context.actor,
+      input.delegationId,
+      input.laneId,
+    );
+    if (report === null) return { outcome: "NOT_FOUND" };
+    const blocked = stepBlocked(input.input.step, report);
+    if (blocked !== null || report.relationshipId === null) {
+      return {
+        outcome: "BLOCKED",
+        reason: blocked ?? "Nothing can be sent yet.",
+      };
+    }
+    const sent = await (ports.chat ?? portMissing("chat")).send({
+      actor: context.actor,
+      relationshipId: report.relationshipId,
+      request: { kind: "TEXT", body: input.input.body },
+      idempotencyKey: input.idempotencyKey,
+    });
+    if (!stepStopsLane(input.input.step, report)) {
+      return {
+        outcome: "SENT",
+        stopped: false,
+        deduplicated: sent.deduplicated,
+      };
+    }
+    // The note went out; stopping is best effort and said if it fails.
+    const stopped = await steps
+      .stopLane(context.actor, input.delegationId, input.laneId)
+      .catch(() => false);
+    return { outcome: "SENT", stopped, deduplicated: sent.deduplicated };
+  },
+  targets: () => [],
+  card: (input) => ({
+    summary: "Send this next step",
+    preview: input.input.body,
+  }),
+  proposed: (input, summary) => readyToSendLine(summary, input.input.body),
+  done: (out) =>
+    out.outcome === "SENT"
+      ? "Sent."
+      : out.outcome === "BLOCKED"
+        ? out.reason
+        : "This report isn't available any more.",
+  succeeded: (out) => out.outcome === "SENT",
+  http: {
+    method: "POST",
+    path: Q_WORK_LANE_REPORT_STEPS_PATH,
+    fromRequest: (params, body, headers) => ({
+      delegationId: params["delegationId"],
+      laneId: params["laneId"],
+      idempotencyKey: headers[IDEMPOTENCY_KEY_HEADER],
+      input: body,
+    }),
+    // The chat service keys the message: a retry is the same message.
+    idempotencyKeyOf: (input) => input.idempotencyKey,
+    notFound: (out) => out.outcome === "NOT_FOUND",
+    problem: (out) =>
+      out.outcome === "BLOCKED"
+        ? { code: "RESOURCE_CONFLICT", detail: out.reason }
+        : null,
+    respond: (out) =>
+      QWorkReportStepResultSchema.parse({
+        sent: true,
+        stopped: out.outcome === "SENT" && out.stopped,
+      }),
+  },
+  legacyTool: "propose_chat_message",
+});
+
 /**
  * Recovery D6: one of Q's jobs the person approved, stopped. The durable
  * work row ends CANCELLED ("Stopped by you.") and its job STOPPED; a worker
@@ -254,4 +401,5 @@ export const WORK_ACTIONS: readonly AnyAppAction[] = [
   DISMISS,
   DELEGATION,
   JOB_STOP,
+  REPORT_STEP,
 ];

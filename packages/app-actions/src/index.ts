@@ -35,6 +35,7 @@ export {
   Q_WORKFORCE_JOB_STOP_PATH,
   qWorkforceJobStopPath,
   type QWorkPagePort,
+  type QWorkReportStepPort,
   type WorkforceJobPort,
 } from "./actions/work.js";
 export {

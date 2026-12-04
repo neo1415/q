@@ -1,4 +1,4 @@
-import type { QWorkReportDto } from "@capital-q/contracts";
+import type { QWorkReportDto, QWorkReportStep } from "@capital-q/contracts";
 
 import { bestMatch } from "@/features/rehearsal/review-moments";
 
@@ -10,7 +10,7 @@ import { bestMatch } from "@/features/rehearsal/review-moments";
  * never decides for them.
  */
 
-export type ReportStep = "CALL" | "QUESTIONS" | "PASS";
+export type ReportStep = QWorkReportStep;
 
 export const STEP_WORDS: Readonly<
   Record<
@@ -85,19 +85,11 @@ export function draftFor(step: ReportStep, report: QWorkReportDto): string {
   }
 }
 
-/** Why a step cannot be prepared from this report, or null when it can. */
-export function stepBlocked(
-  step: ReportStep,
-  report: QWorkReportDto,
-): string | null {
-  if (report.relationshipId === null) {
-    return "There is no conversation with them yet, so nothing can be sent.";
-  }
-  if (step === "QUESTIONS" && report.openQuestions.length === 0) {
-    return "This report has no open questions to send.";
-  }
-  return null;
-}
+/**
+ * Why a step cannot be prepared from this report, or null when it can: the
+ * rule the API's `q.work.report.step` applies (q-core, mobile 4 Dec 2026).
+ */
+export { stepBlocked } from "@capital-q/q-core/work";
 
 export type FindingRow = {
   readonly kind: "Strength" | "Concern";

@@ -15,7 +15,10 @@ import {
   qWorkLaneAnswerPath,
   qWorkLanePath,
   qWorkLaneReportPath,
+  qWorkLaneReportStepsPath,
   QWorkListDtoSchema,
+  QWorkReportStepResultSchema,
+  type QWorkReportStepRequest,
   QWorkReportDtoSchema,
   type NotificationSettingsRequest,
   type PushSubscriptionRequest,
@@ -130,6 +133,26 @@ export function getQWorkReport(
     "GET",
     qWorkLaneReportPath(delegationId, laneId),
     QWorkReportDtoSchema,
+  );
+}
+
+/**
+ * One of a first-stage report's next steps, sent on the person's yes
+ * (`q.work.report.step`). An API session; the key is the message's own.
+ */
+export function sendQWorkReportStep(
+  session: ApiSession,
+  delegationId: string,
+  laneId: string,
+  input: QWorkReportStepRequest,
+  idempotencyKey: string,
+) {
+  return call(
+    session,
+    "POST",
+    qWorkLaneReportStepsPath(delegationId, laneId),
+    QWorkReportStepResultSchema,
+    { body: input, headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey } },
   );
 }
 
