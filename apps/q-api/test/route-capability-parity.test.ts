@@ -878,6 +878,10 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   // readers (what needs the person first), read by POST for its device memory.
   "q-api/http/q-arrival-briefing.ts POST Q_ARRIVAL_BRIEFING_PATH":
     cap("tool.what_needs_me"),
+  // Mobile phase 2: who the person acts as, the first read a phone makes.
+  "q-api/http/q-me-context.ts GET Q_ME_CONTEXT_PATH": exempt(
+    "the person's own acting context (their company, firm or none) and setup state, which every Q turn already resolves from the verified token before it answers; read here so a phone routes its first screen",
+  ),
   // Owner 14 Nov 2026: the account digest every Q turn already reads.
   "q-api/http/q-account-digest.ts GET Q_ACCOUNT_DIGEST_PATH": exempt(
     "the person's own account digest, which every Q turn is already given before it answers; read here only for the resume opening",

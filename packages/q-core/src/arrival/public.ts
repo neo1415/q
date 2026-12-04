@@ -37,6 +37,20 @@ export {
   companyFromMemberships,
   type ArrivalOwnContext,
 } from "./own-context.js";
+export {
+  composeOwnContext,
+  CONTEXT_RETRY_AFTER_MS,
+  founderContextLookup,
+  investorContextLookup,
+  journeyOf,
+  lookupOnce,
+  onboardingStateOf,
+  ownJourneyOf,
+  resolveOwnContextFrom,
+  type ContextLookup,
+  type JourneyView,
+  type OwnContextReads,
+} from "./own-context-resolve.js";
 export { readPlan } from "./plan.js";
 export {
   ARRIVAL_READ_TIMEOUT_MS,

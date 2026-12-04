@@ -1402,6 +1402,8 @@ export * from "./q-pitch-qa.js";
 export * from "./arrival-snapshot.js";
 // Mobile phase 2 (4 Dec 2026): the arrival briefing, assembled by the Q API.
 export * from "./arrival-briefing.js";
+// Mobile phase 2: who the person acts as, one read for every client.
+export * from "./me-context.js";
 // Mobile phase 2: the GPT-Live line's HTTP contracts (moved from q-api).
 export * from "./voice-live.js";
 

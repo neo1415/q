@@ -137,3 +137,31 @@ export async function readProblemResponse(
     problem,
   );
 }
+
+/**
+ * Only a problem the Capital Q API itself produced can mean "this person
+ * has no such thing" (CQ-VERIFY-001). A 404 without a problem body is
+ * another process on the port; a 401 is a session the API no longer
+ * accepts; a 5xx, a rate limit or a thrown fetch is the API being
+ * unreachable. None of those says anything about whether this person has
+ * a company or an investor organisation.
+ */
+const ABSENCE_CODES: ReadonlySet<string> = new Set([
+  "RESOURCE_NOT_FOUND",
+  // No organisation context at all (CONTEXT_REQUIRED): a person who has
+  // not set up as anyone yet. The API reports it as an invalid request
+  // because there is nothing to act within, and that is an answer.
+  "INVALID_REQUEST",
+  // The API decided this person may not use the context. There is no
+  // subject for Q either way, and "try again" would be a lie.
+  "PERMISSION_DENIED",
+]);
+
+/** True only for the API's own statement that the thing is absent. */
+export function isAbsenceProblem(error: unknown): boolean {
+  return (
+    error instanceof ApiProblemError &&
+    error.problem !== undefined &&
+    ABSENCE_CODES.has(error.code)
+  );
+}

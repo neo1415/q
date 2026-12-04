@@ -356,6 +356,18 @@ function operations(c) {
       parameters: [uuidParam("deviceId", "The device.")],
       responses: { 204: [null, null, "Unregistered."] },
     },
+    // ---- q-api: who the person acts as (the first read) ----------------
+    {
+      service: "q-api",
+      method: "get",
+      path: need(c, "Q_ME_CONTEXT_PATH"),
+      operationId: "getMeContext",
+      summary:
+        "Who the signed-in person acts as (founder's company, investor's organisation or none), their journey and where their setup stands.",
+      responses: {
+        200: ["QMeContext", "QMeContextSchema", "Their own context."],
+      },
+    },
   ];
 }
 

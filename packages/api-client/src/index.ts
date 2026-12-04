@@ -14,6 +14,7 @@
 
 export {
   ApiProblemError,
+  isAbsenceProblem,
   parseProblemDetails,
   readProblemResponse,
   UNEXPECTED_API_RESPONSE,
@@ -193,6 +194,8 @@ export {
 } from "./q.js";
 // Mobile phase 2: the arrival briefing the Q API assembles.
 export { getArrivalBriefing } from "./arrival.js";
+// Mobile phase 2: who the person acts as, read by the Q API.
+export { getMeContext } from "./me-context.js";
 
 export {
   streamQRunEvents,

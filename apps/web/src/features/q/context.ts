@@ -9,11 +9,25 @@ import {
   getCurrentOnboardingSession,
   getMyOrganisations,
   getQStanding,
+  isAbsenceProblem,
   type ApiSession,
 } from "@capital-q/api-client";
 import { loadWebServerConfig } from "@capital-q/config/web";
-import type { MyOrganisationDto, QStandingDto } from "@capital-q/contracts";
-import { companyFromMemberships } from "@capital-q/q-core/arrival";
+import type {
+  MyOrganisationDto,
+  QOnboardingState,
+  QStandingDto,
+} from "@capital-q/contracts";
+import {
+  companyFromMemberships,
+  composeOwnContext,
+  founderContextLookup,
+  investorContextLookup,
+  onboardingStateOf,
+  ownJourneyOf,
+  type ContextLookup,
+  type OwnContextReads,
+} from "@capital-q/q-core/arrival";
 
 import { getSessionAccessToken } from "@/auth/session";
 
@@ -89,67 +103,11 @@ export const resolveQStanding = cache(
 
 /**
  * One lookup's outcome. ABSENT is the API's statement that this person has
- * no such thing; UNAVAILABLE is every other failure. The two were collapsed
- * into one `null` before, and a transport error during an API restart then
- * rendered a signed-in investor as a stranger (CQ-VERIFY-001, P1).
+ * no such thing; UNAVAILABLE is every other failure (CQ-VERIFY-001, P1).
+ * The rule, its retry and the absence codes are q-core's and api-client's
+ * (mobile phase 2: one rule for the web and `GET /v1/q/me/context`).
  */
-type Lookup<T> =
-  | { readonly status: "FOUND"; readonly value: T }
-  | { readonly status: "ABSENT" }
-  | { readonly status: "UNAVAILABLE" };
-
-/**
- * Only a problem the Capital Q API itself produced can mean "absent". A
- * 404 without a problem body is another process on the port; a 401 is a
- * session the API no longer accepts; a 5xx, a rate limit or a thrown fetch
- * is the API being unreachable. None of those says anything about whether
- * this person has a company or an investor organisation.
- */
-const ABSENCE_CODES: ReadonlySet<string> = new Set([
-  "RESOURCE_NOT_FOUND",
-  // No organisation context at all (CONTEXT_REQUIRED): a person who has
-  // not set up as anyone yet. The API reports it as an invalid request
-  // because there is nothing to act within, and that is an answer.
-  "INVALID_REQUEST",
-  // The API decided this person may not use the context. There is no
-  // subject for Q either way, and "try again" would be a lie.
-  "PERMISSION_DENIED",
-]);
-
-function classifyFailure(error: unknown): Lookup<never> {
-  if (!(error instanceof ApiProblemError) || error.problem === undefined) {
-    return { status: "UNAVAILABLE" };
-  }
-  return ABSENCE_CODES.has(error.code)
-    ? { status: "ABSENT" }
-    : { status: "UNAVAILABLE" };
-}
-
-/** One short pause between the two attempts; a restarting API is often back within it. */
-const RETRY_AFTER_MS = 300;
-
-/**
- * Ask once, and once more if the API could not answer. A journey script
- * asks the service to name itself before trusting an answer from the port
- * (scripts/recommendation-journey-smoke.mjs); this is the page-render
- * equivalent, bounded so a render never waits on an outage.
- */
-async function lookup<T>(
-  read: () => Promise<T>,
-  wait: (ms: number) => Promise<void>,
-): Promise<Lookup<T>> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return { status: "FOUND", value: await read() };
-    } catch (error: unknown) {
-      const outcome = classifyFailure(error);
-      if (outcome.status === "ABSENT" || attempt >= 1) {
-        return outcome;
-      }
-      await wait(RETRY_AFTER_MS);
-    }
-  }
-}
+type Lookup<T> = ContextLookup<T>;
 
 type ContextLookups = {
   readonly founder: (session: ApiSession) => Promise<Lookup<OwnContext>>;
@@ -174,71 +132,39 @@ const readMyOrganisations: OrganisationsReader = (session) =>
 // F11/F23: shared with the arrival briefing the Q API assembles.
 export { companyFromMemberships };
 
+/** The reads the shared rule asks, each the API's own route for this person. */
+function readsFor(
+  session: ApiSession,
+  wait: (ms: number) => Promise<void>,
+  readOrganisations: OrganisationsReader,
+): OwnContextReads {
+  return {
+    founderJourney: () => getCurrentOnboardingSession(session, "founder"),
+    myOrganisations: () => readOrganisations(session),
+    companyName: (companyId) =>
+      getCompany(session, companyId).then((company) => company.canonicalName),
+    currentInvestor: () => getCurrentInvestorOrganisation(session),
+    isAbsence: isAbsenceProblem,
+    wait,
+  };
+}
+
 function founderLookup(
   wait: (ms: number) => Promise<void>,
   readOrganisations: OrganisationsReader,
 ): ContextLookups["founder"] {
-  return async (session) => {
-    const [journey, mine] = await Promise.all([
-      lookup(() => getCurrentOnboardingSession(session, "founder"), wait),
-      readOrganisations(session),
-    ]);
-    // F11: a member who joined (rather than onboarded) has no journey
-    // subject; their membership is their context. The server still
-    // authorises every read of that company.
-    const member = companyFromMemberships(mine);
-    if (member === "FIRM") return { status: "ABSENT" };
-    if (member !== null) {
-      return {
-        status: "FOUND",
-        value: {
-          kind: "FOUNDER",
-          companyId: member.companyId,
-          label: member.label,
-        },
-      };
-    }
-    if (journey.status !== "FOUND") {
-      return journey;
-    }
-    const subject = journey.value.session.subject;
-    if (subject === null || subject.type !== "COMPANY") {
-      // A journey that has not bound a company yet is not a founder context.
-      return { status: "ABSENT" };
-    }
-    let label: string | null = null;
-    try {
-      label = (await getCompany(session, subject.id)).canonicalName;
-    } catch {
-      // The subject stands; only the cue's wording is unknown.
-    }
-    return {
-      status: "FOUND",
-      value: { kind: "FOUNDER", companyId: subject.id, label },
-    };
-  };
+  // F11: a member who joined (rather than onboarded) has no journey
+  // subject; their membership is their context (q-core). The server still
+  // authorises every read of that company.
+  return (session) =>
+    founderContextLookup(readsFor(session, wait, readOrganisations));
 }
 
 function investorLookup(
   wait: (ms: number) => Promise<void>,
 ): ContextLookups["investor"] {
-  return async (session) => {
-    const investor = await lookup(
-      () => getCurrentInvestorOrganisation(session),
-      wait,
-    );
-    if (investor.status !== "FOUND") {
-      return investor;
-    }
-    return {
-      status: "FOUND",
-      value: {
-        kind: "INVESTOR",
-        investorOrganisationId: investor.value.id,
-        label: investor.value.displayName,
-      },
-    };
-  };
+  return (session) =>
+    investorContextLookup(readsFor(session, wait, readNoOrganisations));
 }
 
 /**
@@ -264,18 +190,9 @@ export async function resolveOwnContextWith(
     lookups.founder(session),
     lookups.investor(session),
   ]);
-  if (founder.status === "FOUND") {
-    return founder.value;
-  }
-  if (investor.status === "FOUND") {
-    return investor.value;
-  }
-  // Founder first, as before; but an investor whose founder lookup failed
-  // and whose own lookup then succeeded is an investor, and a person whose
-  // lookups both failed is not known to be nobody.
-  return founder.status === "UNAVAILABLE" || investor.status === "UNAVAILABLE"
-    ? { kind: "NONE", unavailable: true }
-    : { kind: "NONE" };
+  // Founder first; a person whose lookups both failed is not known to be
+  // nobody (q-core composeOwnContext).
+  return composeOwnContext(founder, investor);
 }
 
 /** Test seam: the lookups with an injectable pause. */
@@ -319,41 +236,11 @@ const currentOnboardingViews = cache(async () => {
   );
 });
 
-type JourneyView = {
-  readonly journey: "founder" | "investor";
-  readonly view:
-    | {
-        readonly status: "fulfilled";
-        readonly value: {
-          readonly session: {
-            readonly status: string;
-            readonly startedAt: string;
-          };
-        };
-      }
-    | { readonly status: "rejected"; readonly reason: unknown };
-};
-
 /**
  * The person's own journey: the one they started first (production
- * re-test 2026-10-28: a founder sent to `/mandate` was put into investor
- * setup, and an investor sent to `/company` into founder setup; the stray
- * second session then made Home nudge the investor as a founder). Among
- * sessions in `statuses`, the earliest started; null when there is none.
+ * re-test 2026-10-28). The rule is q-core's, shared with the Q API.
  */
-export function ownJourneyOf(
-  views: readonly JourneyView[],
-  statuses: readonly string[] = ["ACTIVE", "COMPLETED"],
-): "founder" | "investor" | null {
-  let first: { journey: "founder" | "investor"; at: number } | null = null;
-  for (const { journey, view } of views) {
-    if (view.status !== "fulfilled") continue;
-    if (!statuses.includes(view.value.session.status)) continue;
-    const at = Date.parse(view.value.session.startedAt);
-    if (first === null || at < first.at) first = { journey, at };
-  }
-  return first?.journey ?? null;
-}
+export { ownJourneyOf };
 
 /**
  * The person's journey for routing: their founder or investor context when
@@ -397,51 +284,21 @@ export const resolveUnfinishedSetup = cache(
  * session at all. UNKNOWN when Capital Q could not be asked: routing then
  * never traps anybody.
  */
-export type OnboardingState =
-  | { readonly kind: "DONE" }
-  | { readonly kind: "UNFINISHED"; readonly journey: "founder" | "investor" }
-  | { readonly kind: "NEW" }
-  | { readonly kind: "UNKNOWN" };
+export type OnboardingState = QOnboardingState;
 
 export const resolveOnboardingState = cache(
-  async (): Promise<OnboardingState> => {
-    const views = await currentOnboardingViews();
-    if (views === null) return { kind: "UNKNOWN" };
-    let active: "founder" | "investor" | null = null;
-    let failed = false;
-    for (const { journey, view } of views) {
-      if (view.status === "fulfilled") {
-        if (view.value.session.status === "COMPLETED") return { kind: "DONE" };
-        if (
-          view.value.session.status === "ACTIVE" &&
-          active === null &&
-          // Their own journey, not a stray second session (2026-10-28).
-          ownJourneyOf(views) === journey
-        ) {
-          active = journey;
-        }
-      } else if (
-        // No such journey for this person is a normal 404; anything else
-        // means Capital Q was not asked successfully.
-        !(view.reason instanceof ApiProblemError && view.reason.status === 404)
-      ) {
-        failed = true;
-      }
-    }
-    if (active !== null) {
-      // F11: someone let in to a team they did not create (a Member or an
-      // Admin there) has somewhere to work; a setup they once started does
-      // not send them back to it.
-      const mine = await resolveMyOrganisations();
-      if (mine.some((organisation) => organisation.role !== "OWNER")) {
-        return { kind: "DONE" };
-      }
-      return { kind: "UNFINISHED", journey: active };
-    }
-    if (failed) return { kind: "UNKNOWN" };
-    const context = await resolveOwnContext();
-    return context.kind === "NONE" ? { kind: "NEW" } : { kind: "DONE" };
-  },
+  async (): Promise<OnboardingState> =>
+    // q-core's rule, shared with `GET /v1/q/me/context`: completed is DONE;
+    // their own active journey is UNFINISHED unless they work in a team
+    // they did not create (F11); a failed read other than "none" (404) is
+    // UNKNOWN; no setup at all is NEW only without a context.
+    onboardingStateOf({
+      views: await currentOnboardingViews(),
+      isNone: (reason) =>
+        reason instanceof ApiProblemError && reason.status === 404,
+      organisations: () => resolveMyOrganisations(),
+      context: () => resolveOwnContext(),
+    }),
 );
 
 /** Where somebody who has not finished onboarding continues it, with Q. */

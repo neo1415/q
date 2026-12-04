@@ -1,13 +1,8 @@
 import {
-  ApiProblemError,
   discoverCompanies,
   getChatThread,
-  getCompany,
   getCompanyDeck,
-  getCurrentInvestorOrganisation,
-  getCurrentOnboardingSession,
   getFitProfiles,
-  getMyOrganisations,
   getQApproval,
   getQWorkSince,
   getReadiness,
@@ -36,17 +31,22 @@ import {
 } from "@capital-q/contracts";
 import {
   ARRIVAL_MATCHES_MAX,
-  companyFromMemberships,
   deckReviewHref,
   matchOpinion,
   newMatchesFor,
   pendingDeckSections,
   readArrival,
+  resolveOwnContextFrom,
   type ArrivalOwnContext,
   type ArrivalReads,
 } from "@capital-q/q-core/arrival";
 
 import { signupContextFromToken } from "../voice/interview-steps.js";
+import {
+  boundedFetch,
+  createMeContextReader,
+  ownContextReadsFor,
+} from "./me-context.js";
 
 /**
  * The arrival briefing, assembled by the Q API (mobile phase 2, owner
@@ -80,8 +80,6 @@ const SLATE_LOOK = 20;
 const JOBS_SHOWN = 6;
 /** The Capital Q API's own per-request bound (the per-source budget). */
 const API_TIMEOUT_MS = 6_000;
-/** One short pause before the context lookups ask once more. */
-const RETRY_AFTER_MS = 300;
 
 /** The canonical fit out of 10 Q and Discover order by; null when none. */
 function scoreOf(profile: FitProfileDto | null): number | null {
@@ -89,103 +87,15 @@ function scoreOf(profile: FitProfileDto | null): number | null {
   return shown === null ? null : Number(shown);
 }
 
-type Lookup<T> =
-  | { readonly status: "FOUND"; readonly value: T }
-  | { readonly status: "ABSENT" }
-  | { readonly status: "UNAVAILABLE" };
-
 /**
- * Only a problem the Capital Q API itself produced can mean "absent"
- * (CQ-VERIFY-001): a transport error, a 401 or a 5xx says nothing about
- * whether this person has a company or an investor organisation.
+ * The context the arrival is about, by the one rule the web and
+ * `GET /v1/q/me/context` share (q-core `resolveOwnContextFrom`).
  */
-const ABSENCE_CODES: ReadonlySet<string> = new Set([
-  "RESOURCE_NOT_FOUND",
-  "INVALID_REQUEST",
-  "PERMISSION_DENIED",
-]);
-
-async function lookup<T>(
-  read: () => Promise<T>,
-  wait: (ms: number) => Promise<void>,
-): Promise<Lookup<T>> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return { status: "FOUND", value: await read() };
-    } catch (error: unknown) {
-      const absent =
-        error instanceof ApiProblemError &&
-        error.problem !== undefined &&
-        ABSENCE_CODES.has(error.code);
-      if (absent) return { status: "ABSENT" };
-      if (attempt >= 1) return { status: "UNAVAILABLE" };
-      await wait(RETRY_AFTER_MS);
-    }
-  }
-}
-
-/**
- * The context the arrival is about, by the web's own rule (features/q/
- * context.ts): a founder's company (membership first, then the journey's
- * bound company), else an investor's organisation, else NONE.
- */
-export async function resolveArrivalContext(
+export function resolveArrivalContext(
   api: ApiSession,
-  wait: (ms: number) => Promise<void> = (ms) =>
-    new Promise((resolve) => setTimeout(resolve, ms)),
+  wait?: (ms: number) => Promise<void>,
 ): Promise<ArrivalOwnContext> {
-  const founder = async (): Promise<Lookup<ArrivalOwnContext>> => {
-    const [journey, mine] = await Promise.all([
-      lookup(() => getCurrentOnboardingSession(api, "founder"), wait),
-      getMyOrganisations(api)
-        .then((list) => list.items)
-        .catch(() => null),
-    ]);
-    const member = companyFromMemberships(mine);
-    if (member === "FIRM") return { status: "ABSENT" };
-    if (member !== null) {
-      return {
-        status: "FOUND",
-        value: {
-          kind: "FOUNDER",
-          companyId: member.companyId,
-          label: member.label,
-        },
-      };
-    }
-    if (journey.status !== "FOUND") return journey;
-    const subject = journey.value.session.subject;
-    if (subject === null || subject.type !== "COMPANY") {
-      return { status: "ABSENT" };
-    }
-    const label = await getCompany(api, subject.id)
-      .then((company) => company.canonicalName)
-      .catch(() => null);
-    return {
-      status: "FOUND",
-      value: { kind: "FOUNDER", companyId: subject.id, label },
-    };
-  };
-  const investor = async (): Promise<Lookup<ArrivalOwnContext>> => {
-    const found = await lookup(() => getCurrentInvestorOrganisation(api), wait);
-    return found.status !== "FOUND"
-      ? found
-      : {
-          status: "FOUND",
-          value: {
-            kind: "INVESTOR",
-            investorOrganisationId: found.value.id,
-            label: found.value.displayName,
-          },
-        };
-  };
-  const [asFounder, asInvestor] = await Promise.all([founder(), investor()]);
-  if (asFounder.status === "FOUND") return asFounder.value;
-  if (asInvestor.status === "FOUND") return asInvestor.value;
-  return asFounder.status === "UNAVAILABLE" ||
-    asInvestor.status === "UNAVAILABLE"
-    ? { kind: "NONE", unavailable: true }
-    : { kind: "NONE" };
+  return resolveOwnContextFrom(ownContextReadsFor(api, wait));
 }
 
 /** Stored questions in the language the person reads, as the web did. */
@@ -367,12 +277,6 @@ async function readMatches(
   };
 }
 
-/** Network fetch bounded per request, so an abandoned read stops too. */
-function boundedFetch(base: typeof fetch, ms: number): typeof fetch {
-  return (url, init) =>
-    base(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(ms) });
-}
-
 /**
  * The whole briefing for the person whose verified token this is.
  * `ownFetch` answers the Q API's own routes in process.
@@ -438,11 +342,19 @@ export function createArrivalBriefingAssembler(
     assembleArrivalBriefing({ apiBaseUrl, fetch: fetchImpl }, input);
 }
 
-/** The assembler when the API's address is configured (CQ_API_URL); otherwise none, and no route. */
-export function arrivalBriefingFor(
-  apiBaseUrl: string | undefined,
-): ReturnType<typeof createArrivalBriefingAssembler> | undefined {
+/**
+ * The arrival briefing and who the person acts as, when the API's address
+ * is configured (CQ_API_URL); otherwise neither, and no routes.
+ */
+export function arrivalModulesFor(apiBaseUrl: string | undefined): {
+  readonly arrivalBriefing?:
+    ReturnType<typeof createArrivalBriefingAssembler> | undefined;
+  readonly meContext?: ReturnType<typeof createMeContextReader> | undefined;
+} {
   return apiBaseUrl === undefined
-    ? undefined
-    : createArrivalBriefingAssembler(apiBaseUrl);
+    ? {}
+    : {
+        arrivalBriefing: createArrivalBriefingAssembler(apiBaseUrl),
+        meContext: createMeContextReader(apiBaseUrl),
+      };
 }

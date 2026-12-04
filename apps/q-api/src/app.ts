@@ -19,6 +19,10 @@ import {
   registerArrivalBriefingRoutes,
   type ArrivalBriefingAssembler,
 } from "./http/q-arrival-briefing.js";
+import {
+  registerMeContextRoutes,
+  type MeContextRead,
+} from "./http/q-me-context.js";
 import type { BriefingCommandReader } from "./composition/briefing-command.js";
 import type { MeetingHostRuntime } from "./composition/meeting-host-runtime.js";
 import type { RecallStatusWebhook } from "./composition/recall-bots.js";
@@ -251,6 +255,8 @@ export type QApiModules = {
    * here from its owners' public reads. Absent: no CQ_API_URL, no route.
    */
   readonly arrivalBriefing?: ArrivalBriefingAssembler | undefined;
+  /** Mobile phase 2: who the person acts as (`GET /v1/q/me/context`). */
+  readonly meContext?: MeContextRead | undefined;
   readonly rehearsals?: RehearsalRoutesDependencies["rehearsals"] | undefined;
   /** Owner decision 35: Q's Tavus face in Google Meet (its bridge). */
   readonly meetingFace?: MeetingFaceService | undefined;
@@ -691,6 +697,15 @@ export function createApp(
       authenticator: security.authenticator,
       resolver: security.resolver,
       assemble: modules.arrivalBriefing,
+    });
+  }
+  // Mobile phase 2: who the person acts as, the first read a phone makes.
+  if (modules.meContext !== undefined && security.resolver !== undefined) {
+    registerMeContextRoutes(app, {
+      authenticator: security.authenticator,
+      resolver: security.resolver,
+      identity: security.identity,
+      read: modules.meContext,
     });
   }
   // DAILY block: The Q Daily (the person's own editions and preferences).
