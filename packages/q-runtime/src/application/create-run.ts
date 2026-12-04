@@ -171,9 +171,47 @@ export function createCreateQRun(dependencies: QRuntimeDependencies) {
   function createRun(
     command: CreateQRunCommand,
   ): Promise<CreateQRunResult | CreateQQuietRunResult> {
-    return accept(command);
+    return acceptOrStartNew(command);
   }
   return createRun;
+
+  /**
+   * CQ-QX-005, owned here so web and mobile behave alike: a conversation
+   * that is not this person's to continue in their current context is, when
+   * the client asks for it, replaced by a fresh one under the context they
+   * have now. Only not-found falls back (archived stays a refusal), the
+   * fresh run is authorised exactly as any other, and nothing of the
+   * unreachable conversation is read. Its key is derived from the client's,
+   * so a replay of the same request is answered by the same fallback run
+   * and never collides with a run stored under the original key.
+   */
+  async function acceptOrStartNew(
+    command: CreateQRunCommand,
+  ): Promise<CreateQRunResult | CreateQQuietRunResult> {
+    const startNew =
+      command.input.ifConversationUnavailable === "START_NEW" &&
+      command.input.conversationId !== undefined;
+    try {
+      return await accept(command);
+    } catch (error) {
+      if (!startNew || !(error instanceof QConversationNotFoundError)) {
+        throw error;
+      }
+      const {
+        conversationId: _unreachable,
+        // The surface's opening applies only to a conversation it opened;
+        // the client that continued one sent none worth keeping.
+        opening: _opening,
+        ifConversationUnavailable: _preference,
+        ...fresh
+      } = command.input;
+      return accept({
+        ...command,
+        input: fresh,
+        idempotencyKey: `${command.idempotencyKey}:start-new`,
+      });
+    }
+  }
 
   async function accept(
     command: CreateQRunCommand,

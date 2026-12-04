@@ -42,26 +42,43 @@ beforeEach(() => {
 });
 
 describe("askQAction and a conversation that is no longer reachable", () => {
-  it("asks again in a fresh conversation and hands back its id", async () => {
-    createQRun
-      .mockRejectedValueOnce(notFound())
-      .mockResolvedValueOnce({ runId: RUN, conversationId: NEW });
+  it("asks the Q API to start afresh, in one call, and hands back the new id", async () => {
+    createQRun.mockResolvedValueOnce({ runId: RUN, conversationId: NEW });
     const result = await askQAction("who else invests in logistics?", OLD);
     expect(result).toEqual({
       ok: true,
       value: { runId: RUN, conversationId: NEW },
     });
-    expect(createQRun).toHaveBeenCalledTimes(2);
-    const [, first] = createQRun.mock.calls[0] as [
+    // The fallback is the Q API's (one code path for web and mobile): the
+    // web sends the preference and never re-asks on its own.
+    expect(createQRun).toHaveBeenCalledTimes(1);
+    const [, sent] = createQRun.mock.calls[0] as [
       unknown,
-      { conversationId?: string },
+      { conversationId?: string; ifConversationUnavailable?: string },
     ];
-    const [, second] = createQRun.mock.calls[1] as [
+    expect(sent.conversationId).toBe(OLD);
+    expect(sent.ifConversationUnavailable).toBe("START_NEW");
+  });
+
+  it("does not send the preference when starting a conversation", async () => {
+    createQRun.mockResolvedValueOnce({ runId: RUN, conversationId: NEW });
+    await askQAction("hello");
+    const [, sent] = createQRun.mock.calls[0] as [
       unknown,
-      { conversationId?: string },
+      { ifConversationUnavailable?: string },
     ];
-    expect(first.conversationId).toBe(OLD);
-    expect(second.conversationId).toBeUndefined();
+    expect(sent.ifConversationUnavailable).toBeUndefined();
+  });
+
+  it("keeps one idempotency key across its transport retry", async () => {
+    createQRun
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValueOnce({ runId: RUN, conversationId: NEW });
+    const result = await askQAction("hello");
+    expect(result.ok).toBe(true);
+    const keys = createQRun.mock.calls.map((call) => call[2]);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
   });
 
   it("sends a relationship subject as the RELATIONSHIP kind, and nothing else", async () => {
@@ -75,9 +92,9 @@ describe("askQAction and a conversation that is no longer reachable", () => {
     expect(sent.subjects).toEqual([{ kind: "RELATIONSHIP", relationshipId }]);
   });
 
-  it("does not retry a new conversation that was refused", async () => {
+  it("shows a refusal as a plain sentence and does not re-ask", async () => {
     createQRun.mockRejectedValueOnce(notFound());
-    const result = await askQAction("who else invests in logistics?");
+    const result = await askQAction("who else invests in logistics?", OLD);
     expect(result.ok).toBe(false);
     expect(createQRun).toHaveBeenCalledTimes(1);
   });

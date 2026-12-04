@@ -6,6 +6,7 @@ import { QRunSummarySchema, type QRunSummary } from "@capital-q/contracts";
 import {
   QRunAlreadyTerminalError,
   QRunCreationConflictError,
+  QConversationNotFoundError,
   QRunNotFoundError,
   QSubjectNotFoundError,
   type QConversationMessage,
@@ -312,6 +313,117 @@ describe("POST /v1/q/runs", () => {
     const body = response.json<{ code: string; detail: string }>();
     expect(body.code).toBe("RESOURCE_NOT_FOUND");
     expect(body.detail).not.toMatch(/tenant|q_runtime|sql/i);
+    await app.close();
+  });
+});
+
+describe("POST /v1/q/runs as a mobile client calls it (bearer, 4 Dec 2026)", () => {
+  const OTHER_CONVERSATION = "f0000000-0000-4000-8000-0000000000aa";
+  const BEARER = { ...KEY, authorization: "Bearer eyJ.mobile.token" };
+
+  it("refuses an invalid bearer token before anything runs", async () => {
+    const { service, calls } = fakeService();
+    const app = buildApp({ principal: null, service });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/q/runs",
+      headers: { ...KEY, authorization: "Bearer not-a-token" },
+      payload: { ...VALID_BODY, ifConversationUnavailable: "START_NEW" },
+    });
+    expect(response.statusCode).toBe(401);
+    expect(calls.createRun).toHaveLength(0);
+    await app.close();
+  });
+
+  it("hands the fresh-conversation preference to the runtime as asked", async () => {
+    const { service, calls } = fakeService();
+    const app = buildApp({ principal: PRINCIPAL, context: CONTEXT, service });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/q/runs",
+      headers: BEARER,
+      payload: {
+        ...VALID_BODY,
+        conversationId: OTHER_CONVERSATION,
+        ifConversationUnavailable: "START_NEW",
+      },
+    });
+    expect(response.statusCode).toBe(202);
+    // The handle names the conversation the runtime used, so the client
+    // keeps the new id when it started afresh.
+    expect(response.json<{ conversationId: string }>().conversationId).toBe(
+      CONVERSATION_ID,
+    );
+    const command = calls.createRun[0] as {
+      actor: ActorContext;
+      input: { ifConversationUnavailable?: string; conversationId?: string };
+    };
+    expect(command.actor).toEqual(CONTEXT);
+    expect(command.input.ifConversationUnavailable).toBe("START_NEW");
+    expect(command.input.conversationId).toBe(OTHER_CONVERSATION);
+    await app.close();
+  });
+
+  it("refuses a preference outside the contract", async () => {
+    const { service, calls } = fakeService();
+    const app = buildApp({ principal: PRINCIPAL, context: CONTEXT, service });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/q/runs",
+      headers: BEARER,
+      payload: { ...VALID_BODY, ifConversationUnavailable: "ANY_CONVERSATION" },
+    });
+    expect(response.statusCode).toBe(422);
+    expect(calls.createRun).toHaveLength(0);
+    await app.close();
+  });
+
+  it("answers another tenant's conversation as not found, saying nothing of it", async () => {
+    const { service } = fakeService({
+      createRun: () => Promise.reject(new QConversationNotFoundError()),
+    });
+    const app = buildApp({ principal: PRINCIPAL, context: CONTEXT, service });
+    const response = await app.inject({
+      method: "POST",
+      url: "/v1/q/runs",
+      headers: BEARER,
+      payload: { ...VALID_BODY, conversationId: OTHER_CONVERSATION },
+    });
+    expect(response.statusCode).toBe(404);
+    expect(response.body).not.toContain(OTHER_CONVERSATION);
+    expect(response.body).not.toMatch(/tenant|q_runtime|sql/i);
+    await app.close();
+  });
+
+  it("answers an idempotent replay with the same handle", async () => {
+    const { service, calls } = fakeService({
+      createRun: (command) => {
+        calls.createRun.push(command);
+        return Promise.resolve({
+          run: RUN,
+          conversation: {} as never,
+          message: MESSAGE,
+          created: calls.createRun.length === 1,
+        });
+      },
+    });
+    const app = buildApp({ principal: PRINCIPAL, context: CONTEXT, service });
+    const send = () =>
+      app.inject({
+        method: "POST",
+        url: "/v1/q/runs",
+        headers: BEARER,
+        payload: VALID_BODY,
+      });
+    const first = await send();
+    const again = await send();
+    expect(first.statusCode).toBe(202);
+    expect(again.statusCode).toBe(202);
+    expect(again.json()).toEqual(first.json());
+    const keys = (calls.createRun as { idempotencyKey: string }[]).map(
+      (command) => command.idempotencyKey,
+    );
+    expect(keys).toEqual(["client-key-000001", "client-key-000001"]);
     await app.close();
   });
 });

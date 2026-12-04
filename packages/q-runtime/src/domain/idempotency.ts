@@ -34,6 +34,9 @@ export function hashCreateQRunRequest(input: CreateQRunRequest): string {
     screen: _screen,
     viewing: _viewing,
     opening: _opening,
+    // How to answer an unreachable conversation is a handling preference,
+    // not the question: the fallback run is keyed separately (create-run).
+    ifConversationUnavailable: _ifUnavailable,
     ...asked
   } = input;
   return sha256Hex(canonicalJsonStringify(asked));

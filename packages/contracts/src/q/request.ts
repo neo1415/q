@@ -264,6 +264,12 @@ export const Q_SCREEN_ENTITY_FIELDS = [
   "artifactVersion",
 ] as const;
 
+/** PUBLIC. See `CreateQRunRequest.ifConversationUnavailable`. */
+export const QConversationUnavailableSchema = z.enum(["FAIL", "START_NEW"]);
+export type QConversationUnavailable = z.infer<
+  typeof QConversationUnavailableSchema
+>;
+
 /**
  * PUBLIC. The body a client sends to start a Q run (doc 22 §67).
  *
@@ -304,6 +310,19 @@ export const CreateQRunRequestSchema = z
      * and it grants nothing.
      */
     opening: z.string().trim().min(1).max(Q_OPENING_MAX_LENGTH).optional(),
+    /**
+     * What to do when `conversationId` is not this person's to continue in
+     * their current context (CQ-QX-005: the onboarding thread opened its
+     * conversation before the person had an organisation, and creating one
+     * changed their context). `FAIL` (the default) answers not found;
+     * `START_NEW` asks the same question in a fresh conversation under the
+     * context they have now, and the handle names the new conversation.
+     * A handling preference, never authority: the new run is authorised as
+     * any other, and nothing about the unreachable conversation is read or
+     * revealed. Owned by the Q API so every client (web, mobile) gets the
+     * same behaviour from one place.
+     */
+    ifConversationUnavailable: QConversationUnavailableSchema.optional(),
   })
   .strict();
 

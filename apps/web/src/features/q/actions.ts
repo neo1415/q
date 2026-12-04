@@ -294,56 +294,39 @@ export async function askQAction(
       ? undefined
       : OpeningSchema.safeParse(rawOpening).data;
 
+  // One key for this question, chosen before the transport retry in run()
+  // so a retried send is the same run on the Q API, not a second one.
   const idempotencyKey =
-    rawIdempotencyKey === undefined
+    (rawIdempotencyKey === undefined
       ? undefined
-      : RunIdSchema.safeParse(rawIdempotencyKey).data;
+      : RunIdSchema.safeParse(rawIdempotencyKey).data) ?? crypto.randomUUID();
 
   return run(async (session) => {
-    const start = (
-      inConversation: typeof conversationId,
-      key: string = idempotencyKey ?? crypto.randomUUID(),
-    ) =>
-      createQRun(
-        session,
-        {
-          capability: "ANSWER",
-          message: { text: parsed.data },
-          modality: "TEXT",
-          ...(subjects === undefined ? {} : { subjects }),
-          ...(viewing === undefined ? {} : { viewing }),
-          ...(screen === undefined ? {} : { screen }),
-          ...(inConversation === undefined
-            ? opening === undefined
-              ? {}
-              : { opening }
-            : { conversationId: inConversation }),
-        },
-        key,
-      );
     /**
      * A conversation that is no longer this person's to continue in their
-     * current context (CQ-QX-005, adversarial round 1 #4).
-     *
-     * The onboarding thread opened its Q conversation before the person
-     * had an organisation; creating one changed their actor context, and
-     * the next question met "I couldn't find that Q conversation" — a dead
-     * end over something they never did. Not found is the Q API's answer
-     * for "not yours here"; the question is asked again in a fresh
-     * conversation under the context they have now, and the caller keeps
-     * the new id. Nothing is widened: the new run is authorised as any
-     * other.
+     * current context (CQ-QX-005) is answered by the Q API itself: it asks
+     * the question again in a fresh conversation and names it in the
+     * handle, so the caller keeps the new id. The rule lives there so the
+     * web and a mobile client get it from the same place; nothing is
+     * widened, the new run is authorised as any other.
      */
-    const handle = await start(conversationId).catch((error: unknown) => {
-      if (
-        conversationId !== undefined &&
-        error instanceof ApiProblemError &&
-        error.status === 404
-      ) {
-        return start(undefined, crypto.randomUUID());
-      }
-      throw error;
-    });
+    const handle = await createQRun(
+      session,
+      {
+        capability: "ANSWER",
+        message: { text: parsed.data },
+        modality: "TEXT",
+        ...(subjects === undefined ? {} : { subjects }),
+        ...(viewing === undefined ? {} : { viewing }),
+        ...(screen === undefined ? {} : { screen }),
+        ...(conversationId === undefined
+          ? opening === undefined
+            ? {}
+            : { opening }
+          : { conversationId, ifConversationUnavailable: "START_NEW" }),
+      },
+      idempotencyKey,
+    );
     return {
       runId: handle.runId,
       conversationId: handle.conversationId,
