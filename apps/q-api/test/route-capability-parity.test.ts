@@ -882,6 +882,11 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "q-api/http/q-me-context.ts GET Q_ME_CONTEXT_PATH": exempt(
     "the person's own acting context (their company, firm or none) and setup state, which every Q turn already resolves from the verified token before it answers; read here so a phone routes its first screen",
   ),
+  // Mobile phase 3: a run's own outcome, folded with its approval card.
+  "q-api/http/q-run-prepared.ts GET `${Q_RUNS_PATH}/:runId${Q_RUN_PREPARED_SUFFIX}`":
+    exempt(
+      "the person's own run and its waiting approval, both already read by the run and approval routes; folded here so Work and a phone ask once",
+    ),
   // Owner 14 Nov 2026: the account digest every Q turn already reads.
   "q-api/http/q-account-digest.ts GET Q_ACCOUNT_DIGEST_PATH": exempt(
     "the person's own account digest, which every Q turn is already given before it answers; read here only for the resume opening",

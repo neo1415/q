@@ -7,8 +7,7 @@ import { z } from "zod";
 import {
   ApiProblemError,
   dismissQWorkSuggestion,
-  getQRun,
-  listPendingQApprovals,
+  getQRunPrepared,
   listQWorkDone,
   listQWorkSuggestions,
   setQWorkDelegation,
@@ -18,7 +17,6 @@ import {
   type ApiSession,
 } from "@capital-q/api-client";
 import {
-  isTerminalQRunStatus,
   QWorkSuggestionKeySchema,
   type QWorkDonePageDto,
   type QWorkSuggestionDto,
@@ -211,40 +209,19 @@ export async function preparedAction(
 ): Promise<PageResult<Prepared>> {
   const id = Id.safeParse(runId);
   if (!id.success) return NOT_FOUND;
+  // The Q API folds the run and the approval queue (mobile phase 3,
+  // q-core preparedOf); only the words for a silent answer are the page's.
   return run(
     await qApiSession(),
     async (session): Promise<Prepared> => {
-      const summary = await getQRun(session, id.data);
-      if (
-        summary.status === "AWAITING_APPROVAL" ||
-        isTerminalQRunStatus(summary.status)
-      ) {
-        const pending = await listPendingQApprovals(session);
-        const card = pending.items.find((item) => item.runId === id.data);
-        if (card !== undefined) {
-          return { state: "APPROVAL", approvalId: card.approvalId };
-        }
-      }
-      if (summary.status === "FAILED" || summary.status === "EXPIRED") {
-        return { state: "FAILED" };
-      }
-      if (
-        summary.status === "AWAITING_INPUT" ||
-        isTerminalQRunStatus(summary.status)
-      ) {
-        const said = [...(summary.messages ?? [])]
-          .reverse()
-          .find((message) => message.role === "Q" && message.text);
-        return {
-          state: "ANSWER",
-          text:
-            said?.role === "Q" && said.text !== undefined
-              ? said.text.slice(0, 600)
-              : "Q answered on the Q page.",
-          conversationId: summary.conversationId ?? null,
-        };
-      }
-      return { state: "WORKING" };
+      const prepared = await getQRunPrepared(session, id.data);
+      return prepared.state === "ANSWER"
+        ? {
+            state: "ANSWER",
+            text: prepared.text ?? "Q answered on the Q page.",
+            conversationId: prepared.conversationId,
+          }
+        : prepared;
     },
     "Q couldn't prepare that just now.",
   );

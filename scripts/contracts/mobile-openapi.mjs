@@ -368,6 +368,18 @@ function operations(c) {
         200: ["QMeContext", "QMeContextSchema", "Their own context."],
       },
     },
+    {
+      service: "q-api",
+      method: "get",
+      path: `${runPath}${need(c, "Q_RUN_PREPARED_SUFFIX")}`,
+      operationId: "getQRunPrepared",
+      summary:
+        "What a run Q was asked to prepare has come to: working, an approval to decide, Q's answer, or failed.",
+      parameters: [uuidParam("runId", "The run.")],
+      responses: {
+        200: ["QRunPrepared", "QRunPreparedSchema", "Where the run stands."],
+      },
+    },
   ];
 }
 

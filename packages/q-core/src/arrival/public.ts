@@ -52,6 +52,7 @@ export {
   type OwnContextReads,
 } from "./own-context-resolve.js";
 export { readPlan } from "./plan.js";
+export { preparedOf } from "./prepared.js";
 export {
   ARRIVAL_READ_TIMEOUT_MS,
   CARDS_MAX,

@@ -162,6 +162,7 @@ import {
   registerQRunRoutes,
   type QRunRoutesDependencies,
 } from "./http/q-runs.js";
+import { registerQRunPreparedRoutes } from "./http/q-run-prepared.js";
 import type { RequestAuthenticator } from "./security/actor-context.js";
 import {
   registerQVoiceRoutes,
@@ -519,6 +520,12 @@ export function createApp(
       orchestration: modules.orchestration,
       room: modules.room,
       limiter: modules.qRunLimiter,
+    });
+    // Mobile phase 3: what a prepared run has come to (Work, a phone).
+    registerQRunPreparedRoutes(app, {
+      authenticator: security.authenticator,
+      resolver: security.resolver,
+      identity: security.identity,
     });
     if (modules.room !== undefined) {
       registerQRoomRoutes(app, {

@@ -1404,6 +1404,8 @@ export * from "./arrival-snapshot.js";
 export * from "./arrival-briefing.js";
 // Mobile phase 2: who the person acts as, one read for every client.
 export * from "./me-context.js";
+// Mobile phase 3: what a prepared run has come to.
+export * from "./run-prepared.js";
 // Mobile phase 2: the GPT-Live line's HTTP contracts (moved from q-api).
 export * from "./voice-live.js";
 
