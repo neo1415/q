@@ -14,6 +14,7 @@ import {
 import {
   GatewayNotFoundError,
   GatewayVersionNotDraftError,
+  GateQNoPublishedPolicyError,
   type GatewayId,
   type GatewayVersionId,
   type GateQService,
@@ -140,16 +141,78 @@ function optionsReader({ gateq, entitlements }: OptionsDependencies) {
   };
 }
 
+type PortDependencies = Omit<OptionsDependencies, "gateq"> & {
+  readonly gateq: Pick<
+    GateQService,
+    | "interviewOptions"
+    | "setInterviewOptions"
+    | "getPolicy"
+    | "createDraft"
+    | "publishVersion"
+  >;
+};
+
 /**
  * ADR 0040: the studio's change is the declared app action
  * `gateway.interview_options.set` (its route is generated); this is the
  * service it runs. GateQ authorises on the gateway's row, as for a read.
+ * `publish` (gateway.interview_options.publish, mobile logic 2026-12-04)
+ * is the studio's whole Save: the published version copied into a draft
+ * with the new options, then published, so no client runs the sequence.
  */
 export function gateqInterviewOptionsPort(
-  dependencies: OptionsDependencies,
+  dependencies: PortDependencies,
 ): GateqInterviewOptionsPort {
   const answer = optionsReader(dependencies);
+  const { gateq } = dependencies;
   return {
+    publish: async ({ actor, gatewayId, options }) => {
+      const id = gatewayId as GatewayId;
+      try {
+        // The published policy (GateQ's view check); none published is the
+        // same refusal as a gateway that is not theirs.
+        const policy = await gateq.getPolicy({ actor, gatewayId: id });
+        // Edit, then publish: each GateQ's own check on the gateway's row
+        // (organisation admins). A refusal at the first step leaves nothing.
+        const draft = await gateq.createDraft({
+          actor,
+          gatewayId: id,
+          inboundMode: policy.version.inboundMode,
+          publicTitle: policy.version.publicTitle,
+          publicDescription: policy.version.publicDescription,
+          criteria: policy.criteria.map((criterion) => ({
+            position: criterion.position,
+            requiredness: criterion.requiredness,
+            label: criterion.label,
+            config: criterion.config,
+          })),
+        });
+        await gateq.setInterviewOptions({
+          actor,
+          gatewayId: id,
+          versionId: draft.id,
+          options,
+        });
+        await gateq.publishVersion({
+          actor,
+          gatewayId: id,
+          versionId: draft.id,
+        });
+        return {
+          ok: true,
+          value: await answer(actor, { gatewayId: id, versionId: draft.id }),
+        };
+      } catch (error: unknown) {
+        // A refused edit or publish (not an admin) is the central 403,
+        // as for `set`.
+        if (
+          error instanceof GatewayNotFoundError ||
+          error instanceof GateQNoPublishedPolicyError
+        )
+          return { ok: false, reason: "NOT_FOUND" };
+        throw error;
+      }
+    },
     set: async ({ actor, gatewayId, versionId, options }) => {
       const ids = {
         gatewayId: gatewayId as GatewayId,

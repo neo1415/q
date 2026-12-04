@@ -56,6 +56,16 @@ export const DEFAULT_GATEWAY_INTERVIEW_OPTIONS: GatewayInterviewOptions = {
 export const GATEQ_GATEWAY_INTERVIEW_OPTIONS_PATH =
   "/v1/gateq/gateways/:gatewayId/versions/:versionId/interview-options" as const;
 
+/**
+ * PUT (mobile logic, audit 2026-12-04): change the options applicants meet
+ * now. The API copies the published version into a draft with these
+ * options and publishes it, in one request; the answer is the new
+ * published version's options. Organisation admins only (GateQ's own
+ * investor.gateway.edit and publish checks on the gateway's row).
+ */
+export const GATEQ_GATEWAY_LIVE_INTERVIEW_OPTIONS_PATH =
+  "/v1/gateq/gateways/:gatewayId/interview-options" as const;
+
 export const GatewayInterviewOptionsRequestSchema =
   GatewayInterviewOptionsSchema;
 export type GatewayInterviewOptionsRequest = GatewayInterviewOptions;

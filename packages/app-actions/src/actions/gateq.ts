@@ -4,6 +4,9 @@ import {
   GATEQ_EMBED_ORIGINS_MAX,
   GATEQ_GATEWAY_APPEARANCE_PATH,
   GATEQ_GATEWAY_INTERVIEW_OPTIONS_PATH,
+  GATEQ_GATEWAY_LIVE_INTERVIEW_OPTIONS_PATH,
+  GATEQ_OWN_GATEWAY_PATH,
+  GATEQ_OWN_GATEWAY_POLICY_PATH,
   GATEQ_GATEWAY_BRAND_SUGGESTION_PATH,
   GATEQ_GATEWAY_POLICY_EXTRACTIONS_PATH,
   GATEQ_GATEWAY_STATUS_PATH,
@@ -16,10 +19,14 @@ import {
   GatewayInterviewOptionsRequestSchema,
   GatewayStatusRequestSchema,
   normaliseEmbedOrigin,
+  OpenOwnGatewayRequestSchema,
   PolicyExtractionDtoSchema,
   PolicyExtractionRequestSchema,
+  PublishOwnGatewayPolicyRequestSchema,
   UuidSchema,
   type GatewayBrandSuggestionDto,
+  type GatewayDto,
+  type PublishOwnGatewayPolicyRequest,
   type GatewayInterviewOptions,
   type GatewayInterviewOptionsDto,
   type PolicyExtractionDto,
@@ -557,6 +564,16 @@ export type GateqInterviewOptionsPort = {
     readonly versionId: string;
     readonly options: GatewayInterviewOptions;
   }) => Promise<GateqInterviewOptionsResult>;
+  /**
+   * The options applicants meet now: the published version copied into a
+   * draft with these options, then published, all on the server. Each
+   * step is GateQ's own check on the gateway's row (edit, then publish).
+   */
+  readonly publish: (command: {
+    readonly actor: ActorContext;
+    readonly gatewayId: string;
+    readonly options: GatewayInterviewOptions;
+  }) => Promise<GateqInterviewOptionsResult>;
 };
 
 const InterviewOptions = z
@@ -627,10 +644,209 @@ const SET_INTERVIEW_OPTIONS = defineAppAction<
   qCapability: "offer.gateway_mandate",
 });
 
+const LiveInterviewOptions = z
+  .object({
+    gatewayId: UuidSchema,
+    input: GatewayInterviewOptionsRequestSchema,
+  })
+  .strict();
+
+const NOT_ADMIN_INTERVIEW =
+  "Only an admin of your firm can change how applicants are interviewed.";
+
+/**
+ * Mobile logic (audit 2026-12-04): the studio's Save, whole on the server.
+ * Like the rules, the change is a new version (a draft of exactly what is
+ * published, with the new options, then published); the web and a mobile
+ * app call this one route instead of running the sequence themselves.
+ */
+const PUBLISH_INTERVIEW_OPTIONS = defineAppAction<
+  z.infer<typeof LiveInterviewOptions>,
+  GateqInterviewOptionsResult
+>({
+  name: "gateway.interview_options.publish",
+  short: "publish gateway interview options",
+  area: "gateway",
+  classification: "CONSEQUENTIAL",
+  does: "Publishes which ways applicants may do their GateQ interview (typing, voice, video) and the first one offered, as a new version of their live gateway.",
+  input: LiveInterviewOptions,
+  output: z.custom<GateqInterviewOptionsResult>(),
+  authorize: serviceDecides,
+  run: (ports, context, input) =>
+    (
+      ports.gateqInterviewOptions ?? portMissing("gateqInterviewOptions")
+    ).publish({
+      actor: context.actor,
+      gatewayId: input.gatewayId,
+      options: input.input,
+    }),
+  targets: () => [],
+  supersedes: true,
+  card: (input) => ({
+    summary: "Change how applicants may be interviewed",
+    preview: `${input.input.permitted.map((mode) => WAYS[mode]).join(", ")}; ${WAYS[input.input.defaultMode]} first.`,
+  }),
+  done: (out) =>
+    out.ok
+      ? "Applicants now see your new interview options."
+      : NOT_ADMIN_INTERVIEW,
+  succeeded: (out) => out.ok,
+  http: {
+    method: "PUT",
+    path: GATEQ_GATEWAY_LIVE_INTERVIEW_OPTIONS_PATH,
+    fromRequest: (params, body) => ({
+      gatewayId: params["gatewayId"],
+      input: body,
+    }),
+    respond: (out) =>
+      out.ok ? GatewayInterviewOptionsDtoSchema.parse(out.value) : null,
+    notFound: (out) => !out.ok,
+  },
+  qCapability: "offer.gateway_mandate",
+});
+
+// ---------------------------------------------------------------------------
+// Mobile logic (audit 2026-12-04): the investor organisation's own gateway,
+// opened (CQ-GATE-001) and its confirmed rules published (P7), each one
+// request the API runs whole. Which gateway is theirs comes from the
+// verified actor, never from the caller; creating counts against the
+// plan's gateways and publishing is GateQ's own admin-only check.
+// ---------------------------------------------------------------------------
+
+type OwnGatewayRefusal =
+  "NO_ORGANISATION" | "NO_GATEWAY" | "NOT_ADMIN" | "PLAN_LIMIT";
+
+/**
+ * NO_ORGANISATION: they act for no investor organisation. NO_GATEWAY:
+ * their organisation has no open gateway. NOT_ADMIN: GateQ refused the
+ * change. PLAN_LIMIT: a new gateway is beyond their plan.
+ */
+export type GateqOwnGatewayResult =
+  | { readonly ok: true; readonly value: GatewayDto }
+  | { readonly ok: false; readonly reason: OwnGatewayRefusal };
+
+export type GateqOwnGatewayPort = {
+  readonly open: (actor: ActorContext) => Promise<GateqOwnGatewayResult>;
+  readonly publishPolicy: (
+    actor: ActorContext,
+    criteria: PublishOwnGatewayPolicyRequest["criteria"],
+  ) => Promise<GateqOwnGatewayResult>;
+};
+
+const own = (ports: AppActionPorts) =>
+  ports.gateqOwnGateway ?? portMissing("gateqOwnGateway");
+
+/** About the caller's own organisation and plan: safe to say plainly. */
+const OWN_REFUSALS: Readonly<
+  Record<
+    OwnGatewayRefusal,
+    {
+      readonly code:
+        "RESOURCE_NOT_FOUND" | "PERMISSION_DENIED" | "ENTITLEMENT_REQUIRED";
+      readonly detail: string;
+    }
+  >
+> = {
+  NO_ORGANISATION: {
+    code: "RESOURCE_NOT_FOUND",
+    detail: "Only an investor organisation has a gateway.",
+  },
+  NO_GATEWAY: {
+    code: "RESOURCE_NOT_FOUND",
+    detail: "Open your gateway first.",
+  },
+  NOT_ADMIN: { code: "PERMISSION_DENIED", detail: NOT_THEIRS },
+  PLAN_LIMIT: {
+    code: "ENTITLEMENT_REQUIRED",
+    detail: "Your plan's gateways are all in use.",
+  },
+};
+
+const ownProblem = (out: GateqOwnGatewayResult) =>
+  out.ok ? null : OWN_REFUSALS[out.reason];
+
+const OpenOwn = z.object({ input: OpenOwnGatewayRequestSchema }).strict();
+
+const OPEN_GATEWAY = defineAppAction<
+  z.infer<typeof OpenOwn>,
+  GateqOwnGatewayResult
+>({
+  name: "gateway.open",
+  short: "open my gateway",
+  area: "gateway",
+  classification: "CONSEQUENTIAL",
+  does: "Opens their investor organisation's GateQ gateway: their open gateway, or a new one named for the organisation, published to take every application until they add rules.",
+  input: OpenOwn,
+  output: z.custom<GateqOwnGatewayResult>(),
+  authorize: serviceDecides,
+  run: (ports, context) => own(ports).open(context.actor),
+  targets: () => [],
+  card: () => ({
+    summary: "Open your gateway",
+    preview: "Founders can apply to your firm through it.",
+  }),
+  done: (out) =>
+    out.ok ? "Your gateway is open." : OWN_REFUSALS[out.reason].detail,
+  succeeded: (out) => out.ok,
+  http: {
+    method: "POST",
+    path: GATEQ_OWN_GATEWAY_PATH,
+    fromRequest: (_params, body) => ({ input: body ?? {} }),
+    respond: (out) => (out.ok ? GatewayDtoSchema.parse(out.value) : null),
+    problem: ownProblem,
+  },
+  qCapability: "offer.gateway_mandate",
+});
+
+const PublishOwn = z
+  .object({ input: PublishOwnGatewayPolicyRequestSchema })
+  .strict();
+
+const PUBLISH_POLICY = defineAppAction<
+  z.infer<typeof PublishOwn>,
+  GateqOwnGatewayResult
+>({
+  name: "gateway.policy.publish",
+  short: "publish my gateway rules",
+  area: "gateway",
+  classification: "CONSEQUENTIAL",
+  does: "Publishes exactly the GateQ rules they confirmed as a new version of their gateway; with no rules it takes every application.",
+  input: PublishOwn,
+  output: z.custom<GateqOwnGatewayResult>(),
+  authorize: serviceDecides,
+  run: (ports, context, input) =>
+    own(ports).publishPolicy(context.actor, input.input.criteria),
+  targets: () => [],
+  supersedes: true,
+  card: (input) => ({
+    summary: "Publish your gateway rules",
+    preview:
+      input.input.criteria.length === 0
+        ? "No rules: every application is taken."
+        : input.input.criteria.map((criterion) => criterion.label).join("; "),
+  }),
+  done: (out) =>
+    out.ok
+      ? "Your gateway rules are published."
+      : OWN_REFUSALS[out.reason].detail,
+  succeeded: (out) => out.ok,
+  http: {
+    method: "PUT",
+    path: GATEQ_OWN_GATEWAY_POLICY_PATH,
+    fromRequest: (_params, body) => ({ input: body }),
+    respond: (out) => (out.ok ? GatewayDtoSchema.parse(out.value) : null),
+    problem: ownProblem,
+  },
+  qCapability: "offer.gateway_mandate",
+});
+
 export const GATEQ_ACTIONS: readonly AnyAppAction[] = [
   READ_MANDATE,
   SET_APPEARANCE,
   SUGGEST_BRAND,
   SET_STATUS,
   SET_INTERVIEW_OPTIONS,
+  PUBLISH_INTERVIEW_OPTIONS,
+  OPEN_GATEWAY,
+  PUBLISH_POLICY,
 ];

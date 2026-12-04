@@ -22,6 +22,7 @@ import {
   GATEQ_APPLY_START_PATH,
   GATEQ_APPLY_SUBMIT_PATH,
   GATEQ_APPLY_TURN_PATH,
+  GATEQ_APPLY_VISITOR_HEADER,
   parseContract,
   StartApplicationRequestSchema,
   StartApplicationResponseSchema,
@@ -38,7 +39,9 @@ import {
   type GuestThrottle,
   type IntakeService,
 } from "@capital-q/gateq-intake";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+
+import { clientAddressOf, isPrivateAddress } from "./general-rate-limit.js";
 
 /**
  * `/v1/gateq/apply` — the public applicant surface (CQ-GATE-002R §2–§5).
@@ -132,6 +135,29 @@ export function summaryDto(result: ApplicantTurnResult): unknown {
   });
 }
 
+/**
+ * Who a new application is counted against (formerly the web process's own
+ * map, mobile logic 2026-12-04). A direct caller (a mobile app, a browser)
+ * is its own client address. Capital Q's web server starts for anonymous
+ * visitors from the private network and names the visitor in
+ * GATEQ_APPLY_VISITOR_HEADER; that header is read only from a private
+ * address, so an internet caller cannot pick its own bucket. Null: no
+ * visitor is known (an internal caller that named none), and only the
+ * gateway's ceiling applies, as before. The key is a digest: the address is
+ * never stored, logged or sent on.
+ */
+export function visitorKeyOf(request: FastifyRequest): string | null {
+  const address = clientAddressOf(request);
+  let visitor: string = address;
+  if (isPrivateAddress(address)) {
+    const named = request.headers[GATEQ_APPLY_VISITOR_HEADER];
+    const value = typeof named === "string" ? named.trim() : "";
+    if (value === "" || value.length > 64 || /\s/u.test(value)) return null;
+    visitor = value;
+  }
+  return `visitor:${createHash("sha256").update(visitor).digest("hex")}`;
+}
+
 export function registerGateQApplyRoutes(
   app: FastifyInstance,
   dependencies: GateQApplyRoutesDependencies,
@@ -207,8 +233,20 @@ export function registerGateQApplyRoutes(
       "No such gateway.",
     );
     try {
-      // Before any row or model call. Keyed on the gateway, because a
-      // stranger has no session yet; the web tier adds a per-visitor limit.
+      // Before any row or model call. First the visitor, so one visitor
+      // cannot spend the gateway's ceiling for everyone; then the gateway,
+      // because a stranger has no session yet.
+      const visitor = visitorKeyOf(request);
+      if (
+        throttle !== undefined &&
+        visitor !== null &&
+        !(await throttle.charge({
+          sessionId: visitor,
+          operation: "VISITOR_START",
+        }))
+      ) {
+        throw new IntakeRefusedError("TOO_MANY_REQUESTS");
+      }
       if (
         throttle !== undefined &&
         !(await throttle.charge({

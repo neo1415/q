@@ -36,6 +36,12 @@ import {
   GATEQ_APPLY_START_PATH,
   GATEQ_APPLY_SUBMIT_PATH,
   GATEQ_APPLY_TURN_PATH,
+  GATEQ_APPLY_VISITOR_HEADER,
+  GATEQ_GATEWAY_LIVE_INTERVIEW_OPTIONS_PATH,
+  GATEQ_OWN_GATEWAY_PATH,
+  GATEQ_OWN_GATEWAY_POLICY_PATH,
+  IDEMPOTENCY_KEY_HEADER,
+  type PublishOwnGatewayPolicyRequest,
   GATEQ_GATEWAYS_PATH,
   gateqGatewayApplicationsPath,
   GatewayApplicationListDtoSchema,
@@ -276,11 +282,17 @@ export function getPublicGateway(baseUrl: string, publicId: string) {
   );
 }
 
-/** Anonymous: starts an application; the reply carries its session token. */
+/**
+ * Anonymous: starts an application; the reply carries its session token.
+ * `visitorAddress`: Capital Q's own web server names the visitor it starts
+ * for (the API counts its per-visitor limit on it, and reads it only from
+ * the private network); a direct caller leaves it out.
+ */
 export function startApplication(
   baseUrl: string,
   gatewayPublicId: string,
   mode?: "conversation" | "form",
+  options: { readonly visitorAddress?: string | undefined } = {},
 ) {
   return call(
     { baseUrl, accessToken: "" },
@@ -290,6 +302,59 @@ export function startApplication(
     {
       body:
         mode === undefined ? { gatewayPublicId } : { gatewayPublicId, mode },
+      ...(options.visitorAddress === undefined
+        ? {}
+        : {
+            headers: {
+              [GATEQ_APPLY_VISITOR_HEADER]: options.visitorAddress,
+            },
+          }),
+    },
+  );
+}
+
+/**
+ * Opens the caller's own gateway (`gateway.open`): found or created, then
+ * a first version published, all by the API. One key per press.
+ */
+export function openOwnGateway(session: ApiSession, idempotencyKey: string) {
+  return call(session, "POST", GATEQ_OWN_GATEWAY_PATH, GatewayDtoSchema, {
+    body: {},
+    headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+  });
+}
+
+/** Publishes exactly the confirmed rules on their own gateway (`gateway.policy.publish`). */
+export function publishOwnGatewayPolicy(
+  session: ApiSession,
+  input: PublishOwnGatewayPolicyRequest,
+  idempotencyKey: string,
+) {
+  return call(session, "PUT", GATEQ_OWN_GATEWAY_POLICY_PATH, GatewayDtoSchema, {
+    body: input,
+    headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+  });
+}
+
+/**
+ * The interview options applicants meet now
+ * (`gateway.interview_options.publish`): the API copies the published
+ * version with these options and publishes it.
+ */
+export function publishGatewayInterviewOptions(
+  session: ApiSession,
+  gatewayId: string,
+  input: GatewayInterviewOptionsRequest,
+  idempotencyKey: string,
+) {
+  return call(
+    session,
+    "PUT",
+    path(GATEQ_GATEWAY_LIVE_INTERVIEW_OPTIONS_PATH, { gatewayId }),
+    GatewayInterviewOptionsDtoSchema,
+    {
+      body: input,
+      headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
     },
   );
 }

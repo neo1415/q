@@ -325,6 +325,14 @@ describe("the action registry", () => {
         "offer.gateway_mandate",
         "CONSEQUENTIAL",
       ],
+      // Mobile logic (2026-12-04): the studio's sequences, whole on the API.
+      [
+        "gateway.interview_options.publish",
+        "offer.gateway_mandate",
+        "CONSEQUENTIAL",
+      ],
+      ["gateway.open", "offer.gateway_mandate", "CONSEQUENTIAL"],
+      ["gateway.policy.publish", "offer.gateway_mandate", "CONSEQUENTIAL"],
       // Overnight A3/A5: the data room and Q's reading of the deck.
       ["data_room.document.level.set", "set_data_room_level", "CONSEQUENTIAL"],
       ["data_room.access.request", "request_data_room_access", "CONSEQUENTIAL"],

@@ -470,6 +470,8 @@ export type ApiModules = {
   readonly gateqGatewayAppearanceLogo?: GateQRoutesDependencies["gatewayAppearanceLogo"];
   /** B6/B7: the gateway's administration as the declared actions reach it. */
   readonly gateqGatewayAdmin?: AppActionPorts["gateqGatewayAdmin"];
+  /** Their organisation's own gateway, opened and its rules published. */
+  readonly gateqOwnGateway?: AppActionPorts["gateqOwnGateway"];
   /** CQ-GATE-002: the public applicant surface. Anonymous by design. */
   readonly gateqApply?: GateQApplyRoutesDependencies | undefined;
   /** C3: the GateQ video interview session and its provider bridge. */
@@ -952,6 +954,9 @@ export function createApp(
       ...(modules.gateqGatewayAdmin === undefined
         ? {}
         : { gateqGatewayAdmin: modules.gateqGatewayAdmin }),
+      ...(modules.gateqOwnGateway === undefined
+        ? {}
+        : { gateqOwnGateway: modules.gateqOwnGateway }),
       // B12: a draft's interview options (GateQ authorises on its row).
       ...(modules.gateq === undefined
         ? {}
