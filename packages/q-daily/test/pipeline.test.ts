@@ -155,6 +155,9 @@ function fakeWriter(): DailyStoryWriterPort & {
 
 function fakeTake(
   ids: (stories: readonly { id: string }[]) => string[],
+  paragraphs: readonly string[] = [
+    "Seed rounds in fintech look busy; worth watching who leads them.",
+  ],
 ): DailyTakePort & { calls: number } {
   const port = {
     calls: 0,
@@ -162,9 +165,7 @@ function fakeTake(
       port.calls += 1;
       return Promise.resolve({
         noTake: false,
-        paragraphs: [
-          "Seed rounds in fintech look busy; worth watching who leads them.",
-        ],
+        paragraphs: [...paragraphs],
         storyIds: ids(input.stories),
       });
     },
@@ -322,6 +323,28 @@ describe("an edition, end to end with fakes", () => {
     expect(store.rescheduled.get(USER)?.toISOString()).toBe(
       "2026-10-05T06:00:00.000Z",
     );
+  });
+
+  it("drops a blank paragraph from Q's take instead of losing the take (live 26 Nov 2026)", async () => {
+    const store = memoryStore([reader(USER)]);
+    const service = createDailyEditionService({
+      store,
+      index: fakeIndex(),
+      feeds: () => Promise.resolve([]),
+      writer: fakeWriter(),
+      take: fakeTake(
+        (stories) => [stories[0]?.id ?? ""],
+        ["Seed rounds in fintech look busy.", "Watch who leads them.", ""],
+      ),
+      email: { available: false, send: () => Promise.resolve() },
+      webOrigin: "https://app.example",
+    });
+    await service.tick(NOW, "corr-blank");
+    const edition = QDailyEditionSchema.parse(store.editions[0]);
+    expect(edition.qTake?.paragraphs).toEqual([
+      "Seed rounds in fintech look busy.",
+      "Watch who leads them.",
+    ]);
   });
 
   it("reuses one shared gathering for readers with the same public interests", async () => {

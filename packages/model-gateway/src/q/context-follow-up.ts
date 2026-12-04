@@ -279,10 +279,23 @@ export function createContextFollowUp(dependencies: {
         if (!read.data.answerable) return miss(request, "NOT_ANSWERABLE");
         say = read.data.say?.trim() ?? "";
       } catch (error: unknown) {
-        logger?.warn(
-          { err: error, qRunId: request.runId },
-          "q context follow-up call failed; the full path answers",
-        );
+        // An early follow-up is cancelled on purpose when the turn goes the
+        // full way first; that is not a failure (live 26 Nov 2026: these
+        // read as warnings). Only a real error is logged as one.
+        if (
+          request.signal?.aborted === true ||
+          options.signal?.aborted === true
+        ) {
+          logger?.info(
+            { qRunId: request.runId },
+            "q context follow-up cancelled; the full path answers",
+          );
+        } else {
+          logger?.warn(
+            { err: error, qRunId: request.runId },
+            "q context follow-up call failed; the full path answers",
+          );
+        }
         return miss(request, "FAILED");
       }
       if (say.length === 0) return miss(request, "NOT_ANSWERABLE");

@@ -64,7 +64,9 @@ export const DailyStoryWriterResultSchema = z
     relevant: z.boolean(),
     headline: z.string().trim().min(1).max(160),
     standfirst: z.string().trim().max(300),
-    paragraphs: z.array(z.string().trim().min(1).max(900)).min(1).max(4),
+    // A blank paragraph is dropped by the pipeline rather than refusing the
+    // whole story (live 26 Nov 2026: `paragraphs.2:too_small` refused twice).
+    paragraphs: z.array(z.string().trim().max(900)).min(1).max(4),
     quotes: z
       .array(
         z
@@ -127,7 +129,8 @@ export const DailyQTakeResultSchema = z
   .object({
     /** True when the stories give nothing worth a view for this reader. */
     noTake: z.boolean(),
-    paragraphs: z.array(z.string().trim().min(1).max(700)).max(3),
+    // Blank paragraphs are dropped by the pipeline, not refused (live 26 Nov 2026).
+    paragraphs: z.array(z.string().trim().max(700)).max(3),
     /** The ids of the stories each view rests on. */
     storyIds: z.array(z.string().max(64)).max(8),
   })

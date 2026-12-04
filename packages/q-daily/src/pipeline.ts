@@ -156,8 +156,10 @@ export function checkedStory(
 ): QDailyStory | null {
   if (written === null) return storyFromSource(candidate, section);
   if (!written.relevant) return null;
+  const paragraphs = written.paragraphs.filter((line) => line.length > 0);
+  if (paragraphs.length === 0) return storyFromSource(candidate, section);
   const evidence = [sourceText, candidate.title, candidate.snippet];
-  const prose = [written.headline, written.standfirst, ...written.paragraphs];
+  const prose = [written.headline, written.standfirst, ...paragraphs];
   if (prose.some((line) => inventedNumbers(line, evidence).length > 0)) {
     return storyFromSource(candidate, section);
   }
@@ -198,7 +200,7 @@ export function checkedStory(
     section: deal !== null && section !== "PEOPLE" ? "DEALS" : section,
     headline: written.headline.slice(0, 200),
     standfirst: written.standfirst.slice(0, 400),
-    paragraphs: written.paragraphs.map((line) => line.slice(0, 1_200)),
+    paragraphs: paragraphs.map((line) => line.slice(0, 1_200)),
     quotes,
     sources: [sourceOf(candidate)],
     image: thumbnailOf(candidate),
@@ -523,9 +525,9 @@ export async function writeTake(input: {
       input.signal,
     )
     .catch(() => null);
-  if (result === null || result.noTake || result.paragraphs.length === 0) {
-    return null;
-  }
+  if (result === null || result.noTake) return null;
+  const paragraphs = result.paragraphs.filter((line) => line.length > 0);
+  if (paragraphs.length === 0) return null;
   const ids = new Set(listed.map((story) => story.id));
   const storyIds = [...new Set(result.storyIds)].filter((id) => ids.has(id));
   if (storyIds.length === 0) return null;
@@ -533,13 +535,11 @@ export async function writeTake(input: {
     ...listed.map((story) => `${story.headline} ${story.standfirst}`),
     profile.raise ?? "",
   ];
-  if (
-    result.paragraphs.some((line) => inventedNumbers(line, evidence).length > 0)
-  ) {
+  if (paragraphs.some((line) => inventedNumbers(line, evidence).length > 0)) {
     return null;
   }
   return {
-    paragraphs: result.paragraphs.slice(0, 3).map((line) => line.slice(0, 900)),
+    paragraphs: paragraphs.slice(0, 3).map((line) => line.slice(0, 900)),
     storyIds: storyIds.slice(0, 8),
     truthClass: "Q_INFERENCE",
   };
