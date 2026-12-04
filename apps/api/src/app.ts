@@ -505,7 +505,8 @@ export type ApiModules = {
   readonly proposals?: MeetingProposalPort | undefined;
   /** AUTO: Web Push subscriptions and notification settings. */
   readonly push?:
-    Pick<PushRoutesDependencies, "subscriptions" | "publicKey"> | undefined;
+    | Pick<PushRoutesDependencies, "subscriptions" | "publicKey" | "devices">
+    | undefined;
   /** BIZ-004: handles and the Q Card. Absent: no card or /@handle route. */
   readonly publicIdentity?:
     QCardRoutesDependencies["publicIdentity"] | undefined;

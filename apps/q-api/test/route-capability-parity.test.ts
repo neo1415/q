@@ -121,6 +121,12 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "api/http/push.ts GET NOTIFICATION_SETTINGS_PATH": exempt(
     "the notification settings switches, shown in Settings and the notices panel",
   ),
+  "api/http/push.ts POST PUSH_DEVICES_PATH": exempt(
+    "the installed app registering its own push token after the operating system's permission prompt; only the device can do it",
+  ),
+  "api/http/push.ts DELETE PUSH_DEVICE_PATH": exempt(
+    "the installed app unregistering its own push token on sign-out; a device setting, not something Q does",
+  ),
 
   // R34 relationship chat.
   "api/http/chat.ts GET RELATIONSHIP_MESSAGES_PATH": cap("tool.list_messages"),

@@ -211,6 +211,22 @@ export {
   type NotificationSettings,
   type PushSubscriptionStore,
 } from "./push/delivery.js";
+export {
+  createPushDeviceStore,
+  type PushDevice,
+  type PushDeviceRegistration,
+  type PushDeviceStore,
+} from "./push/devices.js";
+export {
+  disabledMobilePushProvider,
+  disabledMobilePushProviders,
+  mobilePushConnected,
+  type MobilePushDevice,
+  type MobilePushOutcome,
+  type MobilePushProvider,
+  type MobilePushProviders,
+  type MobilePushTransport,
+} from "./push/mobile-push.js";
 // end AUTO block
 // AUTO block: calendar invites without Google (2026-10-02).
 export { meetingIcs, type IcsInvite } from "./schedule/ics.js";

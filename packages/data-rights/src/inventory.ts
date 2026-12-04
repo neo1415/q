@@ -474,6 +474,12 @@ export const PERSONAL_DATA_INVENTORY: readonly InventoryEntry[] = [
     why: "Notices addressed to the person.",
   },
   {
+    table: "communication.push_devices",
+    class: "DELETE",
+    person: by("user_id"),
+    why: "The person's installed apps for push notices (device tokens are never exported).",
+  },
+  {
     table: "communication.push_subscriptions",
     class: "DELETE",
     person: by("user_id"),

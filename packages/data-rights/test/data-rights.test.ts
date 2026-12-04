@@ -81,6 +81,16 @@ describe("the personal-data inventory", () => {
     expect(KEPT_AFTER_DELETION.length).toBeGreaterThanOrEqual(4);
   });
 
+  it("deletes a person's native app push devices with their account, never exporting the token", () => {
+    const entry = PERSONAL_DATA_INVENTORY.find(
+      (candidate) => candidate.table === "communication.push_devices",
+    );
+    expect(entry?.class).toBe("DELETE");
+    expect(entry?.person).toBeDefined();
+    expect(entry?.export ?? false).toBe(false);
+    expect(exportableColumn("token")).toBe(false);
+  });
+
   it("never exports credentials or machine internals", () => {
     for (const column of [
       "refresh_token_ciphertext",

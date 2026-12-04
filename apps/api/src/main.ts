@@ -373,6 +373,7 @@ import {
   meetingBotAttendeeFrom,
   createCounterpartNotices,
   createMeetingProposalPort,
+  createPushDeviceStore,
   createPushSubscriptionStore,
 } from "@capital-q/communication";
 import {
@@ -3524,6 +3525,8 @@ const { app, logger } = createApp(config, security, {
   push: {
     subscriptions: createPushSubscriptionStore(database.sql),
     publicKey: loadWebPushConfig(process.env).publicKey ?? null,
+    // Native app device tokens (mobile groundwork, 2026-12-04).
+    devices: createPushDeviceStore(database.sql),
   },
   gateq,
   // The public gateway page's header (founder ask 2026-10-04): the owning
