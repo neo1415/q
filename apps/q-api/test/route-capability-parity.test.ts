@@ -878,6 +878,10 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   // readers (what needs the person first), read by POST for its device memory.
   "q-api/http/q-arrival-briefing.ts POST Q_ARRIVAL_BRIEFING_PATH":
     cap("tool.what_needs_me"),
+  // Mobile phase 3: a Q room card, filled from the pages' own reads.
+  "q-api/http/q-room-card.ts GET Q_ROOM_CARD_PATH": exempt(
+    "the card Q brings into its own room, filled by code from page reads already classified here (profile, data room, deck, chat, work, readiness, GateQ inbox) under the person's token; Q already reads each through its own read tool",
+  ),
   // Mobile phase 2: who the person acts as, the first read a phone makes.
   "q-api/http/q-me-context.ts GET Q_ME_CONTEXT_PATH": exempt(
     "the person's own acting context (their company, firm or none) and setup state, which every Q turn already resolves from the verified token before it answers; read here so a phone routes its first screen",

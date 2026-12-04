@@ -5,17 +5,16 @@ import {
   type DiscoveredInvestorDto,
   type FitComparisonDto,
   type InvestorGateFitDto,
+  type QRoomCardView,
   type ThesisReadingDto,
 } from "@capital-q/contracts";
 
 import {
   assumptionLabels,
   claimLine,
+  gateLine,
   standingWord,
-} from "@/features/assumptions/words";
-import { gateLine } from "@/features/discover/gate-words";
-
-import type { RoomCardView } from "./room-card-view";
+} from "./words.js";
 
 /**
  * The Q room cards for the investor promises (2026-10-07), built from the
@@ -27,8 +26,8 @@ const ITEMS_MAX = 8;
 export function assumptionsCard(
   board: AssumptionBoardDto,
   object: "ASSUMPTIONS" | "EVIDENCE_BOARD",
-  href: string,
-): RoomCardView {
+  href: string | null,
+): QRoomCardView {
   const counts = [
     { label: "Evidenced", value: String(board.counts.evidenced) },
     { label: "Claimed", value: String(board.counts.claimed) },
@@ -66,8 +65,8 @@ export function assumptionsCard(
 
 export function thesisCard(
   reading: ThesisReadingDto,
-  href: string,
-): RoomCardView {
+  href: string | null,
+): QRoomCardView {
   return {
     heading: "How Q reads your thesis",
     lead:
@@ -97,8 +96,8 @@ export function thesisCard(
 
 export function comparisonCard(
   comparison: FitComparisonDto,
-  href: string,
-): RoomCardView {
+  href: string | null,
+): QRoomCardView {
   return {
     heading: "Your saved companies, side by side",
     lead:
@@ -123,8 +122,8 @@ export function comparisonCard(
 export function investorFitCard(
   investors: readonly DiscoveredInvestorDto[],
   gates: readonly InvestorGateFitDto[],
-  href: string,
-): RoomCardView {
+  href: string | null,
+): QRoomCardView {
   const byInvestor = new Map(
     gates.map((gate) => [gate.investorOrganisationId, gate]),
   );

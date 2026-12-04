@@ -27,19 +27,8 @@ export function gateTally(gate: InvestorGateFitDto): {
   };
 }
 
-/** "meets Seed or pre-seed, Fintech · not met: East Africa only · not known yet: raise". */
-export function gateLine(gate: InvestorGateFitDto): string {
-  const of = (standing: GateCriterionStanding) =>
-    gate.criteria.filter((c) => c.standing === standing).map((c) => c.label);
-  const parts = [
-    of("MET").length === 0 ? null : `meets ${of("MET").join(", ")}`,
-    of("NOT_MET").length === 0 ? null : `not met: ${of("NOT_MET").join(", ")}`,
-    of("UNKNOWN").length === 0
-      ? null
-      : `not known yet: ${of("UNKNOWN").join(", ")}`,
-  ].filter((part): part is string => part !== null);
-  return parts.length === 0 ? "no published criteria" : parts.join(" · ");
-}
+/** "meets Seed or pre-seed, Fintech · not met: …" (q-core's room owns it). */
+export { gateLine } from "@capital-q/q-core/room";
 
 /** The one-sentence summary under a gate's criteria. */
 export function gateSummary(gate: InvestorGateFitDto): string {

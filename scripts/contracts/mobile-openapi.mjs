@@ -380,6 +380,28 @@ function operations(c) {
         200: ["QRunPrepared", "QRunPreparedSchema", "Where the run stands."],
       },
     },
+    // ---- q-api: a Q room card (what Q brings into the room) -------------
+    {
+      service: "q-api",
+      method: "get",
+      path: need(c, "Q_ROOM_CARD_PATH"),
+      operationId: "getRoomCard",
+      summary:
+        "One Q room card, filled from the pages' own reads as the person. A card they may not see is a 404. A null href means the record's own page.",
+      parameters: [
+        {
+          name: "object",
+          in: "path",
+          required: true,
+          schemaFrom: "QRoomObjectSchema",
+        },
+        uuidParam("id", "The record the card shows."),
+      ],
+      query: ["QRoomCardQuery", "QRoomCardQuerySchema"],
+      responses: {
+        200: ["QRoomCardView", "QRoomCardViewSchema", "The card."],
+      },
+    },
   ];
 }
 

@@ -1406,6 +1406,8 @@ export * from "./arrival-briefing.js";
 export * from "./me-context.js";
 // Mobile phase 3: what a prepared run has come to.
 export * from "./run-prepared.js";
+// Mobile phase 3: a Q room card, filled by the Q API.
+export * from "./room-card.js";
 // Mobile phase 2: the GPT-Live line's HTTP contracts (moved from q-api).
 export * from "./voice-live.js";
 

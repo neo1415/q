@@ -1361,6 +1361,107 @@
           }
         }
       }
+    },
+    "/v1/q/room/cards/{object}/{id}": {
+      "servers": [
+        {
+          "url": "{qApiOrigin}",
+          "description": "Capital Q Q API (apps/q-api)",
+          "variables": {
+            "qApiOrigin": {
+              "default": "https://q-api.example.invalid"
+            }
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getRoomCard",
+        "summary": "One Q room card, filled from the pages' own reads as the person. A card they may not see is a 404. A null href means the record's own page.",
+        "tags": [
+          "q-api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "object",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "COMPANY_PROFILE",
+                "DATA_ROOM",
+                "PITCH_DECK",
+                "CHAT_WITH_COMPANY",
+                "CHAT_WITH_INVESTOR",
+                "WORK_PLAN",
+                "CAPITAL_ROUND",
+                "GATEQ_APPLICATION",
+                "SOURCES",
+                "Q_DOCUMENT",
+                "READINESS",
+                "ACTION_PLAN",
+                "FOLLOW_UPS",
+                "ASSUMPTIONS",
+                "EVIDENCE_BOARD",
+                "THESIS",
+                "SAVED_COMPARISON",
+                "INVESTOR_FIT",
+                "READINESS_BLUEPRINT",
+                "INVESTOR_LOOKS_FOR",
+                "INVESTOR_REQUESTS",
+                "DOCUMENT_ACCESS"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The record the card shows.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The card.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QRoomCardView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6462,6 +6563,54 @@
           "investor"
         ]
       },
+      "OutputShared204": {
+        "type": "string",
+        "maxLength": 4000
+      },
+      "OutputShared205": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "$ref": "#/components/schemas/OutputShared204"
+          },
+          "value": {
+            "$ref": "#/components/schemas/OutputShared204"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared206": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "title": {
+            "$ref": "#/components/schemas/OutputShared204"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputShared204"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "meta"
+        ],
+        "additionalProperties": false
+      },
       "OutputShared21": {
         "maxItems": 30,
         "type": "array",
@@ -8692,6 +8841,81 @@
             "additionalProperties": false
           }
         ]
+      },
+      "QRoomCardQuery": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "QRoomCardView": {
+        "type": "object",
+        "properties": {
+          "heading": {
+            "$ref": "#/components/schemas/OutputShared204"
+          },
+          "lead": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputShared204"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "facts": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared205"
+            }
+          },
+          "items": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared206"
+            }
+          },
+          "more": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "href": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open": {
+            "$ref": "#/components/schemas/OutputShared204"
+          }
+        },
+        "required": [
+          "heading",
+          "lead",
+          "facts",
+          "items",
+          "more",
+          "href",
+          "open"
+        ],
+        "additionalProperties": false
       },
       "QRunHandle": {
         "type": "object",

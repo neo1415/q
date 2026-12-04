@@ -31,7 +31,7 @@ import {
   blueprintCard,
   blueprintNotOnPlanCard,
   looksForCard,
-} from "../src/features/q/room/plan-investor-cards";
+} from "@capital-q/q-core/room";
 
 /**
  * Q.04 "Your 3/6/12-month plan" and Q.05 "What this investor looks for",

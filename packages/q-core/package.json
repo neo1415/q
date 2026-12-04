@@ -28,6 +28,10 @@
     "./arrival": {
       "types": "./dist/arrival/public.d.ts",
       "default": "./dist/arrival/public.js"
+    },
+    "./room": {
+      "types": "./dist/room/public.d.ts",
+      "default": "./dist/room/public.js"
     }
   },
   "main": "./dist/index.js",

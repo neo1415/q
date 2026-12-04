@@ -47,6 +47,7 @@ import {
   createMeContextReader,
   ownContextReadsFor,
 } from "./me-context.js";
+import { createRoomCardReader } from "./room-cards.js";
 
 /**
  * The arrival briefing, assembled by the Q API (mobile phase 2, owner
@@ -343,18 +344,21 @@ export function createArrivalBriefingAssembler(
 }
 
 /**
- * The arrival briefing and who the person acts as, when the API's address
- * is configured (CQ_API_URL); otherwise neither, and no routes.
+ * The arrival briefing, who the person acts as and the Q room cards, when
+ * the API's address is configured (CQ_API_URL); otherwise none, and no
+ * routes.
  */
 export function arrivalModulesFor(apiBaseUrl: string | undefined): {
   readonly arrivalBriefing?:
     ReturnType<typeof createArrivalBriefingAssembler> | undefined;
   readonly meContext?: ReturnType<typeof createMeContextReader> | undefined;
+  readonly roomCard?: ReturnType<typeof createRoomCardReader> | undefined;
 } {
   return apiBaseUrl === undefined
     ? {}
     : {
         arrivalBriefing: createArrivalBriefingAssembler(apiBaseUrl),
         meContext: createMeContextReader(apiBaseUrl),
+        roomCard: createRoomCardReader(apiBaseUrl),
       };
 }

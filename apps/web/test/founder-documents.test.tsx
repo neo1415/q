@@ -80,7 +80,7 @@ const { AccessSheet } =
 const { InvestorDataRoom, OwnerDataRoom } =
   await import("../src/features/company/material/data-room");
 const model = await import("../src/features/documents/requests/requests-model");
-const cards = await import("../src/features/q/room/document-cards");
+const cards = await import("@capital-q/q-core/room");
 const fixtures =
   await import("../src/features/documents/requests/review-fixtures");
 

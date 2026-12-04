@@ -3,6 +3,9 @@ import {
   QMeContextSchema,
   qRunPreparedPath,
   QRunPreparedSchema,
+  qRoomCardPath,
+  QRoomCardViewSchema,
+  type QRoomObject,
 } from "@capital-q/contracts";
 
 import { call, type ApiSession } from "./request.js";
@@ -21,4 +24,20 @@ export function getMeContext(session: ApiSession) {
  */
 export function getQRunPrepared(session: ApiSession, runId: string) {
   return call(session, "GET", qRunPreparedPath(runId), QRunPreparedSchema);
+}
+
+/**
+ * A Q room card's content (mobile phase 3), filled by the Q API from the
+ * pages' own reads as the person. A card they may not see is a 404. A Q
+ * API session.
+ */
+export function getRoomCard(
+  session: ApiSession,
+  card: {
+    readonly object: QRoomObject;
+    readonly id: string;
+    readonly title: string;
+  },
+) {
+  return call(session, "GET", qRoomCardPath(card), QRoomCardViewSchema);
 }

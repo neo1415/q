@@ -4,10 +4,9 @@ import {
   inboxItemOpen,
   type DataRoomOwnerView,
   type DocumentAccessDto,
+  type QRoomCardView,
   type RequestInboxDto,
 } from "@capital-q/contracts";
-
-import type { RoomCardView } from "./room-card-view";
 
 /**
  * The Q room cards for founder documents (2026-10-08), built from the
@@ -28,8 +27,8 @@ const day = (iso: string) =>
 /** "What have investors asked me for?": open first, each with its state. */
 export function requestsCard(
   inbox: RequestInboxDto,
-  href: string,
-): RoomCardView {
+  href: string | null,
+): QRoomCardView {
   const lines = inbox.items.flatMap((item) =>
     item.kind === "DOCUMENT_REQUEST"
       ? [
@@ -89,8 +88,8 @@ export function requestsCard(
 export function accessCard(
   room: DataRoomOwnerView,
   access: readonly DocumentAccessDto[],
-  href: string,
-): RoomCardView {
+  href: string | null,
+): QRoomCardView {
   const folders = new Map(room.folders.map((f) => [f.code, f.label]));
   const byId = new Map(access.map((entry) => [entry.documentId, entry]));
   const levelWords = new Map<string, string>(

@@ -35,7 +35,7 @@ import { AssumptionsSection } from "../src/features/assumptions/assumptions-sect
 import { gateLine, gateSummary } from "../src/features/discover/gate-words";
 import { GateFit } from "../src/features/discover/gate-fit";
 import { ThesisSection } from "../src/features/investor/thesis-section";
-import { assumptionsCard } from "../src/features/q/room/promise-cards";
+import { assumptionsCard } from "@capital-q/q-core/room";
 
 /** Investor promises on screen: words and shapes, never a percentage. */
 

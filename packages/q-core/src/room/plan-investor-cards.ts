@@ -1,22 +1,16 @@
 import type {
   DiscoveredInvestorProfileDto,
   InvestorGateFitDto,
+  QRoomCardView,
   ReadinessBlueprintDto,
 } from "@capital-q/contracts";
 
-import {
-  draftHref,
-  gateRows,
-  STANDING_WORDS,
-  standingTally,
-} from "@/features/investors/looks-for";
-
-import type { RoomCardView } from "./room-card-view";
+import { draftHref, gateRows, STANDING_WORDS, standingTally } from "./words.js";
 
 /**
  * Q room cards for the founder's 3/6/12-month plan (Q.04) and for what one
  * investor looks for, with the draft application (Q.05). Pure: the reads
- * happen in room-actions under the founder's own session; these only
+ * happen in the room card read (read.ts) under the founder's own session; these only
  * shape what came back. Never model text.
  */
 
@@ -24,8 +18,8 @@ const ITEMS_MAX = 8;
 
 export function blueprintCard(
   blueprint: ReadinessBlueprintDto,
-  href: string,
-): RoomCardView {
+  href: string | null,
+): QRoomCardView {
   const byId = new Map(blueprint.roadmap.map((step) => [step.id, step]));
   const items = blueprint.sequencing.flatMap((phase) =>
     phase.stepIds.flatMap((id) => {
@@ -59,7 +53,7 @@ export function blueprintCard(
 }
 
 /** Without the plan on their tier: say so, never a sample plan. */
-export function blueprintNotOnPlanCard(href: string): RoomCardView {
+export function blueprintNotOnPlanCard(href: string | null): QRoomCardView {
   return {
     heading: "Your 3/6/12-month plan",
     lead: "The sequenced plan comes with Pro. Your action plan on Capital is free and ready now.",
@@ -74,8 +68,8 @@ export function blueprintNotOnPlanCard(href: string): RoomCardView {
 export function looksForCard(
   investor: DiscoveredInvestorProfileDto,
   gate: InvestorGateFitDto | null,
-  pageHref: string,
-): RoomCardView {
+  pageHref: string | null,
+): QRoomCardView {
   const rows = gateRows(gate);
   const draft = draftHref(gate);
   return {

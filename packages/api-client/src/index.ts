@@ -195,7 +195,7 @@ export {
 // Mobile phase 2: the arrival briefing the Q API assembles.
 export { getArrivalBriefing } from "./arrival.js";
 // Mobile phase 2: who the person acts as, read by the Q API.
-export { getMeContext, getQRunPrepared } from "./me-context.js";
+export { getMeContext, getQRunPrepared, getRoomCard } from "./me-context.js";
 
 export {
   streamQRunEvents,
