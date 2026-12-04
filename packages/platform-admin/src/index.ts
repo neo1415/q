@@ -1,5 +1,6 @@
 import type { DatabaseExecutor, TransactionManager } from "@capital-q/database";
 
+import { resourceNames } from "./resource-names.js";
 import {
   authorize,
   freshAuthenticationOf,
@@ -383,6 +384,10 @@ export function createPlatformAdmin(options: {
       listOrganisations(sql, grant, query),
     // T1: the overview's own figures (spend, active organisations, outbox).
     consoleOverview: (grant: AdminGrant) => consoleOverview(sql, grant),
+    resourceNames: (
+      grant: AdminGrant,
+      request: Parameters<typeof resourceNames>[2],
+    ) => resourceNames(sql, grant, request),
     accountDetail: (grant: AdminGrant, userId: string) =>
       accountDetail(sql, grant, userId),
     setSuspension: (
@@ -469,6 +474,15 @@ export function createPlatformAdmin(options: {
 export type PlatformAdmin = ReturnType<typeof createPlatformAdmin>;
 
 export * from "./permissions.js";
+export { RESOURCE_NAME_LIMIT, type ResourceNames } from "./resource-names.js";
+export {
+  ADMIN_EXPORT_MAX_ROWS,
+  renderExport,
+  storedZip,
+  type ExportMeta,
+  type ExportTable,
+  type RenderedExport,
+} from "./exports.js";
 export {
   freshAuthenticationOf,
   type AdminAccess,

@@ -76,7 +76,7 @@ export default async function AdminOrganisationsPage({
         title="Organisations"
         noun="organisations"
         basePath="/admin/organisations"
-        csvPath="/admin/organisations.csv"
+        exportDataset={context.can("exports.read") ? "organisations" : null}
         columns={columns(t)}
         rows={page?.rows ?? null}
         rowKey={(row) => row.organisationId}

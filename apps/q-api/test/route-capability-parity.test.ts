@@ -452,6 +452,9 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "api/http/admin.ts GET ADMIN_Q_ERRORS_PATH": OPERATIONS_CONSOLE,
   "api/http/admin.ts GET ADMIN_Q_RUN_PATH": OPERATIONS_CONSOLE,
   "api/http/admin.ts GET ADMIN_AUDIT_PATH": OPERATIONS_CONSOLE,
+  // Decision 109: audited bulk exports (CSV, JSON, Excel).
+  "api/http/admin.ts GET ADMIN_EXPORT_PATH": OPERATIONS_CONSOLE,
+  "api/http/admin.ts GET ADMIN_NAMES_PATH": OPERATIONS_CONSOLE,
   "api/http/admin.ts GET ADMIN_FLAGS_PATH": OPERATIONS_CONSOLE,
   // Q Workspace §8: the analytics privacy settings, an operator's switch.
   "api/http/admin.ts GET ANALYTICS_SETTINGS_PATH": OPERATIONS_CONSOLE,

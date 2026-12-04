@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getAdminAccount, getAdminOrganisation } from "@capital-q/api-client";
+import { getAdminNames } from "@capital-q/api-client";
 import type { ApiSession } from "@capital-q/api-client";
 import type { AdminAuditRowDto } from "@capital-q/contracts";
 
@@ -64,8 +64,9 @@ export function auditResourceHref(kind: AuditResourceKind, id: string): string {
 }
 
 /**
- * Reads the names, in parallel, only when the role may read accounts (the
- * permission both detail reads need; the API checks it again).
+ * Reads the names in one call, only when the role may read accounts (the
+ * API checks it again). A names-only read, so labelling the audit never
+ * opens, and never records, a person's or organisation's record.
  */
 export async function auditResourceNames(
   session: ApiSession,
@@ -73,23 +74,21 @@ export async function auditResourceNames(
   canReadAccounts: boolean,
 ): Promise<ReadonlyMap<string, string>> {
   if (!canReadAccounts) return new Map();
-  const found = await Promise.all(
-    auditLookups(rows).map(async ({ key, kind, id }) => {
-      const name =
-        kind === "person"
-          ? await getAdminAccount(session, id)
-              .then((account) => account.name)
-              .catch(() => null)
-          : await getAdminOrganisation(session, id)
-              .then((organisation) => organisation.name)
-              .catch(() => null);
-      return [key, name] as const;
-    }),
-  );
-  return new Map(
-    found.filter(
-      (entry): entry is readonly [string, string] =>
-        entry[1] !== null && entry[1].length > 0,
+  const lookups = auditLookups(rows);
+  if (lookups.length === 0) return new Map();
+  const names = await getAdminNames(session, {
+    people: lookups.filter((l) => l.kind === "person").map((l) => l.id),
+    organisations: lookups
+      .filter((l) => l.kind === "organisation")
+      .map((l) => l.id),
+  }).catch(() => null);
+  if (names === null) return new Map();
+  return new Map([
+    ...names.people.map(
+      (row) => [auditResourceKey("person", row.id), row.name] as const,
     ),
-  );
+    ...names.organisations.map(
+      (row) => [auditResourceKey("organisation", row.id), row.name] as const,
+    ),
+  ]);
 }

@@ -18,7 +18,8 @@ export type AdminRole = (typeof ADMIN_ROLES)[number];
 // 4: P14 company claims and publishing (claims.read/decide, companies.publish).
 // 5: analytics privacy settings (owner 2026-11-06, Q Workspace §8).
 // 6: the site content editor (decision 107): content.read / content.write.
-export const ADMIN_PERMISSIONS_VERSION = 6 as const;
+// 7: exports.read, bulk downloads in several formats (decision 109).
+export const ADMIN_PERMISSIONS_VERSION = 7 as const;
 
 const ALL: readonly AdminRole[] = ADMIN_ROLES;
 const OWNER_OPERATOR_TS: readonly AdminRole[] = [
@@ -125,6 +126,15 @@ export const ADMIN_PERMISSIONS = {
   // step-up, audited.
   "content.read": { roles: ["platform_owner", "operator"], stepUp: false },
   "content.write": { roles: ["platform_owner", "operator"], stepUp: true },
+  // Decision 109: a bulk download (CSV, JSON, Excel) is more than a page
+  // view, so it needs this permission as well as the dataset's own read.
+  // Support and Trust and Safety look records up one at a time; they do not
+  // take the customer list away. Every export is audited with its filter,
+  // format and row count.
+  "exports.read": {
+    roles: ["platform_owner", "operator", "analyst"],
+    stepUp: false,
+  },
 } as const satisfies Record<
   string,
   { readonly roles: readonly AdminRole[]; readonly stepUp: boolean }

@@ -50,6 +50,13 @@ describe("ADMIN_PERMISSIONS v1 (least privilege)", () => {
     }
   });
 
+  it("keeps bulk exports from support and Trust and Safety (decision 109)", () => {
+    expect(roleHolds("support", "exports.read")).toBe(false);
+    expect(roleHolds("trust_and_safety", "exports.read")).toBe(false);
+    expect(roleHolds("operator", "exports.read")).toBe(true);
+    expect(permissionNeedsStepUp("exports.read")).toBe(false);
+  });
+
   it("gives the owner every permission", () => {
     expect(permissionsOf("platform_owner")).toEqual(ADMIN_PERMISSION_NAMES);
   });

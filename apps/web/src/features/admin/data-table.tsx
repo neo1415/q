@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import {
   ADMIN_LIST_SORTS,
   AdminListSortSchema,
+  type AdminExportDataset,
   type AdminListSort,
 } from "@capital-q/contracts";
 import { cx } from "@capital-q/ui";
@@ -12,7 +13,6 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronRight,
-  Download,
   ICON_SIZE,
   ICON_STROKE,
 } from "@capital-q/ui/icons";
@@ -20,6 +20,8 @@ import { fieldControlClassName } from "@capital-q/ui/input";
 import { EmptyState, ErrorState } from "@capital-q/ui/states";
 
 import { serverTNow } from "@/features/i18n/server-now";
+
+import { ExportLinks } from "./export-links";
 
 /**
  * The console's one list table (admin design 2026-11-19 §4 T2): a filter
@@ -74,7 +76,7 @@ export function viewHref(
 export function AdminDataTable<Row>({
   title,
   basePath,
-  csvPath,
+  exportDataset,
   columns,
   rows,
   rowKey,
@@ -90,8 +92,11 @@ export function AdminDataTable<Row>({
 }: {
   readonly title: string;
   readonly basePath: string;
-  /** The CSV of this filter, built from the same permissioned pages. */
-  readonly csvPath: string;
+  /**
+   * The export of this filter (CSV, Excel, JSON), or null for a role that
+   * may not export; the API checks again either way.
+   */
+  readonly exportDataset: AdminExportDataset | null;
   readonly columns: readonly AdminTableColumn<Row>[];
   /** Null when the read failed. */
   readonly rows: readonly Row[] | null;
@@ -173,20 +178,14 @@ export function AdminDataTable<Row>({
               )}
           {firstPage ? "" : t(" · a later page")}
         </p>
-        {rows !== null && rows.length > 0 ? (
-          <a
-            href={viewHref(csvPath, { q: view.q, sort: view.sort })}
-            className={buttonClassName("quiet", "compact")}
-            download
-            data-admin-table-csv
-          >
-            <Download
-              aria-hidden="true"
-              size={ICON_SIZE.compact}
-              strokeWidth={ICON_STROKE}
-            />
-            {t("Download CSV")}
-          </a>
+        {rows !== null && rows.length > 0 && exportDataset !== null ? (
+          <ExportLinks
+            dataset={exportDataset}
+            filters={{
+              q: view.q,
+              sort: view.sort === "newest" ? undefined : view.sort,
+            }}
+          />
         ) : null}
       </div>
 

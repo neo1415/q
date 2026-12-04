@@ -35,9 +35,3 @@ export function auditFiltersFrom(
       : { actorUserId: pick("actorUserId") }),
   };
 }
-
-export function csvCell(value: string): string {
-  // Quote every cell; neutralise spreadsheet formulas (CSV injection).
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return `"${safe.replaceAll('"', '""')}"`;
-}

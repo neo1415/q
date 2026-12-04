@@ -31,6 +31,7 @@ type Row = { readonly id: string; readonly name: string };
 
 const table = (props: {
   rows: readonly Row[] | null;
+  exportDataset?: "accounts" | null;
   view?: {
     q: string;
     sort: "newest" | "oldest" | "name_asc" | "name_desc";
@@ -43,7 +44,9 @@ const table = (props: {
     title="Accounts"
     noun="accounts"
     basePath="/admin/accounts"
-    csvPath="/admin/accounts.csv"
+    exportDataset={
+      props.exportDataset === undefined ? "accounts" : props.exportDataset
+    }
     columns={[
       {
         id: "name",
@@ -132,8 +135,14 @@ describe("the console table", () => {
     ).toBe("/admin/accounts?cursor=next-1");
     expect(screen.queryByRole("link", { name: "First page" })).toBeNull();
     expect(
-      screen.getByRole("link", { name: /Download CSV/ }).getAttribute("href"),
-    ).toBe("/admin/accounts.csv");
+      screen.getByRole("link", { name: "Download CSV" }).getAttribute("href"),
+    ).toBe("/admin/export/accounts?format=csv");
+    expect(
+      screen.getByRole("link", { name: "Download Excel" }).getAttribute("href"),
+    ).toBe("/admin/export/accounts?format=xlsx");
+    expect(
+      screen.getByRole("link", { name: "Download JSON" }).getAttribute("href"),
+    ).toBe("/admin/export/accounts?format=json");
   });
 
   it("keeps the search and order on every link, and offers the first page later on", () => {
@@ -150,7 +159,15 @@ describe("the console table", () => {
     ).toBe("/admin/accounts?q=ada&sort=name_asc");
     expect(
       screen.getByRole("link", { name: /Download CSV/ }).getAttribute("href"),
-    ).toBe("/admin/accounts.csv?q=ada&sort=name_asc");
+    ).toBe("/admin/export/accounts?q=ada&sort=name_asc&format=csv");
+  });
+
+  it("offers no download to a role that may not export", () => {
+    render(table({ rows: [{ id: "a", name: "Ada" }], exportDataset: null }));
+    expect(
+      screen.queryByRole("group", { name: "Download this list" }),
+    ).toBeNull();
+    expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
   });
 
   it("says plainly when nothing matches, and when the read failed", () => {

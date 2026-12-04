@@ -80,7 +80,7 @@ export default async function AdminAccountsPage({
         title="Accounts"
         noun="accounts"
         basePath="/admin/accounts"
-        csvPath="/admin/accounts.csv"
+        exportDataset={context.can("exports.read") ? "accounts" : null}
         columns={columns(t)}
         rows={page?.rows ?? null}
         rowKey={(row) => row.userId}

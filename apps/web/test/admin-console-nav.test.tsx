@@ -23,12 +23,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: () => undefined, push: () => undefined }),
 }));
 
-const getAdminAccount = vi.fn();
-const getAdminOrganisation = vi.fn();
+const getAdminNames = vi.fn();
 vi.mock("@capital-q/api-client", () => ({
-  getAdminAccount: (...args: unknown[]) => getAdminAccount(...args) as unknown,
-  getAdminOrganisation: (...args: unknown[]) =>
-    getAdminOrganisation(...args) as unknown,
+  getAdminNames: (...args: unknown[]) => getAdminNames(...args) as unknown,
 }));
 
 const { ConsoleNav } = await import("../src/features/admin/console-ui");
@@ -174,25 +171,43 @@ describe("audit rows by name", () => {
     );
   });
 
-  it("names what the reads name and keeps the id where a read fails", async () => {
-    getAdminAccount.mockResolvedValueOnce({ name: "Amara Okafor" });
-    getAdminOrganisation.mockRejectedValueOnce(new Error("refused"));
+  it("names what the one names-only read names, and keeps the id for the rest", async () => {
+    getAdminNames.mockResolvedValueOnce({
+      people: [{ id: PERSON, name: "Amara Okafor" }],
+      organisations: [],
+    });
     const names = await auditResourceNames(
       SESSION,
       [row("user_profile", PERSON), row("organisation", ORG)],
       true,
     );
     expect([...names]).toEqual([[`person:${PERSON}`, "Amara Okafor"]]);
+    // Decision 109: names only, never the audited record reads.
+    expect(getAdminNames).toHaveBeenCalledTimes(1);
+    expect(getAdminNames).toHaveBeenCalledWith(SESSION, {
+      people: [PERSON],
+      organisations: [ORG],
+    });
+  });
+
+  it("keeps every id when the names read fails", async () => {
+    getAdminNames.mockRejectedValueOnce(new Error("refused"));
+    const names = await auditResourceNames(
+      SESSION,
+      [row("user_profile", PERSON)],
+      true,
+    );
+    expect(names.size).toBe(0);
   });
 
   it("reads nothing for a role that may not read accounts", async () => {
-    getAdminAccount.mockClear();
+    getAdminNames.mockClear();
     const names = await auditResourceNames(
       SESSION,
       [row("user_profile", PERSON)],
       false,
     );
     expect(names.size).toBe(0);
-    expect(getAdminAccount).not.toHaveBeenCalled();
+    expect(getAdminNames).not.toHaveBeenCalled();
   });
 });
