@@ -11,6 +11,11 @@ import type {
 } from "../application/conversation-service.js";
 import type { IntakeService } from "../application/intake-service.js";
 import { IntakeRefusedError } from "../contracts/index.js";
+import {
+  interviewOptionsOf,
+  type GateqInterviewOptionsPort,
+  type GateqVideoPlanPort,
+} from "../interview/interview-modes.js";
 
 /**
  * The GateQ video interview, server side (directive C3; lead decision
@@ -121,6 +126,10 @@ export type GateqVideoSessionRow = {
 /** Why video is not offered right now; typing is always offered. */
 export type GateqVideoUnavailableReason =
   | "NOT_OFFERED"
+  /** B12: the gateway version the applicant applied under does not permit video. */
+  | "NOT_PERMITTED"
+  /** B12: the gateway organisation's paid video interviews are used up. */
+  | "LIMIT_REACHED"
   | "SUBMITTED"
   | "APPLICATION_SESSIONS_USED"
   | "WEEKLY_ALLOWANCE_USED";
@@ -243,6 +252,8 @@ export type GateqVideoSealer = {
 
 export type GateqVideoRefusal =
   | "DISABLED"
+  | "NOT_PERMITTED"
+  | "LIMIT_REACHED"
   | "ALLOWANCE_EXHAUSTED"
   | "CONCURRENCY_LIMIT"
   | "PROVIDER_UNAVAILABLE";
@@ -279,6 +290,18 @@ export function createGateqVideoInterview(deps: {
   readonly conversation: Pick<ConversationService, "turn" | "openingFor">;
   readonly bridgePath: string;
   readonly eventsPath: string;
+  /**
+   * B12: the interview options of the version the applicant applied under
+   * (absent: every mode permitted, as before).
+   */
+  readonly interviewOptions?: GateqInterviewOptionsPort | undefined;
+  /**
+   * B12: the gateway organisation's plan for paid video interviews
+   * (absent: no plan meter, as before). Checked on availability; one unit
+   * is consumed only when the applicant elects to start a new room, and
+   * given back when the provider fails before a room exists.
+   */
+  readonly videoPlan?: GateqVideoPlanPort | undefined;
   /** The fund's public display name, for Q's tile (never authority). */
   readonly fundFor?:
     ((gatewayId: string) => Promise<string | null>) | undefined;
@@ -355,6 +378,12 @@ export function createGateqVideoInterview(deps: {
     const guest = await deps.intake.authorise(token);
     if (guest.application.status === "SUBMITTED")
       return { available: false, reason: "SUBMITTED" };
+    const options = await interviewOptionsOf(
+      deps.interviewOptions,
+      guest.application,
+    );
+    if (!options.permitted.includes("VIDEO"))
+      return { available: false, reason: "NOT_PERMITTED" };
     // Live 2026-10-15: the offer stayed up after the allowance was spent,
     // so the button led only to a refusal. A used allowance is no offer.
     if (
@@ -366,9 +395,19 @@ export function createGateqVideoInterview(deps: {
       applicationId: guest.application.id,
       tenantId: guest.application.tenantId,
     });
-    return allowance === null || allowance.remaining > 0
-      ? { available: true, reason: null }
-      : { available: false, reason: "WEEKLY_ALLOWANCE_USED" };
+    if (allowance !== null && allowance.remaining <= 0)
+      return { available: false, reason: "WEEKLY_ALLOWANCE_USED" };
+    // The plan last: a used-up plan is no offer, so the applicant is shown
+    // voice or typing instead of a button that only leads to a refusal.
+    if (deps.videoPlan !== undefined) {
+      // A failed plan read is no offer (fail closed), not an error page.
+      const plan = await deps.videoPlan
+        .check(guest.application)
+        .catch(() => null);
+      if (plan === null) return { available: false, reason: "NOT_OFFERED" };
+      if (!plan.allowed) return { available: false, reason: "LIMIT_REACHED" };
+    }
+    return { available: true, reason: null };
   };
 
   /**
@@ -429,19 +468,61 @@ export function createGateqVideoInterview(deps: {
         throw new IntakeRefusedError("ALREADY_SUBMITTED");
       // Contact confirmation and recovery rules are the typed interview's.
       await deps.intake.assertInterviewReady(input.token);
+      // B12: only a mode the published version permits (server-side; the
+      // offer being hidden is not the check).
+      const options = await interviewOptionsOf(
+        deps.interviewOptions,
+        guest.application,
+      );
+      if (!options.permitted.includes("VIDEO"))
+        throw new GateqVideoRefusedError("NOT_PERMITTED");
+      const sessionId = randomUUID();
       const bearer = randomBytes(32).toString("base64url");
       const eventsToken = randomBytes(32).toString("base64url");
-      const reserved = await deps.store.reserve({
-        id: randomUUID(),
-        tenantId: guest.application.tenantId,
-        applicationId: guest.application.id,
-        bridgeTokenHash: sha256(bearer),
-        eventsTokenHash: sha256(eventsToken),
-        guestCredentialSealed: deps.sealer.seal(input.token),
-        maxSeconds: effectiveMaxSeconds(deps.config),
-        perApplication: deps.config.perApplication,
-        concurrency: deps.config.concurrency,
-      });
+      const guestCredentialSealed = deps.sealer.seal(input.token);
+      // B12: the paid unit, taken only now that the applicant has elected
+      // to start, keyed by the session it pays for (a retried consume is
+      // the same unit). A reconnect to an open room takes nothing.
+      const plan = deps.videoPlan;
+      const planKey = `gateq-video-session:${sessionId}`;
+      if (plan !== undefined) {
+        const open = await deps.store.openForApplication(guest.application.id);
+        if (open !== null) return view(open);
+        const taken = await plan.consume({
+          application: guest.application,
+          idempotencyKey: planKey,
+        });
+        if (!taken.allowed) throw new GateqVideoRefusedError("LIMIT_REACHED");
+      }
+      const givePlanBack = async (reason: string) => {
+        if (plan === undefined) return;
+        await plan
+          .release({
+            application: guest.application,
+            idempotencyKey: planKey,
+            reason,
+          })
+          .catch(() => undefined);
+      };
+      const reserved = await deps.store
+        .reserve({
+          id: sessionId,
+          tenantId: guest.application.tenantId,
+          applicationId: guest.application.id,
+          bridgeTokenHash: sha256(bearer),
+          eventsTokenHash: sha256(eventsToken),
+          guestCredentialSealed,
+          maxSeconds: effectiveMaxSeconds(deps.config),
+          perApplication: deps.config.perApplication,
+          concurrency: deps.config.concurrency,
+        })
+        .catch(async (error: unknown) => {
+          await givePlanBack("video session not reserved");
+          throw error;
+        });
+      // No new room: the unit taken for one is given back.
+      if (reserved.kind !== "CREATED")
+        await givePlanBack(`video session ${reserved.kind.toLowerCase()}`);
       if (reserved.kind === "ALLOWANCE")
         throw new GateqVideoRefusedError("ALLOWANCE_EXHAUSTED");
       if (reserved.kind === "CONCURRENCY")
@@ -501,6 +582,9 @@ export function createGateqVideoInterview(deps: {
           await deps.provider
             .endRoom(createdConversationId)
             .catch(() => undefined);
+        // B12: no room was ever made, so nothing was billed: the plan's
+        // unit goes back. A room that existed keeps its unit (it may bill).
+        else await givePlanBack("video provider failed before the room opened");
         await deps.store
           .end({
             id: row.id,

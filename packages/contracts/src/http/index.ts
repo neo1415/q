@@ -1550,6 +1550,8 @@ export {
   type AttributionRowDto,
   type DisputeRowDto,
 } from "./admin.js";
+// B12: GateQ interview options and the applicant's interview modes.
+export * from "./gateq-interview.js";
 // AUTO block: Web Push, app push devices and notification settings (ADR 0030).
 export * from "./push.js";
 // end AUTO block

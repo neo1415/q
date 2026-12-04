@@ -343,3 +343,36 @@ describe("the provider bridge", () => {
     expect(response.body).toContain("say it again");
   });
 });
+
+describe("B12: video not permitted or used up", () => {
+  it("reads as not offered in this strict DTO, and a start is a 409 offering voice or typing", async () => {
+    for (const reason of ["NOT_PERMITTED", "LIMIT_REACHED"] as const) {
+      const { app } = build({
+        availability: vi.fn(() =>
+          Promise.resolve({ available: false, reason }),
+        ),
+        start: vi.fn(() => Promise.reject(new GateqVideoRefusedError(reason))),
+      });
+      const state = await app.inject({
+        method: "GET",
+        url: "/v1/gateq/apply/video",
+        headers: auth(TOKEN),
+      });
+      expect(state.statusCode).toBe(200);
+      expect(state.json()).toMatchObject({
+        available: false,
+        unavailableReason: "NOT_OFFERED",
+      });
+      const start = await app.inject({
+        method: "POST",
+        url: "/v1/gateq/apply/video",
+        headers: auth(TOKEN),
+      });
+      expect(start.statusCode).toBe(409);
+      const detail = String(start.json<{ detail?: unknown }>().detail);
+      expect(detail).toMatch(/talk with Q or continue by typing/);
+      // The investor's plan is never named to the applicant.
+      expect(detail).not.toMatch(/plan/i);
+    }
+  });
+});

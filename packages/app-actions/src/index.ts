@@ -41,6 +41,8 @@ export {
   GATEQ_ACTIONS,
   type GateQPolicyExtractionPort,
   type GateqGatewayAdminPort,
+  type GateqInterviewOptionsPort,
+  type GateqInterviewOptionsResult,
 } from "./actions/gateq.js";
 export type {
   GateqInboxPort,

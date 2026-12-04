@@ -153,6 +153,12 @@ import {
   type GateqVideoRoutesDependencies,
 } from "./http/gateq-video.js";
 import {
+  gateqInterviewOptionsPort,
+  registerGateqInterviewModesRoutes,
+  registerGateqInterviewOptionsRoutes,
+  type GateqInterviewModesRoutesDependencies,
+} from "./http/gateq-interview-options.js";
+import {
   registerGateqVoiceRoutes,
   type GateqVoiceRoutesDependencies,
 } from "./http/gateq-voice.js";
@@ -469,6 +475,9 @@ export type ApiModules = {
   readonly gateqVideo?: GateqVideoRoutesDependencies | undefined;
   /** The GateQ voice-only interview session and its speech bridge. */
   readonly gateqVoice?: GateqVoiceRoutesDependencies | undefined;
+  /** B12: the applicant's interview modes (permitted, available, why not). */
+  readonly gateqInterviewModes?:
+    GateqInterviewModesRoutesDependencies | undefined;
   readonly taxonomy?: TaxonomyRoutesDependencies["taxonomy"] | undefined;
   readonly onboarding?: OnboardingRoutesDependencies["onboarding"] | undefined;
   readonly onboardingNudges?: OnboardingRoutesDependencies["nudges"];
@@ -942,6 +951,15 @@ export function createApp(
       ...(modules.gateqGatewayAdmin === undefined
         ? {}
         : { gateqGatewayAdmin: modules.gateqGatewayAdmin }),
+      // B12: a draft's interview options (GateQ authorises on its row).
+      ...(modules.gateq === undefined
+        ? {}
+        : {
+            gateqInterviewOptions: gateqInterviewOptionsPort({
+              gateq: modules.gateq,
+              entitlements: modules.billing?.entitlements,
+            }),
+          }),
       ...(modules.companyClaims === undefined
         ? {}
         : { companyClaims: modules.companyClaims }),
@@ -1197,6 +1215,13 @@ export function createApp(
       gatewayAppearance: modules.gateqGatewayAppearance,
       gatewayAppearanceLogo: modules.gateqGatewayAppearanceLogo,
     });
+    // B12: a draft's interview options and the video interview plan.
+    registerGateqInterviewOptionsRoutes(app, {
+      authenticator: security.authenticator,
+      resolver: security.resolver,
+      gateq: modules.gateq,
+      entitlements: modules.billing?.entitlements,
+    });
   }
 
   // The applicant side (CQ-GATE-002). Registered separately from the
@@ -1210,6 +1235,9 @@ export function createApp(
   }
   if (modules.gateqVoice !== undefined) {
     registerGateqVoiceRoutes(app, modules.gateqVoice);
+  }
+  if (modules.gateqInterviewModes !== undefined) {
+    registerGateqInterviewModesRoutes(app, modules.gateqInterviewModes);
   }
 
   // Handles and the Q Card (BIZ-004): the owner's card routes and the two

@@ -310,6 +310,12 @@ describe("the action registry", () => {
       // set_gateway_appearance (fromWebsite).
       ["gateway.brand.suggest", "via:set_gateway_appearance", "READ"],
       ["gateway.status.set", "set_gateway_open", "CONSEQUENTIAL"],
+      // B12: a draft's interview options, saved on the Gateway page.
+      [
+        "gateway.interview_options.set",
+        "offer.gateway_mandate",
+        "CONSEQUENTIAL",
+      ],
       // Overnight A3/A5: the data room and Q's reading of the deck.
       ["data_room.document.level.set", "set_data_room_level", "CONSEQUENTIAL"],
       ["data_room.access.request", "request_data_room_access", "CONSEQUENTIAL"],

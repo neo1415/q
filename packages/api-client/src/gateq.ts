@@ -53,6 +53,11 @@ import {
   StartApplicationResponseSchema,
   SubmitApplicationResponseSchema,
   type GatewayDraftRequest,
+  GATEQ_APPLY_INTERVIEW_MODES_PATH,
+  GATEQ_GATEWAY_INTERVIEW_OPTIONS_PATH,
+  GatewayInterviewOptionsDtoSchema,
+  GateqInterviewModesDtoSchema,
+  type GatewayInterviewOptionsRequest,
 } from "@capital-q/contracts";
 
 import { call, type ApiSession } from "./request.js";
@@ -197,6 +202,39 @@ export function setGatewayStatus(
     path("/v1/gateq/gateways/:gatewayId/status", { gatewayId }),
     GatewayDtoSchema,
     { body: { status } },
+  );
+}
+
+/**
+ * B12: a version's interview options and the organisation's video plan
+ * standing. An older API answers 404 (the caller hides the section).
+ */
+export function getGatewayInterviewOptions(
+  session: ApiSession,
+  gatewayId: string,
+  versionId: string,
+) {
+  return call(
+    session,
+    "GET",
+    path(GATEQ_GATEWAY_INTERVIEW_OPTIONS_PATH, { gatewayId, versionId }),
+    GatewayInterviewOptionsDtoSchema,
+  );
+}
+
+/** B12: set a DRAFT's interview options (an admin). */
+export function setGatewayInterviewOptions(
+  session: ApiSession,
+  gatewayId: string,
+  versionId: string,
+  input: GatewayInterviewOptionsRequest,
+) {
+  return call(
+    session,
+    "PUT",
+    path(GATEQ_GATEWAY_INTERVIEW_OPTIONS_PATH, { gatewayId, versionId }),
+    GatewayInterviewOptionsDtoSchema,
+    { body: input },
   );
 }
 
@@ -443,6 +481,18 @@ export function getApplicationCoverage(baseUrl: string, sessionToken: string) {
     "GET",
     GATEQ_APPLY_COVERAGE_PATH,
     ApplicationCoverageDtoSchema,
+  );
+}
+/** B12: which ways of doing the interview this applicant has now. */
+export function getApplicationInterviewModes(
+  baseUrl: string,
+  sessionToken: string,
+) {
+  return call(
+    { baseUrl, accessToken: sessionToken },
+    "GET",
+    GATEQ_APPLY_INTERVIEW_MODES_PATH,
+    GateqInterviewModesDtoSchema,
   );
 }
 /** C3: the applicant's video interview state (offered? live session?). */

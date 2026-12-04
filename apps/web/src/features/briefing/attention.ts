@@ -1,73 +1,23 @@
 import {
   ArrivalSnapshotSchema,
   Q_ARRIVAL_SNAPSHOT_PATH,
-  Q_ATTENTION_PATH,
   type ArrivalSnapshot,
-  QAttentionReportSchema,
   type QAttentionItem,
   type QAttentionReport,
   type QAttentionSource,
 } from "@capital-q/contracts";
 
 /**
- * "Everything that needs you", as one report (RECOVERY-2026-10 lead
- * contract `QAttentionReport`; workstream B owns the server read).
- *
- * Until B's endpoint is composed, the arrival builds the same report from
- * the reads it already makes under the person's session: the decision
- * cards (approvals and held drafts), their NEEDS_YOU notices, and their
- * agents' jobs. A source whose read failed -- or that this bridge cannot
- * read at all -- is listed in `unread`, and is said as "I couldn't check
- * …", never as "nothing needs you" (live 2026-10-08: "nothing is waiting"
- * while an investor's message had waited 21 hours).
- *
- * Swap point: `AttentionReader`. When B's reader lands, the arrival's
- * read uses it and this adapter becomes its fallback.
+ * "Everything that needs you" on the web: the Q API assembles the report
+ * with the arrival briefing (mobile phase 2); here are the snapshot read
+ * the arrival warms, and the words and links the page shows for it.
  */
-
-export type AttentionReader = (
-  since: string,
-) => Promise<QAttentionReport | null>;
-
-/** Workstream B's read (q-api `GET /v1/q/attention`), from contracts. */
-export const Q_ATTENTION_READ_PATH = Q_ATTENTION_PATH;
-
-/**
- * RECOVERY-2026-10 B1: the attention report from the Q API -- the same
- * reader Q's own "what needs me" answer uses, every source, unread sources
- * named. Null when it could not be read (the arrival then uses the bridge
- * below); never an empty report standing in for a failure. The session is
- * the caller's (server-side); nothing here reads cookies, so the module
- * stays safe to import from the arrival's client components.
- */
-export function createQApiAttentionReader(
-  session: { readonly baseUrl: string; readonly accessToken: string } | null,
-  fetchImpl: typeof fetch = fetch,
-): AttentionReader {
-  return async (since) => {
-    if (session === null) return null;
-    try {
-      const url = new URL(Q_ATTENTION_READ_PATH, session.baseUrl);
-      url.searchParams.set("since", since);
-      const response = await fetchImpl(url, {
-        headers: { authorization: `Bearer ${session.accessToken}` },
-        cache: "no-store",
-        signal: AbortSignal.timeout(6_000),
-      });
-      if (!response.ok) return null;
-      const read = QAttentionReportSchema.safeParse(await response.json());
-      return read.success ? read.data : null;
-    } catch {
-      return null;
-    }
-  };
-}
 
 /**
  * W1: the Arrival Snapshot from the Q API, the one read the welcome, Q's
- * turns, the live voice and the Work list share. Null when it could not be
- * read (the arrival then uses the attention read and its bridge); never an
- * empty snapshot standing in for a failure.
+ * turns, the live voice and the Work list share (the arrival warms it).
+ * Null when it could not be read; never an empty snapshot standing in for
+ * a failure.
  */
 export function createQApiArrivalSnapshotReader(
   session: { readonly baseUrl: string; readonly accessToken: string } | null,
