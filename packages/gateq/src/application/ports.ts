@@ -1,4 +1,5 @@
 import type { TransactionContext } from "@capital-q/database";
+import type { GatewayInterviewOptions } from "@capital-q/contracts";
 
 import type {
   CompanyQualificationProjection,
@@ -82,6 +83,17 @@ export type GatewayVersionRepository = {
       readonly publicTitle: string;
       readonly publicDescription: string | null;
       readonly criteria: readonly NewGatewayCriterion[];
+    },
+  ) => Promise<GatewayVersion>;
+  /**
+   * B12: set a draft's interview options. Refuses anything not DRAFT.
+   * Optional so domain-only fakes need not implement it.
+   */
+  readonly setDraftInterviewOptions?: (
+    tx: TransactionContext,
+    input: {
+      readonly versionId: GatewayVersionId;
+      readonly options: GatewayInterviewOptions;
     },
   ) => Promise<GatewayVersion>;
   /**

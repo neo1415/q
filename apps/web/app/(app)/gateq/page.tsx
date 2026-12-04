@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import {
   getGatewayAppearance,
+  getGatewayInterviewOptions,
   getGatewayPolicy,
   getGateqInbox,
   getInvestorMandate,
@@ -40,6 +41,7 @@ import {
 } from "@/features/gateq/page/investor-views";
 import { PolicyEditor } from "@/features/gateq/policy-editor";
 import { GatewayAppearancePanel } from "@/features/gateq/page/gateway-appearance";
+import { GatewayInterviewOptionsPanel } from "@/features/gateq/page/gateway-interview-options";
 import { publicGateway } from "@/features/gateq/public-gateway";
 import { appOrigin } from "@/features/q-card/public-card-data";
 import { qrSvg } from "@/features/q-card/qr";
@@ -204,6 +206,16 @@ export default async function GateqPage({ searchParams }: Props) {
         activeMandateDraft(session, context.investorOrganisationId),
         getGatewayAppearance(session, gatewayId).catch(() => null),
       ]);
+    // B12: the interview options of the version applicants apply under. An
+    // older API has no such route: the panel is then not shown.
+    const interviewOptions =
+      policy === null
+        ? null
+        : await getGatewayInterviewOptions(
+            session,
+            gatewayId,
+            policy.version.id,
+          ).catch(() => null);
     const snippet = `<script src="${origin}/gateq.js" data-gate="${gateway?.publicId ?? ""}" async></script>`;
     const publishedPolicy =
       policy?.version.status === "PUBLISHED" ? policy : null;
@@ -231,17 +243,25 @@ export default async function GateqPage({ searchParams }: Props) {
             }
             canDecide={inbox?.viewer.canDecide ?? false}
             appearance={
-              <GatewayAppearancePanel
-                gatewayId={gatewayId}
-                open={gateway?.status === "ACTIVE"}
-                previewHref={`/g/${gateway?.publicId ?? ""}`}
-                appearance={appearance}
-                organisationName={
-                  appearance?.organisationName ??
-                  published?.organisationDisplayName ??
-                  null
-                }
-              />
+              <>
+                <GatewayAppearancePanel
+                  gatewayId={gatewayId}
+                  open={gateway?.status === "ACTIVE"}
+                  previewHref={`/g/${gateway?.publicId ?? ""}`}
+                  appearance={appearance}
+                  organisationName={
+                    appearance?.organisationName ??
+                    published?.organisationDisplayName ??
+                    null
+                  }
+                />
+                <GatewayInterviewOptionsPanel
+                  gatewayId={gatewayId}
+                  // Display only: the API decides who may change them.
+                  canChange={appearance?.canChange ?? false}
+                  initial={interviewOptions}
+                />
+              </>
             }
             editor={
               <PolicyEditor

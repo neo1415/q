@@ -68,6 +68,8 @@ function problem(
 
 const REFUSAL_WORDS: Record<GateqVoiceRefusedError["reason"], string> = {
   DISABLED: "Voice interviews aren't switched on. You can continue by typing.",
+  NOT_PERMITTED:
+    "This application doesn't offer a voice interview. You can continue by typing; everything you've said is kept.",
   ALLOWANCE_EXHAUSTED:
     "This application's voice sessions are used up. You can continue by typing.",
   CONCURRENCY_LIMIT:

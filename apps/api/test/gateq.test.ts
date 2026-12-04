@@ -131,6 +131,8 @@ function buildApp(options: {
     replaceDraft: notUnderTest,
     publishVersion: notUnderTest,
     qualifyCompany: notUnderTest,
+    interviewOptions: notUnderTest,
+    setInterviewOptions: notUnderTest,
     authoriseEdit: () =>
       options.editDenied === true
         ? Promise.reject(new GatewayNotFoundError())

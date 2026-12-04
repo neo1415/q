@@ -971,6 +971,18 @@ export {
   type GateCriterionStanding,
   type InvestorGateFitDto,
   type InvestorGateFitListDto,
+  // B12: interview options per gateway version.
+  GATEQ_INTERVIEW_MODES,
+  GateqInterviewModeSchema,
+  type GateqInterviewMode,
+  GatewayInterviewOptionsSchema,
+  type GatewayInterviewOptions,
+  DEFAULT_GATEWAY_INTERVIEW_OPTIONS,
+  GATEQ_GATEWAY_INTERVIEW_OPTIONS_PATH,
+  GatewayInterviewOptionsRequestSchema,
+  type GatewayInterviewOptionsRequest,
+  GatewayInterviewOptionsDtoSchema,
+  type GatewayInterviewOptionsDto,
 } from "./gateq.js";
 
 // CQ-GATE-002 -- the public applicant surface: anonymous, credential-scoped.
@@ -1124,6 +1136,13 @@ export {
   type GateqDimensionStatements,
   GateqStatementViewV1Schema,
   type GateqStatementViewV1,
+  // B12: the applicant's interview modes.
+  GATEQ_APPLY_INTERVIEW_MODES_PATH,
+  GATEQ_INTERVIEW_MODE_UNAVAILABLE_REASONS,
+  GateqInterviewModeUnavailableReasonSchema,
+  type GateqInterviewModeUnavailableReason,
+  GateqInterviewModesDtoSchema,
+  type GateqInterviewModesDto,
 } from "./gateq-intake.js";
 
 export {

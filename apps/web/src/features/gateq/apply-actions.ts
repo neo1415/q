@@ -13,6 +13,7 @@ import {
   getApplicationTranscript,
   getApplicationCoverage,
   getApplicationVideo,
+  getApplicationInterviewModes,
   startApplicationVideo,
   endApplicationVideo,
   getApplicationVoice,
@@ -25,6 +26,7 @@ import {
   submitApplication,
 } from "@capital-q/api-client";
 import type {
+  GateqInterviewModesDto,
   ApplicationSummaryDto,
   GateqVideoStateDto,
   GateqVoiceStateDto,
@@ -471,6 +473,24 @@ const videoFailure = (error: unknown): VideoResult => {
       : failed.message,
   };
 };
+
+/**
+ * B12: which ways of doing the interview this applicant has now (the
+ * investor's options, the services and limits). Null when unknown, e.g.
+ * an older API without the route: the page then keeps today's behaviour.
+ */
+export async function interviewModesAction(
+  sessionToken: string,
+): Promise<GateqInterviewModesDto | null> {
+  const token = Token.safeParse(sessionToken);
+  const url = base();
+  if (!token.success || url === null) return null;
+  try {
+    return await getApplicationInterviewModes(url, token.data);
+  } catch {
+    return null;
+  }
+}
 
 export async function videoStateAction(
   sessionToken: string,

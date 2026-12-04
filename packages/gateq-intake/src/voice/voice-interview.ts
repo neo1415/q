@@ -1,5 +1,9 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 
+import {
+  interviewOptionsOf,
+  type GateqInterviewOptionsPort,
+} from "../interview/interview-modes.js";
 import type {
   ApplicantTurnResult,
   ConversationService,
@@ -206,6 +210,8 @@ export type GateqVoiceSealer = {
 
 export type GateqVoiceRefusal =
   | "DISABLED"
+  /** B12: the gateway version the applicant applied under does not permit voice. */
+  | "NOT_PERMITTED"
   | "ALLOWANCE_EXHAUSTED"
   | "CONCURRENCY_LIMIT"
   | "PROVIDER_UNAVAILABLE";
@@ -285,6 +291,11 @@ export function createGateqVoiceInterview(deps: {
    * 32 characters). Without one a dial-back provider is not offered.
    */
   readonly lineSecret?: string | undefined;
+  /**
+   * B12: the interview options of the version the applicant applied under
+   * (absent: voice permitted, as before).
+   */
+  readonly interviewOptions?: GateqInterviewOptionsPort | undefined;
   readonly now?: (() => number) | undefined;
 }) {
   const now = deps.now ?? (() => Date.now());
@@ -331,6 +342,14 @@ export function createGateqVoiceInterview(deps: {
       return { available: false, reason: "NOT_OFFERED", remaining: 0 };
     if (guest.application.status === "SUBMITTED")
       return { available: false, reason: "SUBMITTED", remaining: 0 };
+    // Not permitted by the gateway reads as not offered (the applicant's
+    // modes say which, without widening this strict DTO).
+    if (
+      !(
+        await interviewOptionsOf(deps.interviewOptions, guest.application)
+      ).permitted.includes("VOICE")
+    )
+      return { available: false, reason: "NOT_OFFERED", remaining: 0 };
     const [used, open] = await Promise.all([
       deps.store.countForApplication(keyOf(guest)),
       deps.store.openForApplication(keyOf(guest)),
@@ -411,6 +430,13 @@ export function createGateqVoiceInterview(deps: {
         throw new IntakeRefusedError("ALREADY_SUBMITTED");
       // Contact confirmation and recovery rules are the typed interview's.
       await deps.intake.assertInterviewReady(input.token);
+      // B12: only a mode the published version permits, checked here.
+      if (
+        !(
+          await interviewOptionsOf(deps.interviewOptions, guest.application)
+        ).permitted.includes("VOICE")
+      )
+        throw new GateqVoiceRefusedError("NOT_PERMITTED");
       // A dial-back provider issues its conversation first: the line bearer
       // is derived from that conversation's id. An issued credential nobody
       // connects with costs nothing, and a failure here spends no allowance.

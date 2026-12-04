@@ -332,3 +332,12 @@ export {
   type GateqVoiceUnavailableReason,
 } from "./voice/voice-interview.js";
 export { createPostgresGateqVoiceSessions } from "./voice/postgres-voice-sessions.js";
+// B12: interview modes (permitted ≠ available ≠ chosen) and the video plan port.
+export {
+  createGateqInterviewModes,
+  interviewOptionsOf,
+  type GateqInterviewModes,
+  type GateqInterviewOptionsPort,
+  type GateqVideoPlanPort,
+  type InterviewApplicationRef,
+} from "./interview/interview-modes.js";

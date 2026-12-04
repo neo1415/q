@@ -101,6 +101,9 @@ function world(
   options: {
     provider?: "none" | "failing" | "elevenlabs" | "elevenlabs-failing";
     lineSecret?: string;
+    interviewOptions?: Parameters<
+      typeof createGateqVoiceInterview
+    >[0]["interviewOptions"];
   } = {},
 ) {
   let now = Date.parse("2026-11-14T09:00:00Z");
@@ -184,6 +187,7 @@ function world(
     bridgePath: "/v1/gateq/voice/bridge",
     lineSecret:
       options.lineSecret ?? "line-secret-for-tests-000000000000000000",
+    interviewOptions: options.interviewOptions,
     now: clock,
   });
   return {
@@ -560,5 +564,24 @@ describe("ElevenLabs (dial-back): Q's own voice, the canonical interviewer", () 
     expect(again.session.endsAt).toBe(first.session.endsAt);
     expect(await w.voice.dialBackOpened("conv_1")).toBe(false);
     expect(await w.voice.dialBackOpened("conv_2")).toBe(true);
+  });
+});
+
+describe("B12: the gateway's permitted modes", () => {
+  const typingOnly = () =>
+    Promise.resolve({
+      permitted: ["TEXT"] as ("TEXT" | "VOICE" | "VIDEO")[],
+      defaultMode: "TEXT" as const,
+    });
+  it("voice not permitted: not offered, and refused on start before any provider call", async () => {
+    const w = world({}, { interviewOptions: typingOnly });
+    expect(await w.voice.availability(TOKEN)).toMatchObject({
+      available: false,
+      reason: "NOT_OFFERED",
+    });
+    await expect(
+      w.voice.start({ token: TOKEN, correlationId: "c" }),
+    ).rejects.toMatchObject({ reason: "NOT_PERMITTED" });
+    expect(w.rows).toHaveLength(0);
   });
 });

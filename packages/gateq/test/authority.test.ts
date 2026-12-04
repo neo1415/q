@@ -193,6 +193,18 @@ function world() {
         criterionRows.set(next.id, materialise(next.id, input.criteria));
         return Promise.resolve(next);
       },
+      setDraftInterviewOptions: (_tx, input) => {
+        const current = versionRows.get(input.versionId);
+        if (current === undefined || current.status !== "DRAFT") {
+          throw new Error("no such draft");
+        }
+        const next: GatewayVersion = {
+          ...current,
+          interviewOptions: input.options,
+        };
+        versionRows.set(next.id, next);
+        return Promise.resolve(next);
+      },
       publish: (_tx, input) => {
         const draft = versionRows.get(input.versionId);
         if (draft === undefined) throw new Error("no such version");
@@ -736,5 +748,139 @@ describe("GateQ owns its own policy", () => {
       "gateq.version.published",
     ]);
     expect(result.outcome).toBe("QUALIFIED");
+  });
+});
+
+describe("B12: interview options", () => {
+  const VOICE_FIRST = {
+    permitted: ["TEXT", "VOICE"] as ("TEXT" | "VOICE" | "VIDEO")[],
+    defaultMode: "VOICE" as const,
+  };
+  const draftOf = async (w: ReturnType<typeof world>) => {
+    const gateway = await gatewayFor(w);
+    const draft = await w.service.createDraft({
+      actor: ADMIN_A,
+      gatewayId: gateway.id,
+      inboundMode: "QUALIFIED",
+      publicTitle: "Seed-stage fintech",
+      criteria: [GEO_CRITERION],
+    });
+    return { gateway, draft };
+  };
+
+  it("an admin sets a draft's options; unset means today's behaviour; it is audited", async () => {
+    const w = world();
+    const { gateway, draft } = await draftOf(w);
+    const before = await w.service.interviewOptions({
+      actor: ADMIN_A,
+      gatewayId: gateway.id,
+      versionId: draft.id,
+    });
+    expect(before.options).toEqual({
+      permitted: ["TEXT", "VOICE", "VIDEO"],
+      defaultMode: "TEXT",
+    });
+    expect(before.editable).toBe(true);
+    await w.service.setInterviewOptions({
+      actor: ADMIN_A,
+      gatewayId: gateway.id,
+      versionId: draft.id,
+      options: VOICE_FIRST,
+    });
+    const after = await w.service.interviewOptions({
+      actor: ADMIN_A,
+      gatewayId: gateway.id,
+      versionId: draft.id,
+    });
+    expect(after.options).toEqual(VOICE_FIRST);
+    expect(w.audited).toContain("gateq.draft.interview_options_updated");
+  });
+
+  it("a member reads them and may not change them (decision 110)", async () => {
+    const w = world();
+    const { gateway, draft } = await draftOf(w);
+    const read = await w.service.interviewOptions({
+      actor: MEMBER_A,
+      gatewayId: gateway.id,
+      versionId: draft.id,
+    });
+    expect(read.editable).toBe(false);
+    await expect(
+      w.service.setInterviewOptions({
+        actor: MEMBER_A,
+        gatewayId: gateway.id,
+        versionId: draft.id,
+        options: VOICE_FIRST,
+      }),
+    ).rejects.toThrow("investor.gateway.edit");
+  });
+
+  it("another organisation is told there is no such gateway", async () => {
+    const w = world();
+    const { gateway, draft } = await draftOf(w);
+    for (const call of [
+      () =>
+        w.service.interviewOptions({
+          actor: ADMIN_B,
+          gatewayId: gateway.id,
+          versionId: draft.id,
+        }),
+      () =>
+        w.service.setInterviewOptions({
+          actor: ADMIN_B,
+          gatewayId: gateway.id,
+          versionId: draft.id,
+          options: VOICE_FIRST,
+        }),
+    ]) {
+      await expect(call()).rejects.toBeInstanceOf(GatewayNotFoundError);
+    }
+  });
+
+  it("a version of another gateway is not found through this one", async () => {
+    const w = world();
+    const { draft } = await draftOf(w);
+    const other = await gatewayFor(w);
+    await expect(
+      w.service.setInterviewOptions({
+        actor: ADMIN_A,
+        gatewayId: other.id,
+        versionId: draft.id,
+        options: VOICE_FIRST,
+      }),
+    ).rejects.toBeInstanceOf(GatewayNotFoundError);
+  });
+
+  it("a published version's options are frozen, and invalid options are refused", async () => {
+    const w = world();
+    const { gateway, draft } = await draftOf(w);
+    await expect(
+      w.service.setInterviewOptions({
+        actor: ADMIN_A,
+        gatewayId: gateway.id,
+        versionId: draft.id,
+        // Typing is always permitted; the default must be permitted.
+        options: { permitted: ["VOICE"], defaultMode: "VIDEO" },
+      }),
+    ).rejects.toThrow();
+    await w.service.publishVersion({
+      actor: ADMIN_A,
+      gatewayId: gateway.id,
+      versionId: draft.id,
+    });
+    const read = await w.service.interviewOptions({
+      actor: ADMIN_A,
+      gatewayId: gateway.id,
+      versionId: draft.id,
+    });
+    expect(read.editable).toBe(false);
+    await expect(
+      w.service.setInterviewOptions({
+        actor: ADMIN_A,
+        gatewayId: gateway.id,
+        versionId: draft.id,
+        options: VOICE_FIRST,
+      }),
+    ).rejects.toBeInstanceOf(GatewayVersionNotDraftError);
   });
 });

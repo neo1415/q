@@ -10,6 +10,11 @@ export const FEATURE_AI_IMAGES = "documents.ai_images" as const;
 export const FEATURE_RESEARCH = "q.research" as const;
 export const FEATURE_DAILY_EDITIONS = "q.daily_editions" as const;
 export const FEATURE_GATEWAYS = "gateq.gateways" as const;
+/**
+ * B12: paid GateQ video interviews per organisation per month, consumed
+ * only when an applicant starts a room. Voice and typing are never metered.
+ */
+export const FEATURE_VIDEO_INTERVIEWS = "gateq.video_interviews" as const;
 /** Optional advanced present-evidence indicator; core InvestIQ stays free. */
 export const FEATURE_UNICORN_POTENTIAL =
   "intelligence.unicorn_potential" as const;
@@ -21,6 +26,7 @@ export const GATED_FEATURE_KEYS = [
   FEATURE_RESEARCH,
   FEATURE_DAILY_EDITIONS,
   FEATURE_GATEWAYS,
+  FEATURE_VIDEO_INTERVIEWS,
 ] as const;
 export type GatedFeatureKey = (typeof GATED_FEATURE_KEYS)[number];
 

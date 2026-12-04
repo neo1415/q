@@ -5,6 +5,11 @@ import {
   occurredNow,
   type MaterialActionAuditWriter,
 } from "@capital-q/audit";
+import {
+  DEFAULT_GATEWAY_INTERVIEW_OPTIONS,
+  GatewayInterviewOptionsSchema,
+  type GatewayInterviewOptions,
+} from "@capital-q/contracts";
 import type { TransactionManager } from "@capital-q/database";
 import type { Logger } from "@capital-q/observability";
 import {
@@ -180,6 +185,28 @@ export type GateQService = {
     readonly actor: ActorContext;
     readonly gatewayId: GatewayId;
   }) => Promise<Gateway>;
+  /**
+   * B12: a version's interview options and whether the actor may change
+   * them (investor.gateway.edit on a draft). Another organisation's
+   * gateway, or a version of a different gateway, is "not found".
+   */
+  readonly interviewOptions: (command: {
+    readonly actor: ActorContext;
+    readonly gatewayId: GatewayId;
+    readonly versionId: GatewayVersionId;
+  }) => Promise<{
+    readonly gateway: Gateway;
+    readonly version: GatewayVersion;
+    readonly options: GatewayInterviewOptions;
+    readonly editable: boolean;
+  }>;
+  /** B12: set a draft's interview options (investor.gateway.edit). */
+  readonly setInterviewOptions: (command: {
+    readonly actor: ActorContext;
+    readonly gatewayId: GatewayId;
+    readonly versionId: GatewayVersionId;
+    readonly options: GatewayInterviewOptions;
+  }) => Promise<GatewayVersion>;
   /** Anonymous. No actor, no authority, and only ever a published gateway. */
   readonly publicGateway: (
     publicId: GatewayPublicId,
@@ -498,6 +525,80 @@ export function createGateQService(
 
     authoriseEdit: (command) =>
       authorised(command.actor, command.gatewayId, GATEWAY_EDIT),
+
+    interviewOptions: async (command) => {
+      const gateway = await authorised(
+        command.actor,
+        command.gatewayId,
+        GATEWAY_VIEW,
+      );
+      const version = await versions.findById(command.versionId);
+      if (version === null || version.gatewayId !== gateway.id) {
+        throw new GatewayNotFoundError();
+      }
+      const canEdit =
+        version.status === "DRAFT" &&
+        // Wrapped so a refusal thrown synchronously is "not editable" too.
+        (await (async () =>
+          authorization.requireCapability({
+            actor: command.actor,
+            capability: GATEWAY_EDIT,
+            resource: ResourceScopeSchema.parse({
+              kind: "RESOURCE",
+              tenantId: gateway.tenantId,
+              organisationId: gateway.organisationId,
+              resourceType: "investor_gateway",
+              resourceId: gateway.id,
+            }),
+          }))()
+          .then(() => true)
+          .catch(() => false));
+      return {
+        gateway,
+        version,
+        options: version.interviewOptions ?? DEFAULT_GATEWAY_INTERVIEW_OPTIONS,
+        editable: canEdit,
+      };
+    },
+
+    setInterviewOptions: async (command) => {
+      // Who reaches the organisation by video is a cost the organisation
+      // carries: editing it is editing the draft (admins; members read).
+      const gateway = await authorised(
+        command.actor,
+        command.gatewayId,
+        GATEWAY_EDIT,
+      );
+      const options = GatewayInterviewOptionsSchema.parse(command.options);
+      const existing = await versions.findById(command.versionId);
+      if (existing === null || existing.gatewayId !== gateway.id) {
+        throw new GatewayNotFoundError();
+      }
+      if (existing.status !== "DRAFT") throw new GatewayVersionNotDraftError();
+      const setOptions = versions.setDraftInterviewOptions;
+      if (setOptions === undefined) {
+        throw new Error("gateq: interview options are not supported here");
+      }
+      return transactions.run(async (tx) => {
+        const version = await setOptions(tx, {
+          versionId: existing.id,
+          options,
+        });
+        await recordAudit(
+          tx,
+          command.actor,
+          gateway,
+          "gateq.draft.interview_options_updated",
+          {
+            versionNumber: version.versionNumber,
+            voice: options.permitted.includes("VOICE"),
+            video: options.permitted.includes("VIDEO"),
+            defaultMode: options.defaultMode,
+          },
+        );
+        return version;
+      });
+    },
 
     publicGateway: async (publicId) => {
       const policy = await policies.publishedPolicyByPublicId(publicId);
