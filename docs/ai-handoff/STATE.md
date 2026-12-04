@@ -1,6 +1,12 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 4 December 2026, 16:25 UTC (integration lead, Claude)
+## CURRENT — 4 December 2026, 17:35 UTC (integration lead, Claude)
+
+- Production = `9d70b3151` (17:28 UTC); rollback point `3a5e63d0c`. Hosted migrations 322, none pending.
+- Added: mandate start-discover as an app action, and relationship digests in api. Five of the 14 web LOGIC items are now in the APIs.
+- Next: Q reply draft (read without side effects; the client rejects the approval explicitly) and the work report step as an app action.
+
+## PREVIOUS — 4 December 2026, 16:25 UTC (integration lead, Claude)
 
 - Production = `3a5e63d0c` (16:18 UTC); rollback point `2076962df`. Hosted migrations 322, none pending.
 - Added: the Q room cards in q-api (mobile phase 3).

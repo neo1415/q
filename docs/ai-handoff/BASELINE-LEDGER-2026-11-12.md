@@ -1146,3 +1146,12 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - data room (Halyard): 200, empty, because nothing is shared with her;
     - an unknown GateQ application: 404 with fixed wording;
     - no token: 401; an unknown kind: 422.
+- **9d70b3151 deployed 17:28 UTC on 4 Dec** (gate PASS 17:27:43Z; rollback point `3a5e63d0c`; no migrations).
+  - **Shipped:**
+    - app action `investor.mandate.start_discover` (CONSEQUENTIAL; Q still activates only via `change_my_mandate` on an approval card);
+    - `GET /v1/network/relationship-digests` (`@capital-q/network/digests`; the web depends on that subpath only, which imports contracts only).
+  - **Live as Savanna:**
+    - start-discover on her own organisation: 200 `ALREADY_ACTIVE`, with mandates unchanged (1 ACTIVE before and after);
+    - on Thames's organisation: 404; without an idempotency key: 422;
+    - digests: 200, her two relationships returned and the unknown id omitted; no token 401;
+    - `/relationships` and `/discover` load at 200.
