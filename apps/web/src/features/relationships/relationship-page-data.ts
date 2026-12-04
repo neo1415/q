@@ -1,29 +1,21 @@
 import "server-only";
 
 import {
-  getChatThread,
-  getCompanyNetworkPreview,
-  getCompanyProfile,
-  getDiligence,
-  getDiscoveredInvestor,
-  getOwnInterest,
-  getRelationshipBrief,
-  getRelationshipWithCompany,
-  getRelationshipWithInvestor,
-  listRelationshipMeetings,
-  listCompanyRelationships,
-  listIncomingInterest,
+  ApiProblemError,
+  getCompanySideRelationshipRecord,
+  getInvestorSideRelationshipRecord,
 } from "@capital-q/api-client";
-import {
-  isMatchedRelationshipState,
-  type ChatThreadDto,
-  type DiligenceDto,
-  type CompanyInterestStatusDto,
-  type IncomingInterestDto,
-  type MeetingDto,
-  type PitchSummaryDto,
-  type RelationshipBrief,
-  type RelationshipStatusDto,
+import type {
+  ChatThreadDto,
+  CompanyInterestStatusDto,
+  DiligenceDto,
+  IncomingInterestDto,
+  MeetingDto,
+  PitchSummaryDto,
+  RelationshipBrief,
+  RelationshipCommitmentsDto,
+  RelationshipPassResponseDto,
+  RelationshipStatusDto,
 } from "@capital-q/contracts";
 
 import { countryLabel, stageLabel } from "@/features/company/declared-labels";
@@ -34,12 +26,11 @@ import { absentSentence } from "./relationship-words";
 
 /**
  * What a relationship's pages (overview and conversation) read, once, as
- * the person (founder design 2026-09-28). Each side reads only through its
- * own authorised endpoints: an investor sees the company's network
- * projection; a founder sees the investor as Discover would show them, and
- * the name the relationship already carries. Nothing is read that the
- * pages before this redesign did not already read, except the thread's
- * first page for the messages preview.
+ * the person (founder design 2026-09-28). Since 5 Dec 2026 (mobile page
+ * loaders, audit items 6 and 7) one read: the API's relationship record
+ * from this side (`@capital-q/network/record`), which reads each fact
+ * through its own authorised endpoint, exactly as this page used to. Here
+ * the facts only become words: labels, locations, chips and sentences.
  */
 
 export type CounterpartProfile = {
@@ -95,65 +86,43 @@ type Loaded<Extra> =
        * nothing is on record or the brief itself could not be read.
        */
       readonly brief: RelationshipBrief | null;
+      /** Read for a PASSED record; null otherwise or unreadable. */
+      readonly pass: RelationshipPassResponseDto | null;
+      /** Read for an INVESTED record; null otherwise or unreadable. */
+      readonly commitments: RelationshipCommitmentsDto | null;
       /** Said when nothing is on record that this side can see. */
       readonly absentSentence: string;
     } & Extra);
 
-async function meetingsFor(
-  session: NonNullable<Awaited<ReturnType<typeof apiSession>>>,
-  relationship: RelationshipStatusDto | null,
-): Promise<{
-  readonly meetings: readonly MeetingDto[];
-  readonly meetingsRead: boolean;
-}> {
-  if (
-    relationship === null ||
-    !isMatchedRelationshipState(relationship.state)
-  ) {
-    return { meetings: [], meetingsRead: true };
-  }
-  // A failed read is said as such (R1), never shown as "no calls".
-  return listRelationshipMeetings(session, relationship.relationshipId)
-    .then((list) => ({ meetings: list.items, meetingsRead: true }))
-    .catch(() => ({ meetings: [], meetingsRead: false }));
-}
+const COULD_NOT_LOAD =
+  "This relationship couldn't load just now. Nothing has changed; try again in a moment.";
 
-async function diligenceFor(
-  session: NonNullable<Awaited<ReturnType<typeof apiSession>>>,
-  relationship: RelationshipStatusDto | null,
-): Promise<DiligenceDto | null> {
-  if (
-    relationship === null ||
-    !relationship.milestones.some(
-      (milestone) => milestone.state === "IN_DILIGENCE",
-    )
-  ) {
-    return null;
-  }
-  return getDiligence(session, relationship.relationshipId).catch(() => null);
-}
+const notFound = (error: unknown) =>
+  error instanceof ApiProblemError && error.status === 404;
 
-async function briefFor(
-  session: NonNullable<Awaited<ReturnType<typeof apiSession>>>,
-  relationship: RelationshipStatusDto | null,
-): Promise<RelationshipBrief | null> {
-  if (relationship === null) return null;
-  return getRelationshipBrief(session, relationship.relationshipId).catch(
-    () => null,
-  );
-}
-
-async function threadFor(
-  session: NonNullable<Awaited<ReturnType<typeof apiSession>>>,
-  relationship: RelationshipStatusDto | null,
-): Promise<ChatThreadDto | null> {
-  if (
-    relationship === null ||
-    !isMatchedRelationshipState(relationship.state)
-  ) {
-    return null;
-  }
-  return getChatThread(session, relationship.relationshipId).catch(() => null);
+/** The record's relationship parts, as the pages already took them. */
+function partsOf(record: {
+  readonly relationship: RelationshipStatusDto | null;
+  readonly thread: ChatThreadDto | null;
+  readonly meetings: readonly MeetingDto[] | null;
+  readonly diligence: DiligenceDto | null;
+  readonly brief: RelationshipBrief | null;
+  readonly pass: RelationshipPassResponseDto | null;
+  readonly commitments: RelationshipCommitmentsDto | null;
+  readonly readAt: string;
+}) {
+  return {
+    relationship: record.relationship,
+    thread: record.thread,
+    // A failed read is said as such (R1), never shown as "no calls".
+    meetings: record.meetings ?? [],
+    meetingsRead: record.meetings !== null,
+    diligence: record.diligence,
+    brief: record.brief,
+    pass: record.pass,
+    commitments: record.commitments,
+    readAt: Date.parse(record.readAt),
+  };
 }
 
 /** An investor organisation's relationship with one company. */
@@ -183,26 +152,18 @@ export async function loadInvestorSideRelationship(companyId: string): Promise<
         "Relationships with companies belong to an investor organisation. This one is not yours to see.",
     };
   }
-  const company = await getCompanyNetworkPreview(session, companyId).catch(
-    () => null,
-  );
-  if (company === null) {
+  let record;
+  try {
+    record = await getInvestorSideRelationshipRecord(session, companyId);
+  } catch (error: unknown) {
     return {
       kind: "UNAVAILABLE",
-      sentence:
-        "This company isn't available to you. It may not be discoverable, or it may no longer exist.",
+      sentence: notFound(error)
+        ? "This company isn't available to you. It may not be discoverable, or it may no longer exist."
+        : COULD_NOT_LOAD,
     };
   }
-  const [status, own, profile] = await Promise.all([
-    getRelationshipWithCompany(session, company.companyId).catch(() => null),
-    getOwnInterest(session, company.companyId).catch(() => null),
-    // The profile's videos are already asked of the player's own rule, so
-    // this page offers exactly the pitch the profile counts and playback
-    // admits -- never one that then fails to load.
-    getCompanyProfile(session, company.companyId).catch(() => null),
-  ]);
-  const playable = profile?.videos[0] ?? null;
-  const relationship = status?.relationship ?? null;
+  const { company } = record;
   const location = [
     company.headquartersCity,
     countryLabel(company.headquartersCountry),
@@ -213,13 +174,12 @@ export async function loadInvestorSideRelationship(companyId: string): Promise<
     kind: "OK",
     companyId: company.companyId,
     counterpart: company.canonicalName,
-    relationship,
-    own,
+    own: record.interest,
     // The same playable pitch the company page lists (live 2026-10-02: a
     // connected investor saw none here; 2026-10-03: one was offered here
     // that playback then refused).
     pitch:
-      playable === null
+      record.pitch === null
         ? null
         : {
             companyId: company.companyId,
@@ -227,18 +187,14 @@ export async function loadInvestorSideRelationship(companyId: string): Promise<
             shortDescription: company.shortDescription,
             currentStageCode: company.currentStageCode,
             headquartersCountry: company.headquartersCountry,
-            pitch: playable,
+            pitch: record.pitch,
           },
-    thread: await threadFor(session, relationship),
-    ...(await meetingsFor(session, relationship)),
-    diligence: await diligenceFor(session, relationship),
-    brief: await briefFor(session, relationship),
-    readAt: Date.now(),
+    ...partsOf(record),
     profile: {
       ...NO_PROFILE,
       // The profile read's own card-scoped images; nothing new is asked.
-      photoUrl: profile?.photoUrl ?? null,
-      coverUrl: profile?.coverUrl ?? null,
+      photoUrl: record.photoUrl,
+      coverUrl: record.coverUrl,
       companyId: company.companyId,
       about: company.shortDescription ?? company.primaryDescription,
       location: location.length === 0 ? null : location,
@@ -248,7 +204,7 @@ export async function loadInvestorSideRelationship(companyId: string): Promise<
       ),
     },
     absentSentence: absentSentence(
-      status !== null,
+      record.relationshipRead,
       "organisation",
       company.canonicalName,
     ),
@@ -275,55 +231,33 @@ export async function loadCompanySideRelationship(
         "Relationships with investors belong to a company. This one is not yours to see.",
     };
   }
-  const [incoming, status, listed, investor] = await Promise.all([
-    listIncomingInterest(session, context.companyId).catch(() => null),
-    getRelationshipWithInvestor(session, investorOrganisationId).catch(
-      () => null,
-    ),
-    listCompanyRelationships(session, context.companyId).catch(() => null),
-    getDiscoveredInvestor(session, investorOrganisationId).catch(() => null),
-  ]);
-  // Newest first: after a decline an organisation may express interest
-  // again, and the pending one is the one to answer.
-  const fromThisInvestor = (incoming?.items ?? [])
-    .filter((item) => item.investorOrganisationId === investorOrganisationId)
-    .toSorted((a, b) => b.expressedAt.localeCompare(a.expressedAt));
-  // The name the company may know them by: from their interest, from the
-  // company's own relationship list (a request the founder sent, ADR 0023),
-  // or as Discover shows them. Never guessed.
-  const counterpart =
-    fromThisInvestor[0]?.investorName ??
-    listed?.items.find((item) => item.counterpart.id === investorOrganisationId)
-      ?.counterpart.name ??
-    investor?.displayName;
-  if (counterpart === undefined) {
+  let record;
+  try {
+    record = await getCompanySideRelationshipRecord(session, {
+      investorOrganisationId,
+      companyId: context.companyId,
+    });
+  } catch (error: unknown) {
     return {
       kind: "UNAVAILABLE",
-      sentence:
-        incoming === null || status === null
-          ? "This relationship couldn't load just now. Nothing has changed; try again in a moment."
-          : "Nothing is on record between your company and this investor.",
+      sentence: notFound(error)
+        ? "Nothing is on record between your company and this investor."
+        : COULD_NOT_LOAD,
     };
   }
-  const relationship = status?.relationship ?? null;
+  const investor = record.investor;
   return {
     kind: "OK",
-    counterpart,
-    relationship,
-    pending:
-      fromThisInvestor.find((item) => item.response === "PENDING") ?? null,
-    thread: await threadFor(session, relationship),
-    ...(await meetingsFor(session, relationship)),
-    diligence: await diligenceFor(session, relationship),
-    brief: await briefFor(session, relationship),
-    readAt: Date.now(),
+    counterpart: record.counterpartName,
+    pending: record.pending,
+    ...partsOf(record),
     profile:
       investor === null
         ? { ...NO_PROFILE, investorOrganisationId }
         : {
             investorOrganisationId,
-            photoUrl: investor.photoUrl ?? null,
-            coverUrl: investor.coverUrl ?? null,
+            photoUrl: investor.photoUrl,
+            coverUrl: investor.coverUrl,
             about: investor.publicDescription,
             location: countryLabel(investor.hqCountry),
             websiteUrl: investor.websiteUrl,
@@ -333,6 +267,10 @@ export async function loadCompanySideRelationship(
     // Loaded with nothing on record is not a failure (break-it sweep
     // 2026-10-03: a founder opening an investor they had never met read
     // "couldn't load just now").
-    absentSentence: absentSentence(status !== null, "company", counterpart),
+    absentSentence: absentSentence(
+      record.relationshipRead,
+      "company",
+      record.counterpartName,
+    ),
   };
 }

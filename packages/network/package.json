@@ -17,6 +17,10 @@
       "types": "./dist/digests/index.d.ts",
       "default": "./dist/digests/index.js"
     },
+    "./record": {
+      "types": "./dist/record/index.d.ts",
+      "default": "./dist/record/index.js"
+    },
     "./events": {
       "types": "./dist/events/index.d.ts",
       "default": "./dist/events/index.js"

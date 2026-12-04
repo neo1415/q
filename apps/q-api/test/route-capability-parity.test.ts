@@ -671,6 +671,13 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "api/http/relationship-digests.ts GET NETWORK_RELATIONSHIP_DIGESTS_PATH": cap(
     "navigate.RELATIONSHIPS",
   ),
+  // Mobile (5 Dec 2026): one relationship's record from either side,
+  // composed from the per-party fold and the reads above; Q reads the
+  // same relationship through get_relationship.
+  "api/http/relationship-record.ts GET NETWORK_COMPANY_RELATIONSHIP_RECORD_PATH":
+    cap("tool.get_relationship"),
+  "api/http/relationship-record.ts GET NETWORK_INVESTOR_RELATIONSHIP_RECORD_PATH":
+    cap("tool.get_relationship"),
   // CRM record: the GateQ applications on one relationship, shown on the
   // relationship page; Q reaches the same submissions through the inbox.
   "api/http/network-interests.ts GET NETWORK_RELATIONSHIP_GATEQ_APPLICATIONS_PATH":

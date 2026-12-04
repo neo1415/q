@@ -266,6 +266,10 @@ export {
   listInvestorRelationships,
   queryRelationshipPipeline,
 } from "./network.js";
+export {
+  getCompanySideRelationshipRecord,
+  getInvestorSideRelationshipRecord,
+} from "./relationship-record.js";
 
 export {
   getCompanyVerification,

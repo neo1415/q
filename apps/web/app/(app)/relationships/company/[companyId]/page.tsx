@@ -14,7 +14,7 @@ import { loadInvestorSideRelationship } from "@/features/relationships/relations
 import {
   recordFitRead,
   recordGateqRead,
-  recordDecisionRead,
+  recordDecision,
   recordNotesRead,
   recordSideDetailsRead,
   recordWorkRead,
@@ -64,13 +64,14 @@ export default async function InvestorRelationshipPage({
   }
   // GateQ applications on this relationship, by its canonical id (lane G).
   // GateQ and this side's private notes: their own reads, side by side.
-  const [gateq, notes, decision, sideDetails] =
+  // The decision's facts came with the record (no read of its own).
+  const decision = recordDecision(loaded, "INVESTOR");
+  const [gateq, notes, sideDetails] =
     loaded.relationship === null
-      ? [null, null, null, null]
+      ? [null, null, null]
       : await Promise.all([
           recordGateqRead(loaded.relationship.relationshipId),
           recordNotesRead(loaded.relationship.relationshipId),
-          recordDecisionRead(loaded.relationship, "INVESTOR"),
           recordSideDetailsRead(loaded.relationship.relationshipId),
         ]);
   const { relationship, own, counterpart } = loaded;

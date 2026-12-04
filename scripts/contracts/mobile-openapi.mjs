@@ -367,6 +367,69 @@ function operations(c) {
         ],
       },
     },
+    // ---- api: one relationship's record, from either side ----------------
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "NETWORK_COMPANY_RELATIONSHIP_RECORD_PATH"),
+      operationId: "getInvestorSideRelationshipRecord",
+      summary:
+        "The caller's investor organisation's record with one company: the company as the network shows it, where they stand, the own interest, the playable pitch, and (as the state calls for) messages, calls, diligence, the brief, the pass or the commitments. Unreadable parts are null. A company they may not see is a 404, the same as none.",
+      parameters: [companyId],
+      responses: {
+        200: [
+          "InvestorSideRelationshipRecord",
+          "InvestorSideRelationshipRecordSchema",
+          "The record.",
+        ],
+      },
+    },
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "NETWORK_INVESTOR_RELATIONSHIP_RECORD_PATH"),
+      operationId: "getCompanySideRelationshipRecord",
+      summary:
+        "A founder's own company's record with one investor organisation: the name they may know them by, the pending interest, the investor as Discover shows them, where they stand and (as the state calls for) messages, calls, diligence, the brief, the pass or the commitments. Unreadable parts are null. A company not theirs, or an investor nothing names to them, is a 404.",
+      parameters: [
+        uuidParam("investorOrganisationId", "The investor organisation."),
+        {
+          name: "companyId",
+          in: "query",
+          required: true,
+          description: "The founder's own company.",
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      responses: {
+        200: [
+          "CompanySideRelationshipRecord",
+          "CompanySideRelationshipRecordSchema",
+          "The record.",
+        ],
+      },
+    },
+    // ---- q-api: the person's own work -------------------------------------
+    {
+      service: "q-api",
+      method: "get",
+      path: need(c, "Q_WORK_PATH"),
+      operationId: "listQWork",
+      summary:
+        "The person's own Q work, newest first (at most 20). With counterpartId: only the jobs with a lane for that company or investor organisation, each with only those lanes.",
+      parameters: [
+        {
+          name: "counterpartId",
+          in: "query",
+          required: false,
+          description: "A company or investor organisation, by canonical id.",
+          schema: { type: "string", format: "uuid" },
+        },
+      ],
+      responses: {
+        200: ["QWorkList", "QWorkListDtoSchema", "The work."],
+      },
+    },
     // ---- api: Discover with the mandate so far ---------------------------
     {
       service: "api",

@@ -15,6 +15,7 @@ import {
   QWorkDetailDtoSchema,
   QWorkLaneAnswerRequestSchema,
   QWorkListDtoSchema,
+  QWorkListQuerySchema,
   QWorkReportDtoSchema,
   Q_WORK_DONE_PATH,
   Q_WORK_SINCE_PATH,
@@ -145,6 +146,25 @@ function notFound(request: FastifyRequest, reply: FastifyReply) {
     .send(problem);
 }
 
+/**
+ * A relationship record's work (mobile page loaders, 5 Dec 2026; was the
+ * web's recordWork filter): only the person's own jobs with a lane for this
+ * counterpart, each with only those lanes, filtered before the page cut so
+ * an older matching job is not lost behind newer unrelated ones.
+ */
+export function forCounterpart(
+  items: readonly QWorkDto[],
+  counterpartId: string | undefined,
+): readonly QWorkDto[] {
+  if (counterpartId === undefined) return items;
+  return items.flatMap((item) => {
+    const lanes = item.lanes.filter(
+      (lane) => lane.counterpart?.id === counterpartId,
+    );
+    return lanes.length === 0 ? [] : [{ ...item, lanes }];
+  });
+}
+
 function invalid(request: FastifyRequest, reply: FastifyReply) {
   const problem = createProblemDetails({
     code: "VALIDATION_FAILED",
@@ -227,10 +247,15 @@ export function registerWorkRoutes(
   const { work } = dependencies;
 
   app.get(Q_WORK_PATH, { onRequest: withContext }, async (request, reply) => {
+    const query = QWorkListQuerySchema.safeParse(request.query ?? {});
+    if (!query.success) return invalid(request, reply);
     const actor = getActorContext(request);
     // Reading their own work is also "they are here" for a stand-in.
     await work.seen(actor).catch(() => undefined);
-    const items = await work.list(actor);
+    const items = forCounterpart(
+      await work.list(actor),
+      query.data.counterpartId,
+    );
     void reply.header("Cache-Control", "no-store");
     return QWorkListDtoSchema.parse({
       items: await withLanePhotos(dependencies.namedPhotos, items.slice(0, 20)),

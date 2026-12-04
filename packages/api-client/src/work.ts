@@ -80,8 +80,19 @@ export function getMyUsage(
   );
 }
 
-export function listQWork(session: ApiSession) {
-  return call(session, "GET", Q_WORK_PATH, QWorkListDtoSchema);
+/**
+ * The person's own work; with `counterpartId`, only the jobs with a lane
+ * for that company or investor organisation, each with only those lanes.
+ */
+export function listQWork(
+  session: ApiSession,
+  query: { readonly counterpartId?: string | undefined } = {},
+) {
+  const path =
+    query.counterpartId === undefined
+      ? Q_WORK_PATH
+      : `${Q_WORK_PATH}?${new URLSearchParams({ counterpartId: query.counterpartId }).toString()}`;
+  return call(session, "GET", path, QWorkListDtoSchema);
 }
 
 export function getQWork(session: ApiSession, delegationId: string) {

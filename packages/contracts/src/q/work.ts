@@ -249,6 +249,17 @@ export const QWorkListDtoSchema = z
   .strict();
 export type QWorkListDto = z.infer<typeof QWorkListDtoSchema>;
 
+/**
+ * `GET /v1/q/work?counterpartId=` (mobile page loaders, 5 Dec 2026): only
+ * the person's own jobs with a lane for this counterpart (a company or an
+ * investor organisation, by canonical id), each with only those lanes.
+ * Absent: every job, as before.
+ */
+export const QWorkListQuerySchema = z
+  .object({ counterpartId: UuidSchema.optional() })
+  .strict();
+export type QWorkListQuery = z.infer<typeof QWorkListQuerySchema>;
+
 export const QWorkDetailDtoSchema = z
   .object({
     work: QWorkDtoSchema,

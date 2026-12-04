@@ -4,13 +4,13 @@ import {
   listQWork,
   getRelationshipSideDetails,
   listRelationshipNotes,
-  getRelationshipCommitments,
-  getRelationshipPass,
 } from "@capital-q/api-client";
 import type {
   FitProfileDto,
+  RelationshipCommitmentsDto,
   RelationshipGateqApplicationsDto,
   RelationshipNoteList,
+  RelationshipPassResponseDto,
   RelationshipSideDetailsRead,
   RelationshipStatusDto,
 } from "@capital-q/contracts";
@@ -38,7 +38,8 @@ export async function recordWorkRead(
   const session = await qApiSession();
   if (session === null) return { kind: "UNAVAILABLE" };
   try {
-    const { items } = await listQWork(session);
+    // q-api keeps only this counterpart's jobs and lanes (mobile loaders).
+    const { items } = await listQWork(session, { counterpartId });
     return { kind: "READ", value: recordWork(items, counterpartId) };
   } catch {
     return { kind: "UNAVAILABLE" };
@@ -136,23 +137,24 @@ export async function recordSideDetailsRead(
 
 /**
  * The record's decision (CRM S5), when its state is one: the pass as this
- * side may see it, or the current commitment, read beside the record's
- * other reads. Null when the state is no decision.
+ * side may see it, or the current commitment, both already in the API's
+ * relationship record (null there: not read, said as such). Null when the
+ * state is no decision.
  */
-export async function recordDecisionRead(
-  relationship: RelationshipStatusDto | null,
+export function recordDecision(
+  loaded: {
+    readonly relationship: RelationshipStatusDto | null;
+    readonly pass: RelationshipPassResponseDto | null;
+    readonly commitments: RelationshipCommitmentsDto | null;
+  },
   side: "INVESTOR" | "COMPANY",
-): Promise<Decision | null> {
+): Decision | null {
+  const { relationship } = loaded;
   if (relationship === null || !decided(relationship)) return null;
-  const session = await apiSession();
-  const id = relationship.relationshipId;
-  const [pass, commitments] = await Promise.all([
-    session === null || relationship.state !== "PASSED"
-      ? undefined
-      : getRelationshipPass(session, id).catch(() => undefined),
-    session === null || relationship.state !== "INVESTED"
-      ? undefined
-      : getRelationshipCommitments(session, id).catch(() => undefined),
-  ]);
-  return decisionOf({ relationship, side, pass, commitments });
+  return decisionOf({
+    relationship,
+    side,
+    pass: loaded.pass ?? undefined,
+    commitments: loaded.commitments ?? undefined,
+  });
 }
