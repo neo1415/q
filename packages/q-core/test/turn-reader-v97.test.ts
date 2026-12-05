@@ -27,6 +27,8 @@ const render = (input: {
 }) =>
   renderPrompt(createDefaultPromptRegistry(), {
     task: "TURN_READER",
+    // v98 is active; this pins v97's own layout.
+    taskVersion: 97,
     charter: "Q_SYSTEM",
     operatingMode: "ASSESSMENT",
     communicationProfile: DEFAULT_COMMUNICATION_PROFILE,
@@ -43,9 +45,11 @@ const render = (input: {
 describe("TURN_READER v97 (HQ-8)", () => {
   const registry = createDefaultPromptRegistry();
 
-  it("is active, with v96 deprecated and kept, and the same words and schema", () => {
-    const active = registry.getActive("TURN_READER").definition;
+  it("was active (v98 now), with v96 deprecated and kept, and the same words and schema", () => {
+    const active = registry.get("TURN_READER", 97)?.definition;
+    if (active === undefined) throw new Error("TURN_READER v97 is kept");
     expect(active.version).toBe(97);
+    expect(active.status).toBe("DEPRECATED");
     expect(registry.get("TURN_READER", 96)?.definition.status).toBe(
       "DEPRECATED",
     );

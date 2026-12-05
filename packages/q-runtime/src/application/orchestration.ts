@@ -629,6 +629,21 @@ export type QAnswerRequest = QOrchestrationSubjectContext & {
          * Absent is false.
          */
         readonly reasons?: boolean | undefined;
+        /**
+         * TURN_READER v98 (audit 2026-11-13 item 3): the set the question
+         * ranks, read by meaning -- their own candidates, the companies
+         * they are in contact with, their saves, or the companies Q just
+         * showed. When present it decides the set; the words never
+         * override it. Absent: not read (an older reading).
+         */
+        readonly scope?:
+          "CANDIDATES" | "RELATIONSHIPS" | "SAVED" | "PREVIOUS" | undefined;
+        /**
+         * TURN_READER v98: the place they narrow it to, as they named it;
+         * code resolves it against the geography reference data. Absent:
+         * none named, or an older reading.
+         */
+        readonly place?: string | undefined;
       }
     | undefined;
   /**

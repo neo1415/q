@@ -8373,6 +8373,15 @@ export function createSpecialistQAnswer(
               mandateRelevant: read.question.discover?.mandateRelevant === true,
               // v90: they asked why these fit, not for the list again.
               ...(read.question.fitReasons === true ? { reasons: true } : {}),
+              // v98 (audit item 3): the set and the place, as read.
+              ...(read.question.fitScope === null ||
+              read.question.fitScope === undefined
+                ? {}
+                : { scope: read.question.fitScope }),
+              ...(read.question.place === null ||
+              read.question.place === undefined
+                ? {}
+                : { place: read.question.place }),
             },
           }
         : {}),

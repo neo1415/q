@@ -6,9 +6,10 @@ import {
   orEmptyCase,
   PROMPT_EMPTY_CASES,
   renderPrompt,
-  TurnReaderV96ResultSchema,
+  TurnReaderV98ResultSchema,
   compareOverFromShown,
   type PromptRegistry,
+  type FitScope,
   type QuestionKindV58,
   type TurnReaderV14Result,
   type TurnReaderV15Result,
@@ -28,7 +29,7 @@ import {
   type TurnReaderV86Result,
   type TurnReaderV87Result,
   type TurnListConditionsV89,
-  type TurnReaderV96Result,
+  type TurnReaderV98Result,
 } from "@capital-q/q-core";
 
 import { isModelGatewayError, isModelServiceUnavailable } from "../errors.js";
@@ -154,6 +155,17 @@ export type QTurnReading = Omit<
          * or null: not stated.
          */
         readonly refinesShownList?: boolean | null | undefined;
+        /**
+         * v98 (audit 2026-11-13 item 3): the set a FIT question ranks, read
+         * by meaning. Absent or null: not read (an older reading).
+         */
+        readonly fitScope?: FitScope | null | undefined;
+        /**
+         * v98: the place a FIT question narrows to, as they named it (in
+         * English); code resolves it against the geography reference data.
+         * Absent or null: none named, or an older reading.
+         */
+        readonly place?: string | null | undefined;
       })
     | null;
   /**
@@ -704,8 +716,8 @@ export function createQTurnReader(dependencies: {
         });
         const ask = (
           messages: typeof rendered.messages,
-        ): ReturnType<typeof gateway.execute<TurnReaderV96Result>> =>
-          gateway.execute<TurnReaderV96Result>(
+        ): ReturnType<typeof gateway.execute<TurnReaderV98Result>> =>
+          gateway.execute<TurnReaderV98Result>(
             {
               taskClass: "FAST_CLASSIFICATION",
               reasoning: TURN_READER_REASONING,
@@ -720,7 +732,7 @@ export function createQTurnReader(dependencies: {
               attribution: input.attribution,
             },
             {
-              schema: TurnReaderV96ResultSchema,
+              schema: TurnReaderV98ResultSchema,
               // Live 2026-10-13: a reading that wrote a tool's own fields at
               // the root was refused and re-asked (~3.3 s of a ~6 s wait
               // before the answer started). Those keys mean nothing at the
@@ -775,7 +787,7 @@ export function createQTurnReader(dependencies: {
           );
         }
         if (response.output.kind !== "STRUCTURED") return null;
-        const parsed = TurnReaderV96ResultSchema.safeParse(
+        const parsed = TurnReaderV98ResultSchema.safeParse(
           (response.output as { readonly value: unknown }).value,
         );
         if (!parsed.success) return null;
