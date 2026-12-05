@@ -2368,3 +2368,11 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Released `0be8d0986`: the company page's viewer block and founders list (worker E), and both sides of the relationship record plus q-api's work counterpart filter (worker F). Gate PASS first time; deployed and live-checked with Savanna and the fictional Wardora founder, with nothing written. The evidence is in BASELINE-LEDGER.
 - Note: shells carrying `--use-openssl-ca` in `NODE_OPTIONS` break `next build` workers (`ERR_WORKER_INVALID_EXEC_ARGV`); the gate is unaffected.
 - Next: page-loader P2 items 8–13.
+
+## 5 Dec 2026, 07:40 Lagos — integration lead (Claude)
+
+- Workers G and H stopped on the usage limit at about 01:40 and were resumed at 03:31 in their own worktrees. Merged both (`25aacd323`): the `/relationships` ranked orders, next steps and Needs you (item 8), and items 9–13. Gate PASS; api, q-api and workers deployed at 04:52.
+- Railway stuck: web's 25aacd323 build hung on "exporting cache to Amazon S3" for 40 minutes. I cancelled it. My `redeploy.mjs @capital-q/web go` then picked the newest listed deployment, which was the old `0be8d0986`, so I cancelled that rebuild too. Railway then refused to redeploy the cancelled 25aacd323 deployment ("wait for the original deployment to finish building") for 15 minutes. Web kept serving `0be8d0986` the whole time, which works with the new API because every change was additive.
+- Resolution: gated and promoted the next commit, `8925c8dd0` (profile answers now refuses unknown query keys with 422). All four services were SUCCESS by 06:25. **Lesson:** after cancelling a stuck build, `redeploy.mjs` redeploys the previous SUCCESS. Use the next gated commit, or redeploy the specific deployment id once Railway allows it.
+- Live-checked with Savanna and the fictional Wardora founder, with nothing written. The evidence is in BASELINE-LEDGER.
+- Next: page-loader P3 items 14–15.

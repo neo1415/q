@@ -1,12 +1,18 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 5 December 2026, 00:10 UTC (integration lead, Claude)
+## CURRENT — 5 December 2026, 06:40 UTC (integration lead, Claude)
+
+- Production = `8925c8dd0` (06:16 UTC); rollback point `25aacd323` (API, q-api and workers ran it 04:52–06:16; web stayed on `0be8d0986` until 06:16, see HANDOFF-LOG). Hosted migrations 322, none pending.
+- Page loaders: every P1 and P2 item (1–13) is behind the APIs. Left: P3 items 14 (Capital tab) and 15 (GateQ own gateway, `public/:id/me`); 16 (admin) is web-only.
+- Next: P3 items 14–15, then the List layout's ranked order and the messages-list rows that worker G left in the web.
+
+## PREVIOUS — 5 December 2026, 00:10 UTC (integration lead, Claude)
 
 - Production = `0be8d0986` (23:56 UTC on 4 Dec); rollback point `82d242d23`. Hosted migrations 322, none pending.
 - Page loaders: P1 items 1–5 and P2 items 6–7 are live. The company page viewer block, the founders list, both sides of a relationship record and the work counterpart filter now come from the APIs.
 - Next: P2 items 8–13 (`/relationships` sort and needs-you, connection requests, `/profile`, the verification nudge, explore search, the `join/[token]` invitation).
 
-## PREVIOUS — 4 December 2026, 22:55 UTC (integration lead, Claude)
+## EARLIER — 4 December 2026, 22:55 UTC (integration lead, Claude)
 
 - Production = `82d242d23` (22:40 UTC); rollback point `439d1499f`. Hosted migrations 322, none pending.
 - Page-loader audit done (`audits/2026-12-04-web-logic-to-api.md`, 16 LOGIC items). P1 items 1, 3, 4 and 5 are live: Home, Welcome, a founder's investor reads and the shortlists.

@@ -1222,3 +1222,35 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - company-side record: the founder on Savanna 200; Savanna asking about another investor for Wardora 404; without `companyId` 422;
     - work counterpart: 200; a malformed id 422;
     - pages at 200 in the browser: `/company/:id`, `/relationships/company/:id` (+ messages, deal) as Savanna; `/relationships/investor/:id` as the founder (calls and diligence redirect to the record because the two are not matched, as designed).
+- **25aacd323 (api, q-api, workers 04:52 UTC) and 8925c8dd0 (all four services 06:16 UTC) on 5 Dec.** Both gates passed first time (04:51:34Z, 06:15:53Z). Rollback point `25aacd323`; no migrations. Web never ran 25aacd323: its build hung and was cancelled (HANDOFF-LOG).
+  - **Shipped (page loaders, items 8–13):**
+    - `sort=suitability` and the Unicorn views on `GET /v1/network/relationships/pipeline`, with the API's own cursor. Scores are read from q-api under the caller's token, forwarding only `authorization` and `x-organisation-id`;
+    - `nextStep` on relationship digests;
+    - `GET /v1/network/relationships/needs-you`;
+    - `overtakenByMatch` on connection requests;
+    - `GET /v1/me/profile/answers`;
+    - `nudge`, `optional` and `parts` on `GET /v1/kyb`;
+    - q-api `GET /v1/q/explore/search`;
+    - `invitationId` and `expiresAt` on the invitation preview, only for the signed-in invitee.
+  - **Live, using Savanna and the fictional Wardora founder (nothing written):**
+    - pipeline:
+      - recent 200 (15 items); suitability 200; unicorn 200 with `unicornAvailable=true`;
+      - a bad sort 422; the founder 403;
+    - digests: 200, nextStep DECIDE / AWAIT_ANSWER;
+    - needs-you:
+      - Savanna 200 INVESTOR, 15 total, 54 cards;
+      - the founder's own company 200 COMPANY;
+      - another company 404; no token 401;
+    - connection requests: 200, 1 item flagged overtaken;
+    - profile answers:
+      - both sides 200;
+      - an unknown key 200 on 25aacd323, then 422 on 8925c8dd0;
+    - kyb: nudge null for Wardora (both standings VERIFIED, matching the rule);
+    - explore search:
+      - "fintech in Nigeria" 200, with a Fintech SECTOR chip;
+      - a query over 200 characters 422; no token 401;
+    - invitation preview with a bogus token, signed in: 404;
+    - pages at 200 in the browser:
+      - Savanna: `/relationships` (all views), `/investors` ("Company requests"), `/profile`, `/verification`, `/explore`, `/home`;
+      - the founder: the same where they apply.
+  - **Not exercised live:** an invitee's own `invitationId`, which would need an invitation to be created (route tests cover it).
