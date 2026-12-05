@@ -581,6 +581,8 @@ export {
   asksAboutOthersInterest,
   othersInterestAsked,
 } from "./others-interest.js";
+// Item 5: the no-reading fallback, for the same eval's record.
+export { attachedDocumentIntent } from "./attached-document-intent.js";
 import {
   asksToCompare,
   comparisonFactStatement,
