@@ -14,7 +14,7 @@ import {
   RelationshipNeedsYouDtoSchema,
   RelationshipNeedsYouQuerySchema,
 } from "@capital-q/contracts";
-import { readNeedsYou } from "@capital-q/network/steps";
+import { readNeedsYou } from "@capital-q/network/needs-you";
 import { pendingDeckSections } from "@capital-q/q-core/arrival";
 
 import { ownReader, replyOwnRefusal, segment } from "./own-reads.js";

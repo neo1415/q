@@ -6,33 +6,19 @@ import {
   getMyCommitments,
   listCompanyRelationships,
   listInvestorRelationships,
-  listRelationshipBriefs,
   listRelationshipDigests,
 } from "@capital-q/api-client";
 import type {
-  RelationshipBrief,
   RelationshipDigestDto,
   RelationshipSummaryDto,
-  ReminderDto,
 } from "@capital-q/contracts";
-import { stepDigest } from "@capital-q/network/digests";
 
 import { countryLabel, stageLabel } from "@/features/company/declared-labels";
 import { investorTypeLabel } from "@/features/investors/investor-labels";
 
 import { apiSession, type OwnContext } from "@/features/q/context";
 
-import {
-  commitmentFacts,
-  lastActivityAt,
-  listOrder,
-  nextStepFor,
-  pageAfter,
-  rowFacts,
-  type CommitmentFact,
-  type NextStep,
-} from "./relationships-view";
-import { relationshipHref } from "./relationship-words";
+import { commitmentFacts, type CommitmentFact } from "./relationships-view";
 
 /**
  * The side's own relationships (CQ-WEB-030), or undefined when they
@@ -221,60 +207,4 @@ export async function unreadByRelationship(): Promise<
   } catch {
     return new Map();
   }
-}
-
-/**
- * Every relationship's own next step, decided exactly as the Pipeline
- * list decides it (same facts, same first page read in full, same
- * nextStepFor), so the Overview's "Needs you" and Pipeline's filter can
- * never disagree. One batched brief read; no per-row profile reads.
- */
-export async function relationshipSteps(
-  context: OwnContext,
-  items: readonly RelationshipSummaryDto[],
-  reminders: readonly ReminderDto[],
-  now: number,
-): Promise<
-  readonly {
-    readonly item: RelationshipSummaryDto;
-    readonly step: NextStep;
-    readonly at: string;
-  }[]
-> {
-  if (context.kind !== "FOUNDER" && context.kind !== "INVESTOR") return [];
-  const side = context.kind === "FOUNDER" ? "COMPANY" : "INVESTOR";
-  const session = await apiSession();
-  if (session === null || items.length === 0) return [];
-  const page = pageAfter(items.toSorted(listOrder), null).items.slice(
-    0,
-    DIGEST_LIMIT,
-  );
-  const [briefs, unread, commitments] = await Promise.all([
-    listRelationshipBriefs(session, {
-      companyId: context.kind === "FOUNDER" ? context.companyId : undefined,
-      relationshipIds: page.map((item) => item.relationshipId),
-    })
-      .then(
-        (list) =>
-          new Map(list.items.map((brief) => [brief.relationshipId, brief])),
-      )
-      .catch(() => new Map<string, RelationshipBrief>()),
-    unreadByRelationship(),
-    ownCommitmentFacts(context),
-  ]);
-  const read = new Set(page.map((item) => item.relationshipId));
-  return items.map((item) => {
-    const facts = rowFacts(
-      read.has(item.relationshipId)
-        ? stepDigest(item, briefs.get(item.relationshipId), reminders, now)
-        : undefined,
-      unread.get(item.relationshipId) ?? 0,
-      commitments[item.relationshipId],
-    );
-    return {
-      item,
-      step: nextStepFor(item, facts, side, now, relationshipHref(item)),
-      at: lastActivityAt(item, facts),
-    };
-  });
 }

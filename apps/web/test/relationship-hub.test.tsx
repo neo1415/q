@@ -15,6 +15,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // the 10s default to settle them. The assertions stay exactly the same.
 vi.setConfig({ testTimeout: 30_000 });
 
+// Loaded up front: the queue's composition (mocked API below) imports them
+// lazily, and a cold load would outlast the settle wait.
+import "@capital-q/network/needs-you";
+import "@capital-q/q-core/arrival";
+
 import {
   HubNavigation,
   HubRelated,
@@ -46,7 +51,8 @@ const mocks = vi.hoisted(() => ({
   pipeline: vi.fn(),
   views: vi.fn(),
   deck: vi.fn(),
-  steps: vi.fn(),
+  /** The commitments waiting on this side, by relationship id. */
+  facts: vi.fn(),
   remind: vi.fn(),
   read: vi.fn(),
   dismiss: vi.fn(),
@@ -72,7 +78,6 @@ vi.mock("@/features/q/context", () => ({
 vi.mock("@/features/relationships/relationship-data", () => ({
   ownRelationships: mocks.relationships,
   relationshipDigests: mocks.digests,
-  relationshipSteps: mocks.steps,
   unreadByRelationship: vi.fn().mockResolvedValue(new Map()),
   ownCommitmentFacts: vi.fn().mockResolvedValue({}),
 }));
@@ -93,6 +98,39 @@ vi.mock("@capital-q/api-client", async (load) => ({
   queryRelationshipPipeline: mocks.pipeline,
   listRelationshipViews: mocks.views,
   getCompanyDeck: mocks.deck,
+  // Mobile loaders (5 Dec 2026): the queue is the API's composition. Here
+  // it is the real one (@capital-q/network/needs-you) over the reads the
+  // test feeds, so the page's words are checked against the shared rules.
+  getRelationshipNeedsYou: vi.fn(
+    async (
+      _session: unknown,
+      query: { companyId?: string; parts?: "all" | "steps" },
+    ) => {
+      const { readNeedsYou } = await import("@capital-q/network/needs-you");
+      const { pendingDeckSections } = await import("@capital-q/q-core/arrival");
+      return readNeedsYou(
+        {
+          ownRelationships: async () => {
+            const items: unknown = await mocks.relationships();
+            if (!Array.isArray(items)) throw new Error("unreadable");
+            return items as never;
+          },
+          notices: async () => (await mocks.notices()).items,
+          reminders: async () => (await mocks.reminders()).items,
+          briefs: () => Promise.resolve([]),
+          unread: () => Promise.resolve(new Map()),
+          commitments: async () => (await mocks.facts()) ?? {},
+          relationshipCommitments: (id: string) => mocks.commitments(null, id),
+          deckPending: async () => pendingDeckSections(await mocks.deck()),
+        },
+        {
+          side: query.companyId === undefined ? "INVESTOR" : "COMPANY",
+          now: Date.now(),
+          queue: query.parts !== "steps",
+        },
+      );
+    },
+  ),
 }));
 vi.mock("@/features/results/results-dashboard", () => ({
   ResultsDashboard: ({
@@ -123,7 +161,7 @@ beforeEach(() => {
   mocks.relationships.mockResolvedValue([]);
   mocks.notices.mockResolvedValue({ items: [] });
   mocks.reminders.mockResolvedValue({ items: [] });
-  mocks.steps.mockResolvedValue([]);
+  mocks.facts.mockResolvedValue({});
   mocks.usage.mockResolvedValue(null);
   mocks.pipeline.mockRejectedValue(new Error("Unavailable"));
   mocks.views.mockRejectedValue(new Error("Unavailable"));
@@ -442,8 +480,6 @@ describe("the Overview's Needs you queue (research 2026-10-15 §3.3)", () => {
   });
 
   it("lists the Pipeline's own steps and Capital's money steps too (live check 2026-10-16)", async () => {
-    const { nextStepFor } =
-      await import("@/features/relationships/relationships-view");
     const decide = {
       ...relationship,
       relationshipId: "d0000000-0000-4000-8000-000000000010",
@@ -455,37 +491,14 @@ describe("the Overview's Needs you queue (research 2026-10-15 §3.3)", () => {
       relationshipId: "d0000000-0000-4000-8000-000000000011",
       counterpart: { ...relationship.counterpart, name: "Ledgerfold" },
     };
-    const now = Date.parse("2026-10-16T10:00:00.000Z");
     mocks.relationships.mockResolvedValue([decide, money]);
-    mocks.steps.mockResolvedValue([
-      {
-        item: decide,
-        step: nextStepFor(decide, undefined, "INVESTOR", now, "/r/a"),
-        at: decide.stateSince,
+    mocks.facts.mockResolvedValue({
+      [money.relationshipId]: {
+        next: "MARK_SENT",
+        amount: "250000",
+        currencyCode: "USD",
       },
-      {
-        item: money,
-        step: nextStepFor(
-          money,
-          {
-            unread: 0,
-            followUpDue: false,
-            nextCallAt: null,
-            lastMessageAt: null,
-            diligence: null,
-            commitment: {
-              next: "MARK_SENT",
-              amount: "250000",
-              currencyCode: "USD",
-            },
-          },
-          "INVESTOR",
-          now,
-          "/r/l",
-        ),
-        at: money.stateSince,
-      },
-    ]);
+    });
     await overview();
     openNeedsYou();
     const queue = screen.getByRole("region", { name: /Needs you/u });
@@ -650,18 +663,9 @@ describe("the Overview's Needs you queue (research 2026-10-15 §3.3)", () => {
   });
 
   it("keeps a step that was put off out of the queue until it is due", async () => {
-    const { nextStepFor } =
-      await import("@/features/relationships/relationships-view");
     const decide = { ...relationship, nextStep: "DECIDE_NEXT_STEP" as const };
     const now = Date.now();
     mocks.relationships.mockResolvedValue([decide]);
-    mocks.steps.mockResolvedValue([
-      {
-        item: decide,
-        step: nextStepFor(decide, undefined, "INVESTOR", now, "/r/a"),
-        at: decide.stateSince,
-      },
-    ]);
     mocks.reminders.mockResolvedValue({
       items: [
         {

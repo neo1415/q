@@ -267,6 +267,10 @@ export {
   queryRelationshipPipeline,
 } from "./network.js";
 export {
+  getRelationshipNeedsYou,
+  queryInvestorPipeline,
+} from "./relationship-needs-you.js";
+export {
   getCompanySideRelationshipRecord,
   getInvestorSideRelationshipRecord,
 } from "./relationship-record.js";

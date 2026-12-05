@@ -50,6 +50,7 @@ const digest = (relationshipId: string, counterpart: unknown) => ({
   nextReminder: null,
   followUpDue: false,
   diligence: null,
+  nextStep: { kind: "NONE", urgent: false },
 });
 
 /**

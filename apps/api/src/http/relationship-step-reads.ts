@@ -13,7 +13,8 @@ import {
   REMINDERS_PATH,
   ReminderListSchema,
 } from "@capital-q/contracts";
-import { commitmentFacts, type NeedsYouReads } from "@capital-q/network/steps";
+import type { NeedsYouReads } from "@capital-q/network/needs-you";
+import { commitmentFacts } from "@capital-q/network/steps";
 
 import { segment, type OwnRead } from "./own-reads.js";
 

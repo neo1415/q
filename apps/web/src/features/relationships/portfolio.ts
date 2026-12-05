@@ -4,6 +4,8 @@ import type {
   RelationshipSummaryDto,
 } from "@capital-q/contracts";
 
+import { PORTFOLIO_READ_LIMIT } from "@capital-q/network/steps";
+
 import { money, totalsByCurrency } from "@/features/capital/money";
 
 /**
@@ -13,20 +15,11 @@ import { money, totalsByCurrency } from "@/features/capital/money";
  * here from money or messages.
  */
 
-/** How many portfolio rows read their commitment beside the list. */
-export const PORTFOLIO_READ_LIMIT = 12;
-
-export function portfolioOf(
-  items: readonly RelationshipSummaryDto[],
-): readonly RelationshipSummaryDto[] {
-  return items
-    .filter((item) => item.state === "INVESTED")
-    .toSorted(
-      (a, b) =>
-        Date.parse(b.stateSince) - Date.parse(a.stateSince) ||
-        a.counterpart.name.localeCompare(b.counterpart.name),
-    );
-}
+export {
+  portfolioOf,
+  PORTFOLIO_READ_LIMIT,
+  unrecordedInvestments,
+} from "@capital-q/network/steps";
 
 const STATUS_WORDS: Partial<Record<CommitmentDto["status"], string>> = {
   STATED: "stated, not yet confirmed",
@@ -59,21 +52,6 @@ export function commitmentStatusWords(
 ): string | null {
   const current = read?.current ?? null;
   return current === null ? null : (STATUS_WORDS[current.status] ?? null);
-}
-
-/**
- * Invested companies whose amount is not recorded: their commitment read
- * answered and holds none. A read that failed is not "none" and is left
- * out (its row says it couldn't be read instead).
- */
-export function unrecordedInvestments(
-  portfolio: readonly RelationshipSummaryDto[],
-  commitments: ReadonlyMap<string, RelationshipCommitmentsDto | undefined>,
-): readonly RelationshipSummaryDto[] {
-  return portfolio.slice(0, PORTFOLIO_READ_LIMIT).filter((item) => {
-    const read = commitments.get(item.relationshipId);
-    return read !== undefined && read.current === null;
-  });
 }
 
 /**

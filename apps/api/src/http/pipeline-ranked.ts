@@ -11,6 +11,7 @@ import {
 } from "@capital-q/contracts";
 import { RelationshipPipelineQueryError } from "@capital-q/network";
 import {
+  hasUnicornScores,
   pipelineScoresById,
   suitabilityPage,
   unicornPipelinePage,
@@ -104,8 +105,13 @@ export async function readRankedPipeline(
       query.pageSize ?? RANKED_PIPELINE_PAGE_SIZE,
       query.cursor,
     );
-    const rankedPage = suitabilityPage(page, await scoresOf(page.items));
-    return { ...rankedPage, items: [...rankedPage.items] };
+    const scores = await scoresOf(page.items);
+    const rankedPage = suitabilityPage(page, scores);
+    return {
+      ...rankedPage,
+      items: [...rankedPage.items],
+      unicornAvailable: hasUnicornScores(scores),
+    };
   }
   // The whole pipeline, the API's own pages in its order; `nextCursor`
   // stays non-null only when the read stopped short ("up to").
@@ -123,9 +129,10 @@ export async function readRankedPipeline(
     next = more.nextCursor;
   }
   const whole = { ...first, items, nextCursor: next };
+  const scores = await scoresOf(items);
   const { next: after, ...view } = unicornPipelinePage(
     whole,
-    await scoresOf(items),
+    scores,
     query.sort,
     from,
     RANKED_PIPELINE_PAGE_SIZE,
@@ -133,6 +140,7 @@ export async function readRankedPipeline(
   return {
     ...view,
     items: [...view.items],
+    unicornAvailable: hasUnicornScores(scores),
     nextCursor:
       after === null ? null : encodeCursor(query.sort, after, first.scope),
   };

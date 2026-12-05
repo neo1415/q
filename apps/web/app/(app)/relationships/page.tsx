@@ -9,12 +9,12 @@ import { redirect } from "next/navigation";
 import {
   getMyUsage,
   getRelationshipCommitments,
+  getRelationshipNeedsYou,
   getResults,
   listRelationshipViews,
+  queryInvestorPipeline,
   queryRelationshipPipeline,
   getFitProfiles,
-  listNotifications,
-  listReminders,
 } from "@capital-q/api-client";
 import {
   FIT_IDS_MAX,
@@ -22,13 +22,9 @@ import {
   RelationshipPipelineQuerySchema,
   RelationshipPipelineViewQuerySchema,
   type FitProfileDto,
-  type PipelineUnicornSort,
-  type RelationshipStateV2,
+  type RelationshipNeedsYouDto,
   type RelationshipPipelineDto,
-  type RelationshipPipelineQuery,
-  type NotificationDto,
   type RelationshipSummaryDto,
-  type ReminderDto,
 } from "@capital-q/contracts";
 import { EmptyState, ErrorState } from "@capital-q/ui/states";
 import { Suspense, use, type ReactNode } from "react";
@@ -57,7 +53,6 @@ import {
   ownCommitmentFacts,
   ownRelationships,
   relationshipDigests,
-  relationshipSteps,
   unreadByRelationship,
 } from "@/features/relationships/relationship-data";
 import { HubHeader } from "@/features/relationships/hub-header";
@@ -80,42 +75,29 @@ import { capitalTabFrom } from "@/features/capital/capital-tabs";
 import { ResultsDashboard } from "@/features/results/results-dashboard";
 import { commitmentLines, rangeOf } from "@/features/results/results-words";
 import { RelationshipsIndex } from "@/features/relationships/relationships-index";
-import { ownDeckReview } from "@/features/company/material/deck-pending-server";
+import { deckReviewHref } from "@/features/company/material/deck-pending";
 import { NeedsYouQueue } from "@/features/relationships/needs-you-queue";
 import {
   portfolioOf,
   PORTFOLIO_READ_LIMIT,
-  unrecordedInvestments,
 } from "@/features/relationships/portfolio";
 import { Segmented } from "@/features/relationships/crm-kit";
 import { PortfolioSection } from "@/features/relationships/portfolio-section";
 import {
   listOrder,
-  needsYouCards,
+  needsYouCardWords,
+  nextStepWords,
   PAGE_SIZE,
-  snoozedRelationships,
-  type NeedsYouCard,
 } from "@/features/relationships/relationships-view";
+import { relationshipHref } from "@/features/relationships/relationship-words";
 import {
-  hasUnicornScores,
   listOrdered,
   listSortOf,
   pipelineScoresById,
-  rankBySuitability,
-  scoreOf,
-  unicornView,
   type PipelineScores,
 } from "@/features/relationships/pipeline-scores";
 import { serverT } from "@/features/i18n/server";
 import { serverTNow } from "@/features/i18n/server-now";
-
-/** The API's widest page: what a Suitability-ranked Table/Board ranks. */
-const RANKED_PAGE_SIZE = 50;
-/**
- * A Unicorn Potential view ranks the reader's whole pipeline, read a full
- * API page at a time up to this many pages; past it the count says "up to".
- */
-const UNICORN_MAX_PAGES = 10;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await serverT();
@@ -189,98 +171,49 @@ export default async function RelationshipsPage({
     );
     const ownCompany =
       context.kind === "FOUNDER" ? context.companyId : undefined;
-    // A Unicorn Potential view (investor; premium decided by the Q API) is
-    // ranked here over the whole pipeline; the API is asked in its own
-    // order and never sees the view.
-    const unicorn: PipelineUnicornSort | null =
-      side === "INVESTOR" &&
-      parsed.success &&
-      isPipelineUnicornSort(parsed.data.sort)
-        ? parsed.data.sort
-        : null;
-    const apiParsed: RelationshipPipelineQuery | undefined = parsed.success
-      ? {
-          ...parsed.data,
-          sort: isPipelineUnicornSort(parsed.data.sort)
-            ? undefined
-            : parsed.data.sort,
-          ...(unicorn === null ? {} : { cursor: undefined }),
-        }
-      : undefined;
     // Owner 2026-10-17: with no sort chosen, an investor's view is ranked
-    // by Suitability. The API pages by its own keys, so the widest page is
-    // read and ranked here, and the view says it ranks page by page. A
-    // chosen sort stays the API's.
+    // by Suitability, page by page; a Unicorn Potential view (premium,
+    // decided by the Q API) over the whole pipeline. The API ranks both
+    // (mobile page loaders, 5 Dec 2026) and pages by its own cursor; a
+    // company's side never ranks, so a Unicorn view there is the API's
+    // own order.
     const ranked =
-      side === "INVESTOR" &&
-      apiParsed !== undefined &&
-      apiParsed.sort === undefined &&
-      unicorn === null;
-    const apiQuery =
-      apiParsed !== undefined && (ranked || unicorn !== null)
-        ? {
-            ...apiParsed,
-            pageSize:
-              unicorn !== null
-                ? RANKED_PAGE_SIZE
-                : (apiParsed.pageSize ?? RANKED_PAGE_SIZE),
-          }
-        : apiParsed;
+      side === "INVESTOR" && parsed.success && parsed.data.sort === undefined;
     // The saved views are their own read: a failure leaves the pipeline
     // working and says the views couldn't load. The whole pipeline's counts
     // and steps (the chips, Needs you, the next step) are read beside it.
     const now = readClock();
     const [read, views, overview] =
-      session === null ||
-      side === "NONE" ||
-      !parsed.success ||
-      apiQuery === undefined
+      session === null || side === "NONE" || !parsed.success
         ? [null, null, null]
         : await Promise.all([
-            (unicorn === null
-              ? queryRelationshipPipeline(session, apiQuery, ownCompany)
-              : wholePipeline(session, apiQuery, ownCompany)
+            (side === "INVESTOR"
+              ? queryInvestorPipeline(
+                  session,
+                  ranked ? { ...parsed.data, sort: "suitability" } : parsed.data,
+                )
+              : queryRelationshipPipeline(
+                  session,
+                  {
+                    ...parsed.data,
+                    sort: isPipelineUnicornSort(parsed.data.sort)
+                      ? undefined
+                      : parsed.data.sort,
+                  },
+                  ownCompany,
+                )
             ).catch(() => null),
             listRelationshipViews(session, ownCompany).catch(() => null),
             pipelineOverview(context, now).catch(() => null),
           ]);
-    // The companies' scores (investor only); unknown ranks last.
+    // The page's companies' scores, to show (investor only); the order is
+    // the API's.
     const scoredRead =
       read === null || side !== "INVESTOR"
         ? undefined
         : await relationshipScores(read.items);
     const scored = scoredRead?.scores;
-    const data: RelationshipPipelineDto | null =
-      read === null
-        ? null
-        : unicorn !== null && scored !== undefined && hasUnicornScores(scored)
-          ? unicornPage(
-              read,
-              unicornView(
-                read.items,
-                (item) => scoreOf(scored, item)?.unicorn,
-                unicorn,
-              ),
-              parsed.success ? parsed.data.cursor : undefined,
-            )
-          : unicorn !== null
-            ? // Not entitled (or nothing to rank): the usual first page.
-              {
-                ...read,
-                items: read.items.slice(0, RANKED_PAGE_SIZE),
-                nextCursor: null,
-              }
-            : !ranked || scored === undefined
-              ? read
-              : {
-                  ...read,
-                  items: [
-                    ...rankBySuitability(
-                      read.items,
-                      (item) => scoreOf(scored, item)?.suitability ?? null,
-                    ),
-                  ],
-                };
+    const data: RelationshipPipelineDto | null = read;
     const subjectId =
       context.kind === "FOUNDER"
         ? context.companyId
@@ -398,8 +331,7 @@ export default async function RelationshipsPage({
         : getMyUsage(qSession).catch(() => null);
     // Only the blocks this side shows are read, so no read is left without
     // a reader.
-    const queueRead =
-      side === "NONE" ? null : overviewQueueRead(context, listed, side, now);
+    const queueRead = side === "NONE" ? null : needsYouRead(context, "all");
     // S4: the investor's portfolio, from the same list; each of the first
     // rows reads its current commitment, side by side.
     const portfolioRead =
@@ -570,8 +502,12 @@ export default async function RelationshipsPage({
             >
               <OverviewQueue
                 read={queueRead}
-                portfolio={portfolioRead}
                 side={side}
+                deckHref={
+                  context.kind === "FOUNDER"
+                    ? deckReviewHref(context.companyId)
+                    : null
+                }
                 now={now}
               />
               {periodSection}
@@ -701,23 +637,39 @@ async function pipelineOverview(
   context: OwnPageContext,
   now: number,
 ): Promise<PipelineOverview | null> {
-  const items = await ownRelationships(context);
-  if (items === undefined) return null;
-  const [needs, digests] = await Promise.all([
-    noticesAndReminders(),
-    relationshipDigests(context, items.toSorted(listOrder).slice(0, PAGE_SIZE)),
+  // The steps and counts are the API's (one Needs you list everywhere);
+  // the first page's one line about each counterpart is the digests'.
+  const [answer, digests] = await Promise.all([
+    needsYouRead(context, "steps"),
+    ownRelationships(context).then((items) =>
+      items === undefined
+        ? ({} as Awaited<ReturnType<typeof relationshipDigests>>)
+        : relationshipDigests(
+            context,
+            items.toSorted(listOrder).slice(0, PAGE_SIZE),
+          ),
+    ),
   ]);
-  const steps = await relationshipSteps(context, items, needs.reminders, now);
-  const counts: Partial<Record<RelationshipStateV2, number>> = {};
-  for (const item of items) counts[item.state] = (counts[item.state] ?? 0) + 1;
+  if (answer === null) return null;
   return {
-    total: items.length,
-    counts,
+    total: answer.total,
+    counts: answer.counts,
     steps: Object.fromEntries(
-      steps.map((entry) => [entry.item.relationshipId, entry.step]),
+      answer.steps.map((entry) => [
+        entry.relationship.relationshipId,
+        nextStepWords(
+          entry.step,
+          answer.side,
+          now,
+          relationshipHref(entry.relationship),
+        ),
+      ]),
     ),
     activity: Object.fromEntries(
-      steps.map((entry) => [entry.item.relationshipId, entry.at]),
+      answer.steps.map((entry) => [
+        entry.relationship.relationshipId,
+        entry.at,
+      ]),
     ),
     about: Object.fromEntries(
       Object.entries(digests).flatMap(([id, digest]) =>
@@ -725,6 +677,24 @@ async function pipelineOverview(
       ),
     ),
   };
+}
+
+/**
+ * The API's "Needs you" composition for the person's own side (mobile
+ * page loaders, 5 Dec 2026): every relationship's step, the counts and
+ * (unless only the steps are asked) the queue. Null: unreadable.
+ */
+async function needsYouRead(
+  context: OwnPageContext,
+  parts: "all" | "steps",
+): Promise<RelationshipNeedsYouDto | null> {
+  if (context.kind !== "FOUNDER" && context.kind !== "INVESTOR") return null;
+  const session = await apiSession();
+  if (session === null) return null;
+  return getRelationshipNeedsYou(session, {
+    companyId: context.kind === "FOUNDER" ? context.companyId : undefined,
+    parts,
+  }).catch(() => null);
 }
 type OwnItems = Awaited<ReturnType<typeof ownRelationships>>;
 
@@ -805,92 +775,34 @@ function RelationshipsListBody({
 }
 
 /**
- * What the Overview's "Needs you" queue reads: the person's notices and
- * reminders, the list, each relationship's own next step (decided as
- * Pipeline decides it, so "Needs you" is one list everywhere, live check
- * 2026-10-16), and a founder's deck reading waiting on their check.
+ * The Overview's "Needs you" queue: the API composes the person's notices
+ * and reminders, each relationship's own next step (decided as Pipeline
+ * decides it, so "Needs you" is one list everywhere, live check
+ * 2026-10-16), a founder's deck reading waiting on their check and an
+ * investor's investments with no amount recorded; this page words it.
  */
-function overviewQueueRead(
-  context: OwnPageContext,
-  listed: Promise<OwnItems>,
-  side: "COMPANY" | "INVESTOR",
-  now: number,
-) {
-  const needsRead = noticesAndReminders();
-  const stepsRead = Promise.all([listed, needsRead]).then(([items, needs]) =>
-    items === undefined
-      ? []
-      : relationshipSteps(context, items, needs.reminders, now),
-  );
-  return Promise.all([
-    needsRead,
-    listed,
-    stepsRead,
-    // Founders: Q's deck reading waiting on their check (lead 2026-10-16).
-    side === "COMPANY" ? ownDeckReview() : Promise.resolve(null),
-  ] as const);
-}
-
 function OverviewQueue({
   read,
-  portfolio,
   side,
+  deckHref,
   now,
 }: {
-  readonly read: ReturnType<typeof overviewQueueRead>;
-  /** The investor's portfolio read: unrecorded amounts become cards. */
-  readonly portfolio: PortfolioRead | null;
+  readonly read: Promise<RelationshipNeedsYouDto | null>;
   readonly side: "COMPANY" | "INVESTOR";
+  /** Where a founder checks Q's deck reading. */
+  readonly deckHref: string | null;
   readonly now: number;
 }) {
-  const [needs, items, steps, deckReview] = use(read);
-  const held = portfolio === null ? null : use(portfolio)[0];
-  const snoozed = snoozedRelationships(needs.reminders, now);
-  const records: NeedsYouCard[] =
-    held === null || held.portfolio === undefined
-      ? []
-      : unrecordedInvestments(held.portfolio, held.commitments)
-          .filter((item) => !snoozed.has(item.relationshipId))
-          .map((item) => ({
-            key: `${item.relationshipId}|record`,
-            title: "Record what you invested",
-            relationship: item,
-            latestAt: item.stateSince,
-            count: 1,
-            noticeIds: [],
-            reminderId: null,
-            action: { label: "Record amount", href: null },
-            step: true,
-            record: {
-              relationshipId: item.relationshipId,
-              name: item.counterpart.name,
-              since: item.stateSince,
-            },
-          }));
-  const listed = needsYouCards({
-    notices: needs.notices,
-    reminders: needs.reminders,
-    items: items ?? [],
-    side,
-    now,
-    steps,
-    deckReview:
-      deckReview === null
-        ? null
-        : {
-            pending: deckReview.pending,
-            href: deckReview.href,
-            at: new Date(now).toISOString(),
-          },
-  });
-  // A money gap sorts with the rest by when it happened, newest first.
-  const cards = [...listed, ...records].toSorted(
-    (a, b) =>
-      (b.key === "deck-review" ? 1 : 0) - (a.key === "deck-review" ? 1 : 0) ||
-      Date.parse(b.latestAt) - Date.parse(a.latestAt),
+  const answer = use(read);
+  const cards = (answer?.cards ?? []).map((card) =>
+    needsYouCardWords(card, side, now, deckHref),
   );
   return (
-    <NeedsYouQueue cards={cards} now={now} unavailable={needs.unavailable} />
+    <NeedsYouQueue
+      cards={cards}
+      now={now}
+      unavailable={answer === null || answer.unavailable}
+    />
   );
 }
 
@@ -1000,58 +912,6 @@ function OverviewPeriod({
   );
 }
 
-/**
- * The reader's whole authorised pipeline for a Unicorn Potential view: the
- * API's own pages, in its order, up to UNICORN_MAX_PAGES. `nextCursor` is
- * non-null only when it stopped short, so the count can say "up to".
- */
-async function wholePipeline(
-  session: NonNullable<Awaited<ReturnType<typeof apiSession>>>,
-  query: RelationshipPipelineQuery,
-  ownCompany: string | undefined,
-): Promise<RelationshipPipelineDto> {
-  const first = await queryRelationshipPipeline(
-    session,
-    { ...query, cursor: undefined },
-    ownCompany,
-  );
-  const items = [...first.items];
-  let next = first.nextCursor;
-  for (let page = 1; next !== null && page < UNICORN_MAX_PAGES; page += 1) {
-    const more = await queryRelationshipPipeline(
-      session,
-      { ...query, cursor: next },
-      ownCompany,
-    );
-    items.push(...more.items);
-    next = more.nextCursor;
-  }
-  return { ...first, items, nextCursor: next };
-}
-
-/**
- * One page of a Unicorn Potential view. Its cursor ("u" and the position)
- * is the web's own, over a list ranked in full on the server, so paging is
- * stable and never re-ranks; the API's cursor is never involved.
- */
-function unicornPage(
-  read: RelationshipPipelineDto,
-  view: readonly RelationshipSummaryDto[],
-  cursor: string | undefined,
-): RelationshipPipelineDto {
-  const at = /^u(\d{1,4})$/.exec(cursor ?? "");
-  const from = at === null ? 0 : Math.min(Number(at[1]), view.length);
-  const to = from + RANKED_PAGE_SIZE;
-  return {
-    items: view.slice(from, to),
-    total: view.length,
-    // Exact only when the whole pipeline was read and checked.
-    totalExact: read.nextCursor === null && read.totalExact !== false,
-    scope: read.scope,
-    nextCursor: to < view.length ? `u${String(to)}` : null,
-  };
-}
-
 function hubSideOf(
   context: Awaited<ReturnType<typeof resolveOwnContext>>,
 ): "COMPANY" | "INVESTOR" | "NONE" {
@@ -1065,31 +925,6 @@ function hubSideOf(
 /** When the page was read: rows say "2h" from here, on server and browser alike. */
 function readClock(): number {
   return Date.now();
-}
-
-/** BIZ-008: the person's own notices and reminders; unreadable is none. */
-async function noticesAndReminders(): Promise<{
-  readonly notices: readonly NotificationDto[];
-  readonly reminders: readonly ReminderDto[];
-  /** The notices could not be read: the queue says so, never "nothing". */
-  readonly unavailable: boolean;
-}> {
-  const session = await apiSession();
-  if (session === null)
-    return { notices: [], reminders: [], unavailable: true };
-  const [notices, reminders] = await Promise.all([
-    listNotifications(session)
-      .then((list) => list.items)
-      .catch(() => null),
-    listReminders(session)
-      .then((list) => list.items)
-      .catch(() => [] as const),
-  ]);
-  return {
-    notices: notices ?? [],
-    reminders,
-    unavailable: notices === null,
-  };
 }
 
 /**

@@ -197,7 +197,9 @@ export function RelationshipPipeline({
     if (!writePipelinePreferences(scopeKey, next, localStorageOrNull()))
       setNotice("Preferences could not be saved on this device.");
   };
-  const unicornOn = hasUnicornScores(scores);
+  // The API says so on a ranked read (it ranked the whole pipeline); the
+  // page's own scores otherwise.
+  const unicornOn = data.unicornAvailable === true || hasUnicornScores(scores);
   const unicornSort =
     unicornOn && isPipelineUnicornSort(query.sort) ? query.sort : null;
   const shown = (target: string, next: RelationshipPipelineViewQuery) =>

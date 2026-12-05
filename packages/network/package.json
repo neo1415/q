@@ -25,6 +25,10 @@
       "types": "./dist/steps/index.d.ts",
       "default": "./dist/steps/index.js"
     },
+    "./needs-you": {
+      "types": "./dist/needs-you/index.d.ts",
+      "default": "./dist/needs-you/index.js"
+    },
     "./ranking": {
       "types": "./dist/ranking/index.d.ts",
       "default": "./dist/ranking/index.js"

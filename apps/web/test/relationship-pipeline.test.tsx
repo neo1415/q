@@ -138,6 +138,7 @@ describe("real pipeline controls", () => {
               icon: "reply",
               why: "1 new message",
               urgent: true,
+              code: { kind: "REPLY", urgent: true, unread: 1 },
             },
           },
           activity: {},

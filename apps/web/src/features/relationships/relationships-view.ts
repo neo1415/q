@@ -1,16 +1,45 @@
 import type {
   CommitmentNextStep,
+  NeedsYouCardDto,
   NotificationDto,
+  RelationshipNextStep,
   RelationshipStateV2,
   RelationshipSummaryDto,
   ReminderDto,
 } from "@capital-q/contracts";
+import {
+  LIST_PAGE_SIZE,
+  needsYouCards as needsYouCodes,
+  nextStepOf,
+  type RowFacts,
+  type StepSide,
+} from "@capital-q/network/steps";
 
 import { money } from "@/features/capital/money";
 import {
   DECK_REVIEW_TITLE,
   deckReviewLine,
 } from "@/features/company/material/deck-pending";
+
+import { relationshipHref as relationshipHrefOf } from "./relationship-words";
+
+// The rules themselves are the Network context's (mobile page loaders,
+// 5 Dec 2026), shared with the API: this module only words them.
+export {
+  commitmentFacts,
+  cursorOf,
+  lastActivityAt,
+  laterAction,
+  laterNote,
+  listOrder,
+  NEEDS_YOU_LATER,
+  pageAfter,
+  rowFacts,
+  snoozedRelationships,
+  withoutName,
+  type CommitmentFact,
+  type RowFacts,
+} from "@capital-q/network/steps";
 
 /**
  * The Relationships list's view model (founder critique 2026-10-04: "next
@@ -22,117 +51,7 @@ import {
  * Nothing is scored or ranked: the order is the projection's own time.
  */
 
-export type ListSide = "INVESTOR" | "COMPANY";
-
-/** What a card knows beyond the summary row, when it was read. */
-export type RowFacts = {
-  readonly unread: number;
-  readonly followUpDue: boolean;
-  readonly nextCallAt: string | null;
-  /** False: the calls could not be read, so nextCallAt is unknown (R1). */
-  readonly callsRead?: boolean | undefined;
-  readonly lastMessageAt: string | null;
-  /** Founder: requests still open. Investor: shares not yet opened. */
-  readonly diligence: {
-    readonly openRequests: number;
-    readonly firstOpenTitle: string | null;
-    readonly unopenedShares: number;
-  } | null;
-  /**
-   * A commitment on it waiting on this side (Capital's "Needs you"): the
-   * server's own next step for the viewing side, never inferred here.
-   */
-  readonly commitment?: CommitmentFact | null | undefined;
-};
-
-/** The money step a commitment waits on this side for. */
-export type CommitmentFact = {
-  readonly next: CommitmentNextStep;
-  readonly amount: string;
-  readonly currencyCode: string;
-};
-
-/**
- * The commitment waiting on this side for each relationship, from the
- * Capital read (LedgerCommitmentDto.next). One per relationship: the
- * newest, since only one button fits a row.
- */
-export function commitmentFacts(
-  commitments: readonly {
-    readonly relationshipId: string;
-    readonly next: CommitmentNextStep | null;
-    readonly amount: string;
-    readonly currencyCode: string;
-    readonly at: string;
-  }[],
-): Readonly<Record<string, CommitmentFact>> {
-  const out: Record<string, CommitmentFact & { at: string }> = {};
-  for (const one of commitments) {
-    if (one.next === null) continue;
-    const held = out[one.relationshipId];
-    if (held !== undefined && Date.parse(held.at) >= Date.parse(one.at)) {
-      continue;
-    }
-    out[one.relationshipId] = {
-      next: one.next,
-      amount: one.amount,
-      currencyCode: one.currencyCode,
-      at: one.at,
-    };
-  }
-  return Object.fromEntries(
-    Object.entries(out).map(([id, { next, amount, currencyCode }]) => [
-      id,
-      { next, amount, currencyCode },
-    ]),
-  );
-}
-
-/**
- * A row's facts from what was read about it: the card digest (when this
- * relationship was among those read in full), its unread chat count and
- * the commitment waiting on this side. Undefined: nothing is known beyond
- * the summary row.
- */
-export function rowFacts(
-  digest:
-    | {
-        readonly followUpDue: boolean;
-        readonly nextCall: { readonly startsAt: string } | null;
-        readonly callsRead?: boolean | undefined;
-        readonly messages: {
-          readonly last: { readonly sentAt: string } | null;
-        } | null;
-        readonly diligence?: RowFacts["diligence"] | undefined;
-      }
-    | undefined,
-  unread: number,
-  commitment: CommitmentFact | undefined = undefined,
-): RowFacts | undefined {
-  if (digest === undefined) {
-    return unread > 0 || commitment !== undefined
-      ? {
-          unread,
-          followUpDue: false,
-          nextCallAt: null,
-          // Unknown, so no "Book a call" over a call we could not see.
-          callsRead: false,
-          lastMessageAt: null,
-          diligence: null,
-          commitment: commitment ?? null,
-        }
-      : undefined;
-  }
-  return {
-    unread,
-    followUpDue: digest.followUpDue,
-    nextCallAt: digest.nextCall?.startsAt ?? null,
-    callsRead: digest.callsRead,
-    lastMessageAt: digest.messages?.last?.sentAt ?? null,
-    diligence: digest.diligence ?? null,
-    commitment: commitment ?? null,
-  };
-}
+export type ListSide = StepSide;
 
 const COMMITMENT_STEP: Readonly<Record<CommitmentNextStep, string>> = {
   CONFIRM_AMOUNT: "Confirm amount",
@@ -150,6 +69,8 @@ export type NextStep = {
   readonly why: string;
   /** Theirs to do now: sorts first under Needs you and gets the strong button. */
   readonly urgent: boolean;
+  /** The step as the Network context decided it (what the words say). */
+  readonly code: RelationshipNextStep;
 };
 
 const shortDate = new Intl.DateTimeFormat("en-GB", {
@@ -174,17 +95,6 @@ export function since(iso: string, now: number): string {
   const days = Math.floor(hours / 24);
   if (days < 7) return `${String(days)}d`;
   return shortDate.format(new Date(iso));
-}
-
-/** The latest thing that happened: a state change or a message. */
-export function lastActivityAt(
-  item: RelationshipSummaryDto,
-  facts: RowFacts | undefined,
-): string {
-  const said = facts?.lastMessageAt ?? null;
-  return said !== null && Date.parse(said) > Date.parse(item.stateSince)
-    ? said
-    : item.stateSince;
 }
 
 const STAGE_TONES: Readonly<
@@ -217,117 +127,99 @@ export function nextStepFor(
   now: number,
   base: string,
 ): NextStep {
+  return nextStepWords(nextStepOf(item, facts, side, now), side, now, base);
+}
+
+/** A step the Network context decided, in this page's words and links. */
+export function nextStepWords(
+  code: RelationshipNextStep,
+  side: ListSide,
+  now: number,
+  base: string,
+): NextStep {
   const step = (
     label: string | null,
     href: string | null,
     icon: NextStep["icon"],
     why: string,
-    urgent: boolean,
-  ): NextStep => ({ label, href, icon, why, urgent });
-  const diligence = facts?.diligence ?? null;
-
-  if (side === "COMPANY" && diligence !== null && diligence.openRequests > 0) {
-    return step(
-      "Upload & share",
-      `${base}/diligence`,
-      "upload",
-      diligence.openRequests === 1 && diligence.firstOpenTitle !== null
-        ? `Asked for ${diligence.firstOpenTitle}`
-        : `${String(diligence.openRequests)} documents requested`,
-      true,
-    );
+  ): NextStep => ({ label, href, icon, why, urgent: code.urgent, code });
+  switch (code.kind) {
+    case "UPLOAD_SHARE":
+      return step(
+        "Upload & share",
+        `${base}/diligence`,
+        "upload",
+        code.openRequests === 1 && code.firstOpenTitle !== null
+          ? `Asked for ${code.firstOpenTitle}`
+          : `${String(code.openRequests)} documents requested`,
+      );
+    case "REVIEW_FILES":
+      return step(
+        "Review files",
+        `${base}/diligence`,
+        "file",
+        code.unopenedShares === 1
+          ? "1 new document shared"
+          : `${String(code.unopenedShares)} new documents shared`,
+      );
+    case "COMMITMENT":
+      // Money waits on this side: done on Capital, where the card asks once
+      // more before anything is recorded.
+      return step(
+        COMMITMENT_STEP[code.next],
+        capitalHref(side),
+        "money",
+        `Commitment ${money(code.amount, code.currencyCode)}`,
+      );
+    case "ANSWER":
+      return step(
+        "Answer",
+        base,
+        "answer",
+        side === "COMPANY" ? "Interested in your company" : "Wants to connect",
+      );
+    case "REPLY":
+      return step(
+        "Reply",
+        `${base}/messages`,
+        "reply",
+        code.unread === 1 ? "1 new message" : `${String(code.unread)} new messages`,
+      );
+    case "FOLLOW_UP":
+      return step(
+        "Follow up",
+        `${base}/messages`,
+        "reply",
+        code.reminderDue ? "Reminder due" : "After your call",
+      );
+    case "DECIDE":
+      return step("Decide next step", base, null, "After your call");
+    case "RESUME":
+      return step("Resume", base, null, "Paused");
+    case "CALL_BOOKED":
+      return step(
+        null,
+        null,
+        null,
+        `Call ${callTime.format(new Date(code.startsAt))}`,
+      );
+    case "CALLS_UNREAD":
+      // Unknown is not "none booked": no Book a call over a call we can't see.
+      return step(null, null, null, "Calls couldn't be read just now");
+    case "BOOK_CALL":
+      return step(
+        "Book a call",
+        `${base}#calls`,
+        "calendar",
+        `Connected ${since(code.connectedSince, now)}`,
+      );
+    case "AWAIT_ANSWER":
+      return step(null, null, null, "Waiting on them");
+    case "EXPRESS_INTEREST":
+      return step("Express interest", base, null, "Not yet in touch");
+    case "NONE":
+      return step(null, null, null, "");
   }
-  if (
-    side === "INVESTOR" &&
-    diligence !== null &&
-    diligence.unopenedShares > 0
-  ) {
-    return step(
-      "Review files",
-      `${base}/diligence`,
-      "file",
-      diligence.unopenedShares === 1
-        ? "1 new document shared"
-        : `${String(diligence.unopenedShares)} new documents shared`,
-      true,
-    );
-  }
-  const commitment = facts?.commitment ?? null;
-  if (commitment !== null) {
-    // Money waits on this side: done on Capital, where the card asks once
-    // more before anything is recorded.
-    return step(
-      COMMITMENT_STEP[commitment.next],
-      capitalHref(side),
-      "money",
-      `Commitment ${money(commitment.amount, commitment.currencyCode)}`,
-      true,
-    );
-  }
-  if (item.nextStep === "ANSWER_INTEREST") {
-    return step(
-      "Answer",
-      base,
-      "answer",
-      side === "COMPANY" ? "Interested in your company" : "Wants to connect",
-      true,
-    );
-  }
-  const unread = facts?.unread ?? 0;
-  if (unread > 0) {
-    return step(
-      "Reply",
-      `${base}/messages`,
-      "reply",
-      unread === 1 ? "1 new message" : `${String(unread)} new messages`,
-      true,
-    );
-  }
-  if (facts?.followUpDue === true || item.nextStep === "FOLLOW_UP") {
-    return step(
-      "Follow up",
-      `${base}/messages`,
-      "reply",
-      facts?.followUpDue === true ? "Reminder due" : "After your call",
-      true,
-    );
-  }
-  if (item.nextStep === "DECIDE_NEXT_STEP") {
-    return step("Decide next step", base, null, "After your call", true);
-  }
-  if (item.nextStep === "RESUME") {
-    return step("Resume", base, null, "Paused", false);
-  }
-  const nextCall = facts?.nextCallAt ?? null;
-  if (nextCall !== null && Date.parse(nextCall) > now) {
-    return step(
-      null,
-      null,
-      null,
-      `Call ${callTime.format(new Date(nextCall))}`,
-      false,
-    );
-  }
-  if (item.nextStep === "SCHEDULE_MEETING" && facts?.callsRead === false) {
-    // Unknown is not "none booked": no Book a call over a call we can't see.
-    return step(null, null, null, "Calls couldn't be read just now", false);
-  }
-  if (item.nextStep === "SCHEDULE_MEETING") {
-    return step(
-      "Book a call",
-      `${base}#calls`,
-      "calendar",
-      `Connected ${since(item.stateSince, now)}`,
-      false,
-    );
-  }
-  if (item.nextStep === "AWAIT_ANSWER") {
-    return step(null, null, null, "Waiting on them", false);
-  }
-  if (item.nextStep === "EXPRESS_INTEREST") {
-    return step("Express interest", base, null, "Not yet in touch", false);
-  }
-  return step(null, null, null, "", false);
 }
 
 /** Where a commitment's step is done: the side's commitments on Capital. */
@@ -337,53 +229,7 @@ function capitalHref(side: ListSide): string {
     : "/relationships?view=capital#commitments";
 }
 
-// ---------------------------------------------------------------------------
-// Cursors: keyset over (stateSince desc, relationshipId desc). The
-// projection's own time, so a page never reorders under someone paging.
-// ---------------------------------------------------------------------------
-
-export const PAGE_SIZE = 20;
-
-export function listOrder(
-  a: RelationshipSummaryDto,
-  b: RelationshipSummaryDto,
-): number {
-  const byTime = Date.parse(b.stateSince) - Date.parse(a.stateSince);
-  return byTime !== 0
-    ? byTime
-    : b.relationshipId.localeCompare(a.relationshipId);
-}
-
-export function cursorOf(item: RelationshipSummaryDto): string {
-  return `${item.stateSince}~${item.relationshipId}`;
-}
-
-/** The page after `cursor` (null: the first), and the cursor for the next. */
-export function pageAfter<T extends RelationshipSummaryDto>(
-  ordered: readonly T[],
-  cursor: string | null,
-  size: number = PAGE_SIZE,
-): { readonly items: readonly T[]; readonly next: string | null } {
-  let start = 0;
-  if (cursor !== null) {
-    const [at, id] = cursor.split("~");
-    const time = Date.parse(at ?? "");
-    start = ordered.findIndex((item) => {
-      const t = Date.parse(item.stateSince);
-      return t < time || (t === time && item.relationshipId < (id ?? ""));
-    });
-    if (start === -1) return { items: [], next: null };
-  }
-  const items = ordered.slice(start, start + size);
-  const last = items.at(-1);
-  return {
-    items,
-    next:
-      last === undefined || start + size >= ordered.length
-        ? null
-        : cursorOf(last),
-  };
-}
+export const PAGE_SIZE = LIST_PAGE_SIZE;
 
 // ---------------------------------------------------------------------------
 // Needs you: one card per relationship and kind (founder screenshot: ten
@@ -420,95 +266,12 @@ export type NeedsYouCard = {
   };
 };
 
-/**
- * "Later" on a Needs you card (design 2026-10-20): a reminder for tomorrow
- * morning, marked in its note so the queue knows it. Until it is due the
- * relationship's step stays off the queue; once due it comes back with
- * its own action, and doing that action clears the reminder too.
- */
-export const NEEDS_YOU_LATER = "Later from Needs you";
-
-/** The reminder note for "Later": the marker, and the action to come back to. */
-export function laterNote(action: {
-  readonly label: string;
-  readonly href: string | null;
-}): string {
-  return action.href === null
-    ? NEEDS_YOU_LATER
-    : `${NEEDS_YOU_LATER} · ${action.label} · ${action.href}`;
-}
-
-const LATER_NOTE = new RegExp(
-  `^${NEEDS_YOU_LATER}(?: · ([^·]{1,40}) · (/[^\\s]{1,300}))?$`,
-  "u",
-);
-
-/** The action a "Later" reminder carries; null when it is not one. */
-export function laterAction(
-  reminder: Pick<ReminderDto, "note">,
-): { readonly label: string; readonly href: string | null } | null {
-  const match = reminder.note === null ? null : LATER_NOTE.exec(reminder.note);
-  if (match === null) return null;
-  const label = match[1];
-  const href = match[2];
-  return label === undefined || href === undefined
-    ? { label: "Done", href: null }
-    : { label, href };
-}
-
-/** Relationships put off with "Later" whose reminder is not due yet. */
-export function snoozedRelationships(
-  reminders: readonly ReminderDto[],
-  now: number,
-): ReadonlySet<string> {
-  return new Set(
-    reminders.flatMap((reminder) =>
-      reminder.relationshipId !== null &&
-      reminder.status === "PENDING" &&
-      Date.parse(reminder.dueAt) > now &&
-      laterAction(reminder) !== null
-        ? [reminder.relationshipId]
-        : [],
-    ),
-  );
-}
-
 /** Tomorrow at 09:00 in the reader's own time zone (Later's "morning"). */
 export function tomorrowMorning(now: Date): string {
   const next = new Date(now);
   next.setDate(next.getDate() + 1);
   next.setHours(9, 0, 0, 0);
   return next.toISOString();
-}
-
-type Family = "reply" | "answer" | "files" | "money" | "other";
-
-/** What a notice is about, so a step and its notice make one card. */
-const NOTICE_FAMILY: Partial<Record<NotificationDto["kind"], Family>> = {
-  CHAT_MESSAGE: "reply",
-  Q_MESSAGE: "reply",
-  EMAIL_RECEIVED: "reply",
-  INTEREST_RECEIVED: "answer",
-  CONNECTION_REQUESTED: "answer",
-  DILIGENCE: "files",
-  COMMITMENT: "money",
-  COMMITMENT_DETECTED: "money",
-};
-
-const STEP_FAMILY: Partial<Record<NonNullable<NextStep["icon"]>, Family>> = {
-  reply: "reply",
-  answer: "answer",
-  upload: "files",
-  file: "files",
-  money: "money",
-};
-
-function noticeFamily(kind: NotificationDto["kind"]): Family {
-  return NOTICE_FAMILY[kind] ?? "other";
-}
-
-function stepFamily(step: NextStep): Family {
-  return step.icon === null ? "other" : (STEP_FAMILY[step.icon] ?? "other");
 }
 
 /**
@@ -521,9 +284,6 @@ function stepFamily(step: NextStep): Family {
 export function isOwnStep(step: NextStep): boolean {
   return step.urgent && step.label !== null;
 }
-
-const LINK =
-  /^\/relationships\/(company|investor)\/([0-9a-f-]{36})(?:\/(messages|diligence))?/i;
 
 function actionFor(
   kind: NotificationDto["kind"],
@@ -586,22 +346,9 @@ function actionFor(
 }
 
 /**
- * The card already names who: "Savanna Seed Partners asked for Pitch deck"
- * reads "Asked for Pitch deck" under their name.
- */
-export function withoutName(title: string, name: string): string {
-  if (!title.toLowerCase().startsWith(`${name.toLowerCase()} `)) return title;
-  const rest = title.slice(name.length + 1).trim();
-  return rest.length === 0
-    ? title
-    : `${rest.charAt(0).toUpperCase()}${rest.slice(1)}`;
-}
-
-/**
  * Unread notices and due reminders, folded to one card per relationship
- * and kind (or per kind and title when the notice names no relationship),
- * newest first. The relationship is matched from the notice's own link
- * against the person's own list, never from the notice's words.
+ * and kind, newest first (the Network context's rule, shared with the
+ * API's `GET /v1/network/relationships/needs-you`), in this page's words.
  */
 export function needsYouCards(input: {
   readonly notices: readonly NotificationDto[];
@@ -625,138 +372,96 @@ export function needsYouCards(input: {
     | null
     | undefined;
 }): readonly NeedsYouCard[] {
-  const byCounterpart = new Map(
-    input.items.map((item) => [item.counterpart.id.toLowerCase(), item]),
+  const review = input.deckReview ?? null;
+  return needsYouCodes({
+    notices: input.notices,
+    reminders: input.reminders,
+    items: input.items,
+    side: input.side,
+    now: input.now,
+    steps: input.steps?.map(({ item, step, at }) => ({
+      item,
+      step: step.code,
+      at,
+    })),
+    deckReview:
+      review === null ? null : { pending: review.pending, at: review.at },
+  }).map((card) =>
+    needsYouCardWords(card, input.side, input.now, review?.href ?? null),
   );
-  const byRelationship = new Map(
-    input.items.map((item) => [item.relationshipId, item]),
-  );
-  const cards = new Map<
-    string,
-    NeedsYouCard & { noticeIds: string[]; count: number }
-  >();
-  /** relationship|family pairs a card already stands for. */
-  const families = new Set<string>();
-  const ordered = input.notices
-    .filter((notice) => !notice.read)
-    .toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  for (const notice of ordered) {
-    const match = notice.linkPath === null ? null : LINK.exec(notice.linkPath);
-    const relationship =
-      match?.[2] === undefined
-        ? null
-        : (byCounterpart.get(match[2].toLowerCase()) ?? null);
-    const key =
-      relationship === null
-        ? `${notice.kind}|${notice.title.trim().toLowerCase()}`
-        : `${relationship.relationshipId}|${notice.kind}`;
-    const existing = cards.get(key);
-    if (existing !== undefined) {
-      existing.count += 1;
-      existing.noticeIds.push(notice.id);
-      continue;
+}
+
+/** One card the Network context composed, in this page's words. */
+export function needsYouCardWords(
+  card: NeedsYouCardDto,
+  side: ListSide,
+  now: number,
+  deckHref: string | null,
+): NeedsYouCard {
+  const base = {
+    key: card.key,
+    relationship: card.relationship,
+    latestAt: card.latestAt,
+    count: card.count,
+    noticeIds: card.noticeIds,
+    reminderId: card.reminderId,
+  };
+  switch (card.source) {
+    case "NOTICE":
+      return {
+        ...base,
+        title: card.title ?? "",
+        action:
+          card.notice === null
+            ? { label: "Open", href: null }
+            : actionFor(card.notice.kind, side, card.notice.linkPath),
+      };
+    case "REMINDER":
+      return {
+        ...base,
+        title: card.title ?? "",
+        action: card.later ?? { label: "Done", href: null },
+      };
+    case "STEP": {
+      const step =
+        card.step === null || card.relationship === null
+          ? null
+          : nextStepWords(
+              card.step,
+              side,
+              now,
+              relationshipHrefOf(card.relationship),
+            );
+      return {
+        ...base,
+        title: step?.why ?? "",
+        action: { label: step?.label ?? "Open", href: step?.href ?? null },
+        step: true,
+      };
     }
-    cards.set(key, {
-      key,
-      title:
-        relationship === null
-          ? notice.title
-          : withoutName(notice.title, relationship.counterpart.name),
-      relationship,
-      latestAt: notice.createdAt,
-      count: 1,
-      noticeIds: [notice.id],
-      reminderId: null,
-      action: actionFor(notice.kind, input.side, notice.linkPath),
-    });
-    if (relationship !== null) {
-      families.add(
-        `${relationship.relationshipId}|${noticeFamily(notice.kind)}`,
-      );
-    }
+    case "RECORD":
+      return {
+        ...base,
+        title: "Record what you invested",
+        action: { label: "Record amount", href: null },
+        step: true,
+        ...(card.relationship === null
+          ? {}
+          : {
+              record: {
+                relationshipId: card.relationship.relationshipId,
+                name: card.relationship.counterpart.name,
+                since: card.relationship.stateSince,
+              },
+            }),
+      };
+    case "DECK_REVIEW":
+      return {
+        ...base,
+        title: DECK_REVIEW_TITLE,
+        detail: deckReviewLine(card.deckPending ?? 0),
+        action: { label: "Review sections", href: deckHref },
+        step: true,
+      };
   }
-  const snoozed = snoozedRelationships(input.reminders, input.now);
-  /** Due "Later" reminders by relationship: a step that is back takes them. */
-  const laterDue = new Map<string, string>();
-  for (const reminder of input.reminders) {
-    const due =
-      reminder.status === "DELIVERED" ||
-      (reminder.status === "PENDING" &&
-        Date.parse(reminder.dueAt) <= input.now);
-    if (!due || reminder.meetingId !== null) continue;
-    const later = laterAction(reminder);
-    if (later !== null && reminder.relationshipId !== null) {
-      laterDue.set(reminder.relationshipId, reminder.id);
-    }
-    const relationship =
-      reminder.relationshipId === null
-        ? null
-        : (byRelationship.get(reminder.relationshipId) ?? null);
-    cards.set(`reminder|${reminder.id}`, {
-      key: `reminder|${reminder.id}`,
-      title: reminder.title,
-      relationship,
-      latestAt: reminder.dueAt,
-      count: 1,
-      noticeIds: [],
-      reminderId: reminder.id,
-      action: later ?? { label: "Done", href: null },
-    });
-    if (relationship !== null) {
-      // A due reminder is the relationship's follow-up.
-      families.add(`${relationship.relationshipId}|follow-up`);
-    }
-  }
-  for (const { item, step, at } of input.steps ?? []) {
-    if (!isOwnStep(step)) continue;
-    if (snoozed.has(item.relationshipId)) continue;
-    const family = stepFamily(step);
-    const followUp = step.label === "Follow up";
-    if (
-      (family !== "other" &&
-        families.has(`${item.relationshipId}|${family}`)) ||
-      (followUp && families.has(`${item.relationshipId}|follow-up`))
-    ) {
-      continue;
-    }
-    const key = `${item.relationshipId}|step`;
-    // A "Later" that came due for this relationship: the step is back, so
-    // its reminder card is folded into it and cleared with it.
-    const later = laterDue.get(item.relationshipId);
-    if (later !== undefined) cards.delete(`reminder|${later}`);
-    cards.set(key, {
-      key,
-      title: step.why,
-      relationship: item,
-      latestAt: at,
-      count: 1,
-      noticeIds: [],
-      reminderId: later ?? null,
-      action: { label: step.label ?? "Open", href: step.href },
-      step: true,
-    });
-  }
-  const sorted = [...cards.values()].toSorted(
-    (a, b) => Date.parse(b.latestAt) - Date.parse(a.latestAt),
-  );
-  const review = input.deckReview;
-  if (input.side !== "COMPANY" || review === null || review === undefined) {
-    return sorted;
-  }
-  if (review.pending <= 0) return sorted;
-  return [
-    {
-      key: "deck-review",
-      title: DECK_REVIEW_TITLE,
-      detail: deckReviewLine(review.pending),
-      relationship: null,
-      latestAt: review.at,
-      count: 1,
-      noticeIds: [],
-      reminderId: null,
-      action: { label: "Review sections", href: review.href },
-      step: true,
-    },
-    ...sorted,
-  ];
 }

@@ -75,6 +75,13 @@ export const RelationshipPipelineDtoSchema = z
      * counterpart. Absent: exact (older servers).
      */
     totalExact: z.boolean().optional(),
+    /**
+     * A ranked read only (`sort=suitability` or a Unicorn view): whether
+     * the Q API sent this reader any Unicorn Potential for the rows it
+     * ranked (premium, decided there), so the Unicorn views stay on offer
+     * even when the chosen view is empty. Absent: not a ranked read.
+     */
+    unicornAvailable: z.boolean().optional(),
     scope: z.string().regex(/^[a-f0-9]{64}$/),
     nextCursor: z.string().max(1024).nullable(),
   })
