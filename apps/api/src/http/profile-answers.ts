@@ -20,7 +20,10 @@ import {
   ONBOARDING_SESSIONS_SEGMENT,
   OnboardingSessionViewSchema,
   PROFILE_ANSWERS_TAXONOMY_IDS_MAX,
+  createProblemDetails,
+  PROBLEM_CONTENT_TYPE,
   ProfileAnswersDtoSchema,
+  ProfileAnswersQuerySchema,
   type CapitalObjectiveDto,
   type InvestorMandateDto,
   type OnboardingSessionView,
@@ -158,6 +161,17 @@ export function registerProfileAnswersRoutes(
     { onRequest: withPerson },
     async (request, reply) => {
       void reply.header("Cache-Control", "no-store");
+      if (!ProfileAnswersQuerySchema.safeParse(request.query ?? {}).success) {
+        const problem = createProblemDetails({
+          code: "VALIDATION_FAILED",
+          requestId: request.id,
+          detail: "The request is not valid.",
+        });
+        return reply
+          .status(problem.status)
+          .type(PROBLEM_CONTENT_TYPE)
+          .send(problem);
+      }
       const read = ownReader(app, request);
       const context = await resolveOwnContextFrom(contextReads(read));
       if (context.kind === "NONE") {

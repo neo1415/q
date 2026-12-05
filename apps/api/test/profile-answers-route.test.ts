@@ -420,4 +420,16 @@ describe("GET /v1/me/profile/answers (mobile loaders item 10)", () => {
     expect(seen).toEqual([]);
     await app.close();
   });
+
+  it("an unknown query parameter is 422 and reads nothing", async () => {
+    const { app, seen } = server({});
+    const response = await app.inject({
+      method: "GET",
+      url: `${ME_PROFILE_ANSWERS_PATH}?companyId=x`,
+      headers: { authorization: "Bearer own-token" },
+    });
+    expect(response.statusCode).toBe(422);
+    expect(seen).toEqual([]);
+    await app.close();
+  });
 });

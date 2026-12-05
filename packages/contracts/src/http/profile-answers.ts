@@ -30,6 +30,9 @@ import { OnboardingSessionViewSchema } from "./onboarding.js";
  */
 export const ME_PROFILE_ANSWERS_PATH = "/v1/me/profile/answers" as const;
 
+/** No query parameters: an unknown one is refused, as on the other reads. */
+export const ProfileAnswersQuerySchema = z.object({}).strict();
+
 export const PROFILE_ANSWERS_TAXONOMY_IDS_MAX = 40;
 
 export const ProfileAnswersPartSchema = z.enum([
