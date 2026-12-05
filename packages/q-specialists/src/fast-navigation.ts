@@ -14,11 +14,12 @@ import { openingLine, spokenRecordName } from "./references.js";
 import {
   type NamedRecordFacet,
   type NamedRecordRequest,
+  asksForRecordShortcut,
   cannotOpenPartLine,
   compactName,
   matchOwnCounterpart,
   misheardOwnCounterpart,
-  namedRecordRequestOf,
+  namedRecordShortcutOf,
   notFoundLine,
   ownCounterpartWithin,
   pagesFor,
@@ -26,7 +27,12 @@ import {
   whichOneLine,
 } from "./named-record-request.js";
 import { documentAskOf, type DocumentAsk } from "./instant-request.js";
-import { offeredFirst, pageRequestOf, takenBack } from "./page-request.js";
+import {
+  offeredFirst,
+  pageRequestOf,
+  pageShortcutOf,
+  takenBack,
+} from "./page-request.js";
 import { tabAskOf, type TabAsk } from "./tab-request.js";
 
 /**
@@ -115,12 +121,17 @@ export async function resolveNamedRecord(input: {
     name: string,
   ) => Promise<OpenRecordIntent | null>;
 }): Promise<NamedRecordResolution> {
+  // Audit 2026-11-13 item 1: only the closed-set shortcut is resolved here,
+  // before any reading (namedRecordShortcutOf); "show me X", a longer
+  // turn, a second sentence wait for the reading (its reference and
+  // navigation intent). A tab of a named record is a part: it counts.
+  if (!asksForRecordShortcut(input.text)) return null;
   // N2: "open Nixo's team tab" names a tab; the record is still Nixo.
   const tabAsk = tabAskOf(input.text);
   const namedTab = tabAsk?.name == null ? null : tabAsk;
   const asked: NamedRecordRequest | null =
     namedTab?.name == null
-      ? namedRecordRequestOf(input.text)
+      ? namedRecordShortcutOf(input.text)
       : {
           name: namedTab.name,
           facet: FACET_OF_TAB[namedTab.tab],
@@ -269,9 +280,14 @@ export async function resolveFastNavigation(input: {
   if (text.length === 0 || text.length > 300 || takenBack(text)) {
     return { kind: "LEAVE_TO_Q" };
   }
-  const page = pageRequestOf(text);
-  // N1: "show me my pipeline" is answered where they are, with the page
-  // offered; the screen does not move before Q has said what is there.
+  // Audit 2026-11-13 item 1: a page moves early only by the closed-set
+  // shortcut; any other page request ("show me the comparison") is read.
+  const page = pageShortcutOf(text);
+  if (page === null && pageRequestOf(text) !== null) {
+    return { kind: "LEAVE_TO_Q" };
+  }
+  // N1: "show me my pipeline page" is answered where they are, with the
+  // page offered; the screen does not move before Q has said what is there.
   if (offeredFirst(page)) return { kind: "LEAVE_TO_Q" };
   if (
     page?.kind === "PAGE" &&
@@ -293,7 +309,7 @@ export async function resolveFastNavigation(input: {
       return { kind: "LEAVE_TO_Q" };
     }
   }
-  if (page?.kind === "PAGE") {
+  if (page !== null) {
     return page.target.kind === "SETTINGS"
       ? {
           kind: "NAVIGATE",
@@ -304,7 +320,6 @@ export async function resolveFastNavigation(input: {
           intent: { kind: "NAVIGATE", destination: page.target.destination },
         };
   }
-  if (page !== null) return { kind: "LEAVE_TO_Q" };
   // A document by its name is read before a record by its name, so
   // "Halyard's term sheet" never opens Halyard's page instead. Anything
   // but one authorised match is Q's to ask about; nothing is said here.

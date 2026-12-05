@@ -423,7 +423,10 @@ export {
   type NamedRecordResolution,
   type OpenRecordIntent,
 } from "./fast-navigation.js";
-export { namedRecordRequestOf } from "./named-record-request.js";
+export {
+  namedRecordRequestOf,
+  namedRecordShortcutOf,
+} from "./named-record-request.js";
 // Lane 7: close, back, scroll, a control and a document by name, by code.
 export {
   consequentialLabel,

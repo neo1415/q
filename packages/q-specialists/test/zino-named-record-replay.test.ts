@@ -100,8 +100,6 @@ describe("defect 3: a record named with its place (11:25)", () => {
     // 11:25:27, raw and as the reader heard it.
     "Open um... the Nixo... in gate queue",
     "Open the Nixo in GateQ",
-    // 11:25:49, raw (the turn that was answered "I can't find "GateQ um"").
-    "I didn't say to open the Nixo profile, no. um... The GateQ um... inbox for Nixo, that's what I asked you to open",
     "Open Nixo's GateQ application",
   ]) {
     it(`"${said}" names Nixo's GateQ application`, async () => {
@@ -123,6 +121,29 @@ describe("defect 3: a record named with its place (11:25)", () => {
       expect(resolved.said).toBe("Opening Nixo's GateQ application…");
     });
   }
+
+  // 11:25:49, raw (the turn that was answered "I can't find "GateQ um"").
+  // Audit 2026-11-13 item 1: still read as Nixo's GateQ application, but
+  // too long and two sentences for the pre-reader shortcut: the reading
+  // decides it (and its heardAs re-runs the lane on the cleaned words).
+  it("the long corrected transcript names Nixo's GateQ application, and is left to the reading", async () => {
+    const said =
+      "I didn't say to open the Nixo profile, no. um... The GateQ um... inbox for Nixo, that's what I asked you to open";
+    expect(namedRecordRequestOf(said)).toMatchObject({
+      name: "Nixo",
+      facet: "GATEQ",
+    });
+    const opened: { page: QRecordPage; name: string }[] = [];
+    expect(
+      await resolveNamedRecord({
+        text: said,
+        side: "INVESTOR",
+        counterpartNames: () => Promise.resolve(ZINO_COUNTERPARTS),
+        open: opener(opened),
+      }),
+    ).toBeNull();
+    expect(opened).toEqual([]);
+  });
 
   it("a place said for the pipeline opens the relationship, not the profile", () => {
     expect(namedRecordRequestOf("Open Nixo in my pipeline")).toMatchObject({
@@ -271,11 +292,16 @@ describe("defect 3, option (c): the not-found line waits for the reading", () =>
     expect(s.delegated).toHaveLength(1);
   });
 
-  it("typed: the words are already clean, so the line is said at once", async () => {
+  // Audit 2026-11-13 item 1: typed too -- a name the words alone cannot
+  // find is the reading's, never a line said before it.
+  it("typed: nothing is said before the reading either", async () => {
     const s = seam(said);
     await s.answer.answer(request(false));
-    expect(s.reads()).toBe(0);
-    expect(s.stored.some((line) => line.startsWith("I can't find"))).toBe(true);
+    expect(s.reads()).toBe(1);
+    expect(s.stored.some((line) => line.startsWith("I can't find"))).toBe(
+      false,
+    );
+    expect(s.delegated).toHaveLength(1);
   });
 });
 

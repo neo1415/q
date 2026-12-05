@@ -1464,16 +1464,25 @@ describe("a request for one of Q's own hands (CQ-QACT-001)", () => {
     ]);
   });
 
-  it("says it can't open a page Capital Q does not have, and moves nobody (voice-cards)", async () => {
+  // Audit 2026-11-13 item 1: a page Capital Q lacks is no longer said by
+  // words before the reading; the reading's unknownScreen says it, with the
+  // nearest real page offered.
+  it("says it can't open a page Capital Q does not have, and moves nobody (voice-cards; by the reading)", async () => {
     const run = seam({
       said: "take me to the queue page",
-      reading: null,
+      reading: toolReading({
+        kind: "NAVIGATE",
+        destination: null,
+        unknownScreen: { named: "queue", nearest: "DISCOVER" },
+        visibility: null,
+      }),
       outcomes: [],
     });
     await run.answer.answer(request());
+    expect(run.reads()).toBe(1);
     expect(run.delegated()).toBe(0);
     expect(run.stored[0]?.content).toBe(
-      "I can't open that yet: there's no \"queue\" page in Capital Q.",
+      'Capital Q doesn\'t have a "queue" page. The nearest is Discover. Shall I take you there?',
     );
     expect(run.stored[0]?.blocks ?? []).toEqual([]);
   });

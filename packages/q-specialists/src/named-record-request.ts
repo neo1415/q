@@ -8,6 +8,8 @@ import {
   PAGE_VERB,
   pageRequestOf,
   selfCorrected,
+  shortcutWords,
+  verbModeOf,
   withoutLeadIn,
 } from "./page-request.js";
 import { plausibleName } from "./plausible-name.js";
@@ -256,6 +258,36 @@ export function namedRecordRequestOf(text: string): NamedRecordRequest | null {
     if (found !== null) return found;
   }
   return null;
+}
+
+/**
+ * Audit 2026-11-13 item 1: whether the words have the shape of the record
+ * shortcut code acts on before the turn reader -- one short sentence
+ * (page-request.ts shortcutWords) with a page verb, spoken hesitations read
+ * out first. Latency only: the resolution and its authorize step are
+ * unchanged, and only a record found is acted on.
+ */
+export function asksForRecordShortcut(text: string): boolean {
+  const said = shortcutWords(withoutHesitations(text));
+  return said !== null && verbModeOf(said) !== null;
+}
+
+/**
+ * namedRecordRequestOf, only for the closed-set shortcut: a go verb ("take
+ * me to Nixo", "open Halyard's deck"), or a show verb with a part of the
+ * record named ("show me the data room for Shiftwell", "show me
+ * Ledgerline's pitch video"). "Show me Tensorgate" or "pull up Halyard" can
+ * as well ask about the company, so the reading decides (its reference and
+ * navigation intent).
+ */
+export function namedRecordShortcutOf(text: string): NamedRecordRequest | null {
+  const said = shortcutWords(withoutHesitations(text));
+  const mode = said === null ? null : verbModeOf(said);
+  if (mode === null) return null;
+  const asked = namedRecordRequestOf(text);
+  return asked !== null && (mode === "GO" || asked.facet !== "PAGE")
+    ? asked
+    : null;
 }
 
 /** Below this a spoken name is not taken to mean a counterpart. */

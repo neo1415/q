@@ -18,7 +18,7 @@ import type { Logger } from "@capital-q/observability";
 import type { ContextFirewallPort, QToolPort } from "@capital-q/q-runtime";
 import {
   documentAskOf,
-  namedRecordRequestOf,
+  namedRecordShortcutOf,
   resolveFastNavigation,
   type DocumentAsk,
   type OpenRecordIntent,
@@ -230,7 +230,7 @@ export function createFastNavigation(dependencies: {
     return withRoundTripCounter(counter, async () => {
       const asksForDocument = documentAskOf(text) !== null;
       const asksForRecord =
-        asksForDocument || namedRecordRequestOf(text) !== null;
+        asksForDocument || namedRecordShortcutOf(text) !== null;
       // A page by name needs no plan and no reads at all.
       const known = prepared.get(keyOf(actor));
       const reused = known !== undefined && fresh(known);

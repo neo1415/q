@@ -9,6 +9,7 @@ import {
   asksToGo,
   offeredFirst,
   pageRequestOf,
+  pageShortcutOf,
   takenBack,
 } from "@capital-q/q-specialists/page-request";
 
@@ -20,7 +21,7 @@ import {
   documentAskOf,
   instantRequestOf,
 } from "@capital-q/q-specialists/instant-request";
-import { tabAskOf } from "@capital-q/q-specialists/tab-request";
+import { tabShortcutOf } from "@capital-q/q-specialists/tab-request";
 
 import { destinationPath } from "@/features/voice/destinations";
 import { navigateIntentPath } from "./deep-link";
@@ -212,11 +213,17 @@ function readHere(text: string): { path: string | null } | "ASK_SERVER" {
   if (said.length === 0 || said.length > 300 || takenBack(said)) {
     return { path: null };
   }
-  const page = pageRequestOf(said);
-  if (page === null) return asksToGo(said) ? "ASK_SERVER" : { path: null };
-  if (page.kind === "UNKNOWN") return { path: null };
-  // N1: "show me my pipeline" is answered where they are and the page is
-  // offered (Open / Stay); nothing moves before Q has said what is there.
+  // Audit 2026-11-13 item 1: only the closed-set page shortcut moves here
+  // ("open discover"); any other page request ("show me the comparison",
+  // a page Capital Q lacks) is Q's reading's to decide.
+  const page = pageShortcutOf(said);
+  if (page === null) {
+    return pageRequestOf(said) === null && asksToGo(said)
+      ? "ASK_SERVER"
+      : { path: null };
+  }
+  // N1: "show me my pipeline page" is answered where they are and the page
+  // is offered (Open / Stay); nothing moves before Q has said what is there.
   if (offeredFirst(page)) return { path: null };
   return {
     path:
@@ -288,15 +295,10 @@ export type FastNavigationTiming = {
 function tabHere(
   text: string,
 ): { readonly id: string; readonly entry: ControlEntry } | null {
-  const said = text.trim();
-  if (said.length === 0 || said.length > 160 || takenBack(said)) return null;
-  const ask = tabAskOf(said);
-  if (
-    ask === null ||
-    ask.name !== null ||
-    ask.subTab !== null ||
-    ask.section !== undefined
-  ) {
+  // Audit 2026-11-13 item 1: the closed-set tab shortcut (one short
+  // sentence, the record on screen); anything else is Q's reading's.
+  const ask = tabShortcutOf(text.trim());
+  if (ask === null || ask.subTab !== null || ask.section !== undefined) {
     return null;
   }
   const id = `tab.${ask.tab}`;

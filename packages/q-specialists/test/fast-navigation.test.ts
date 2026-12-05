@@ -214,13 +214,26 @@ describe("resolveFastNavigation reads GPT-Live-shaped transcripts", () => {
     "Okay, open Halyard Security.",
     "take me to halyard",
     "Um, take me to Halyard.",
-    "bring up halyard security",
+    "bring up halyard security's deck",
   ])("their own record, any casing: %s", async (text) => {
     const { input, opened } = reader(OWN, ["Halyard Security"]);
     const decided = await resolveFastNavigation(input(text));
     expect(decided.kind).toBe("NAVIGATE");
     expect(opened[0]?.name).toBe("Halyard Security");
   });
+
+  // Audit 2026-11-13 item 1: a show verb with only the company named can
+  // as well ask about it; the reading decides, nothing moves early.
+  it.each(["bring up halyard security", "show me Halyard Security"])(
+    "a show verb naming only the company is read, not moved: %s",
+    async (text) => {
+      const { input, opened } = reader(OWN, ["Halyard Security"]);
+      expect(await resolveFastNavigation(input(text))).toEqual({
+        kind: "LEAVE_TO_Q",
+      });
+      expect(opened).toEqual([]);
+    },
+  );
 
   it("a lower-case name that is none of theirs is never opened early", async () => {
     const { input, opened } = reader(OWN, ["Halyard Security"]);
@@ -269,17 +282,23 @@ describe("live 2026-10-09 transcript strings", () => {
     expect(opened[0]?.name).toBe("Tensorgate");
   });
 
+  // Audit 2026-11-13 item 1: a garbled transcript longer than the shortcut
+  // is the reading's (heardAs hears it cleaned, and the lane runs again on
+  // the clean words); short words still open the deck tab by code.
   it("the deck tab inside a garbled transcript is Tensorgate's deck", async () => {
     const { input, opened } = reader(OWN, ["Tensorgate"]);
-    const text =
+    const garbled =
       "Show me the pitch deck tab for that Yes Tensor gate Tensor gate";
+    expect(
+      await resolveNamedRecord({ ...input(garbled), side: "INVESTOR" }),
+    ).toBeNull();
+    expect(opened).toEqual([]);
     const decided = await resolveNamedRecord({
-      ...input(text),
+      ...input("Show me the pitch deck tab for Tensor gate"),
       side: "INVESTOR",
     });
     expect(decided?.kind).toBe("OPEN");
     expect(opened[0]?.name).toBe("Tensorgate");
-    expect(decided?.said ?? "").not.toMatch(/Yes Tensor gate/u);
   });
 
   it("a real name that is none of theirs still gets one truthful line", async () => {

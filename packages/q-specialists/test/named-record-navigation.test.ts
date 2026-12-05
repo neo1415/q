@@ -24,6 +24,7 @@ import { openingLine } from "../src/references.js";
 import {
   matchOwnCounterpart,
   namedRecordRequestOf,
+  namedRecordShortcutOf,
   notFoundLine,
   pagesFor,
 } from "../src/named-record-request.js";
@@ -463,11 +464,16 @@ describe("the answer opens exactly that record (INC-1 regression)", () => {
     expect(answer.content).toBe("Opening Shiftwell Health's data room…");
   });
 
+  // Audit 2026-11-13 item 1: two sentences are no longer the pre-reader
+  // shortcut (the reading decides them); the sentence that asks still is.
   it('"You open documents. I want to see the data room for Shiftwell." acts, never asks about documents', async () => {
+    expect(
+      namedRecordShortcutOf(
+        "You open documents. I want to see the data room for Shiftwell.",
+      ),
+    ).toBeNull();
     const q = conversation(own);
-    const answer = await q.say(
-      "You open documents. I want to see the data room for Shiftwell.",
-    );
+    const answer = await q.say("I want to see the data room for Shiftwell.");
     expect(intentOf(answer.blocks)).toEqual([
       {
         kind: "OPEN_RECORD_PAGE",
@@ -489,12 +495,15 @@ describe("the answer opens exactly that record (INC-1 regression)", () => {
     expect(q.opened).toEqual([]);
   });
 
-  it("nothing of theirs and nothing they can reach: says so with the near names, never Understood", async () => {
+  // Audit 2026-11-13 item 1: "I can't find X" is no longer said by words
+  // before the reading (a misheard or misread name had nothing to correct
+  // it); nothing opens and the reading's path answers.
+  it("nothing of theirs and nothing they can reach: nothing opened, never 'can't find' before the reading", async () => {
     const q = conversation(["Shiftwell Labs", "Ledgerline"]);
     const answer = await q.say("Show me the data room for Brightmoor.");
     expect(intentOf(answer.blocks)).toEqual([]);
-    expect(answer.content).toMatch(/^I can't find "Brightmoor" data room/u);
-    expect(answer.content).not.toBe("Understood.");
+    expect(answer.content).not.toMatch(/can't find/u);
+    expect(q.delegated()).toBe(1);
   });
 });
 
@@ -601,14 +610,15 @@ describe("W4: a researched entity by name, when it is none of their relationship
     expect(answer.content).toMatch(/AI rehearsal informed by public sources/u);
   });
 
-  it("their own relationship of the same name keeps its own path; an unknown name still says it cannot find it", async () => {
+  it("their own relationship of the same name keeps its own path; an unknown name is the reading's (audit item 1)", async () => {
     const q = conversation(["Shadi Qishta"], false, true);
     await q.say("Open Shadi Qishta.");
     expect(q.opened.length).toBeGreaterThan(0);
     const none = conversation(own, false, true);
     const unknown = await none.say("Show me the data room for Brightmoor.");
-    expect(unknown.content).toMatch(/can't find/u);
+    expect(unknown.content).not.toMatch(/can't find/u);
     expect(unknown.blocks.map((b) => b.kind)).not.toContain("ANSWER_CARDS");
+    expect(none.delegated()).toBe(1);
   });
 
   it("without the entity port, nothing changes (still not found)", async () => {

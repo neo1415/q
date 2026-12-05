@@ -206,7 +206,6 @@ import { bindReferences, boundCompanyIds } from "./reference-binding.js";
 import { correctsOwnCompany } from "./company/about-company.js";
 import { randomUUID } from "node:crypto";
 import {
-  cannotOpenLine,
   cardAt,
   cardsOnScreen,
   asksToGo,
@@ -215,8 +214,7 @@ import {
   offerReplyOf,
   offeredFirst,
   ordinalOf,
-  pageRequestOf,
-  takenBack,
+  pageShortcutOf,
   wordsNamePage,
 } from "./page-request.js";
 import {
@@ -231,11 +229,12 @@ import {
   lastOpenedScreen,
   tabAskOf,
   tabPlace,
+  tabShortcutOf,
   type TabAsk,
 } from "./tab-request.js";
 import { movePhaseLine } from "@capital-q/q-core/speech";
 import {
-  namedRecordRequestOf,
+  namedRecordShortcutOf,
   ownCounterpartWithin,
 } from "./named-record-request.js";
 import type { TurnReferenceV64 as TurnReference } from "@capital-q/q-core";
@@ -2856,11 +2855,10 @@ export function createSpecialistQAnswer(
         log: `CARD_${String(position)}`,
       };
     }
-    const asked = pageRequestOf(text);
+    // Audit item 1: the closed-set page shortcut only (a page Capital Q
+    // lacks, or "show me X", is the reading's).
+    const asked = pageShortcutOf(text);
     if (asked === null) return null;
-    if (asked.kind === "UNKNOWN") {
-      return { said: cannotOpenLine(asked.named), blocks: [], log: "UNKNOWN" };
-    }
     const target = asked.target;
     if (target.kind === "SETTINGS") {
       if (!navigable.includes("SETTINGS")) return null;
@@ -2929,7 +2927,7 @@ export function createSpecialistQAnswer(
     const name =
       mode === "REHEARSE"
         ? rehearsalNameOf(text)
-        : (namedRecordRequestOf(text)?.name ?? null);
+        : (namedRecordShortcutOf(text)?.name ?? null);
     if (name === null) return null;
     // Their own counterparts keep their own, richer paths.
     const own = await (
@@ -3032,7 +3030,13 @@ export function createSpecialistQAnswer(
         dependencies.counterpartNames?.(request) ?? Promise.resolve([]),
       open: (page, name) => port.open(request, { page, name }),
     });
+    // Audit item 1 (and option (c), owner live 18 Nov 2026, "The GateQ
+    // um... inbox for Nixo" answered "I can't find "GateQ um""): "I can't
+    // find X" is the reading's to say, never words' before it; only a
+    // record found (or one of their own, ambiguous or without that part)
+    // is answered here.
     if (resolved === null) return null;
+    if (resolved.kind === "ASK" && resolved.log === "NOT_FOUND") return null;
     if (resolved.kind !== "OPEN") {
       return { said: resolved.said, blocks: [], log: resolved.log };
     }
@@ -3068,8 +3072,8 @@ export function createSpecialistQAnswer(
     readonly log: string;
   } | null> => {
     const port = dependencies.openRecord;
-    const ask = tabAskOf(text);
-    if (port === undefined || ask === null || ask.name !== null) return null;
+    const ask = tabShortcutOf(text);
+    if (port === undefined || ask === null) return null;
     const target =
       screenTabTarget(request.plan.screen, ask) ??
       screenTabTarget(lastOpenedScreen(history), ask);
@@ -3807,13 +3811,13 @@ export function createSpecialistQAnswer(
    * then declines (a page not navigable here), the reading is made later.
    */
   const codeAnswersWords = (text: string): boolean =>
-    (pageRequestOf(text) !== null && !takenBack(text)) ||
+    pageShortcutOf(text) !== null ||
     screenActOfTurn(text) !== null ||
     cardsLaneOf(text) !== null ||
     // Owner 2026-10-20: a tab by its name ("open the data room", "now the
     // pitch deck") is opened by code (screenTabAnswer / namedRecordAnswer);
     // its early skim and reading were two model calls nobody used.
-    (tabAskOf(text) !== null && !takenBack(text));
+    tabShortcutOf(text) !== null;
 
   /**
    * Whether the early skim can still decide anything for this turn. Its
@@ -5181,26 +5185,13 @@ export function createSpecialistQAnswer(
         onScreenTab.blocks,
       );
     }
-    const byNameNow =
+    const byName =
       NAMES_Q_CARD.test(latest.content) || continuesQ
         ? null
         : await namedRecordAnswer(request, latest.content);
-    // Audit item 1, option (c) (owner live 18 Nov 2026, run 658fd606: "The
-    // GateQ um... inbox for Nixo" answered at once "I can't find "GateQ
-    // um""): a spoken turn's "I can't find X" waits for the reader's
-    // reading, which hears the words cleaned (heardAs) and runs this lane
-    // again on them, or answers the turn itself. Only a record found opens
-    // before the reading.
-    const byName =
-      byNameNow !== null &&
-      byNameNow.log === "NOT_FOUND" &&
-      request.spoken === true &&
-      !reheard.has(request.runId)
-        ? null
-        : byNameNow;
     // W4: none of their relationships, but a researched entity they can
     // reach by name: its identity card in focus.
-    if (!continuesQ && (byName === null || byName.log === "NOT_FOUND")) {
+    if (!continuesQ && byName === null) {
       const external = await externalEntityAnswer(
         request,
         latest.content,
@@ -5226,8 +5217,8 @@ export function createSpecialistQAnswer(
       byName !== null &&
       byName.name !== undefined &&
       byName.blocks.some((block) => block.kind === "UI_INTENT");
-    // Pre-reader lane: no reading exists yet, so the clause split is the
-    // documented fallback here (audit item 1 moves this lane to the reader).
+    // Pre-reader shortcut (one short sentence): the clause split is the
+    // documented fallback here.
     if (openedByName && questionAfterMove(latest.content)) {
       queueMoveWithAnswer(request.runId, {
         blocks: byName.blocks,
@@ -5246,8 +5237,7 @@ export function createSpecialistQAnswer(
       // A record that code could not open, or found nothing by that name:
       // the line yields to the page pane's move, when one is made.
       return recordAnswer(request, conversationId, byName.said, byName.blocks, {
-        yieldsToMove:
-          byName.log === "PART_UNAVAILABLE" || byName.log === "NOT_FOUND",
+        yieldsToMove: byName.log === "PART_UNAVAILABLE",
       });
     }
     const paged =

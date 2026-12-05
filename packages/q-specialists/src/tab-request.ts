@@ -7,7 +7,7 @@ import type {
 } from "@capital-q/contracts";
 
 import { plausibleName } from "./plausible-name.js";
-import { selfCorrected, withoutLeadIn } from "./page-request.js";
+import { selfCorrected, shortcutWords, withoutLeadIn } from "./page-request.js";
 
 /**
  * N2 (founder 2026-10-10): everything a page can do, Q home can do. A tab
@@ -301,6 +301,26 @@ export function tabAskOf(text: string): TabAsk | null {
     }
   }
   return null;
+}
+
+/** "Can you see the deck?" asks what Q can see, not to be taken there. */
+const ASKS_WHAT_Q_SEES =
+  /^(?:can|could|do|did)\s+you\s+(?:see|view|look\s+at)\b/iu;
+
+/**
+ * Audit 2026-11-13 item 1: the tab shortcut acted on before the turn
+ * reader, for latency only (owner 2026-10-17/20: "open the data room", "now
+ * the pitch deck" took 1.6-2 s behind a reading). One short sentence
+ * (page-request.ts shortcutWords) naming a tab of the record on screen,
+ * with no record named and no question about what Q sees. A named record's
+ * tab is the record shortcut's (named-record-request.ts); anything else is
+ * read (TURN_READER v87 navigation.tab).
+ */
+export function tabShortcutOf(text: string): TabAsk | null {
+  const said = shortcutWords(text);
+  if (said === null || ASKS_WHAT_Q_SEES.test(said)) return null;
+  const ask = tabAskOf(said);
+  return ask === null || ask.name !== null ? null : ask;
 }
 
 /**

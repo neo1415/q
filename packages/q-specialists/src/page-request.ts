@@ -624,6 +624,62 @@ export function pageRequestOf(text: string): PageRequest | null {
 }
 
 /**
+ * Audit 2026-11-13 item 1 (pre-reader code lanes): what code may act on
+ * before the turn reader runs is a closed set of exact, short requests,
+ * kept for latency only (the screen moves in the same frame, with no model
+ * call). Anything longer, or a second sentence, waits for the reading,
+ * which reads navigation by meaning (GO / CONTEXT / OFFER_ONLY / NONE,
+ * negation, destination, tab, the record referenced).
+ */
+export const SHORTCUT_MAX_CHARS = 60;
+
+/**
+ * The request's own words, as the shortcuts read them: self-corrected,
+ * spoken lead-ins and end punctuation removed. Null when it is not one
+ * short sentence (SHORTCUT_MAX_CHARS) or it takes itself back.
+ */
+export function shortcutWords(text: string): string | null {
+  if (takenBack(text)) return null;
+  const said = withoutLeadIn(selfCorrected(text)).replace(/[.!?]+$/u, "");
+  if (said.length === 0 || said.length > SHORTCUT_MAX_CHARS) return null;
+  return /[.!?;]\s+\S/u.test(said) ? null : said;
+}
+
+/** GO or SHOW by the request's verb (PAGE_VERB); null when it has none. */
+export function verbModeOf(said: string): PageMode | null {
+  const verb = PAGE_VERB.exec(said);
+  return verb === null ? null : modeOfVerb(verb);
+}
+
+/**
+ * The closed-set page shortcut: a go verb ("take me to", "open", "go to")
+ * and one exact name from PAGE_NAMES, in one short sentence ("open
+ * discover", "take me to my pipeline"). A show verb counts only for one
+ * of their own surfaces ("show my pipeline", QA 2026-10-24) or when the
+ * words call it a page ("show me the saved page"): "show me the
+ * comparison" or "pull up the results" can as well mean what Q just made,
+ * so the reading decides. A page Capital Q lacks (UNKNOWN) is the
+ * reading's too (its NAVIGATE unknownScreen). Null: not the shortcut; the
+ * turn is read.
+ */
+export function pageShortcutOf(
+  text: string,
+): Extract<PageRequest, { kind: "PAGE" }> | null {
+  const said = shortcutWords(text);
+  if (said === null) return null;
+  const asked = pageRequestOf(text);
+  if (asked?.kind !== "PAGE") return null;
+  if (asked.mode === "GO") return asked;
+  const object = (PAGE_VERB.exec(said)?.[1] ?? "").replace(
+    /\s+(?:please|now|again|for\s+me)$/iu,
+    "",
+  );
+  return PAGE_WORD.test(object) || /^(?:my|our)\s/iu.test(object)
+    ? asked
+    : null;
+}
+
+/**
  * Whether any sentence asks to go somewhere ("open ...", "take me to ...").
  * The browser asks the Q API about a record only then (live 2026-10-09:
  * 204 of 216 reads in twelve minutes were transcript pieces asking for
