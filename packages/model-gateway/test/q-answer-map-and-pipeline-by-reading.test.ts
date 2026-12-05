@@ -105,7 +105,8 @@ function outcome(proposal: QToolProposal): Omit<QToolCallOutcome, "callId"> {
     } as unknown as Omit<QToolCallOutcome, "callId">;
   }
   if (proposal.name === "search_companies") {
-    const query = String(args["query"] ?? "").toLowerCase();
+    const asked = args["query"];
+    const query = typeof asked === "string" ? asked.toLowerCase() : "";
     const items = Object.entries(PROFILES)
       .filter(([, [name]]) => name.toLowerCase() === query)
       .map(([companyId, [canonicalName]]) => ({ companyId, canonicalName }));
