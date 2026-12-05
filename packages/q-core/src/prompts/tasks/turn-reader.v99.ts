@@ -12,6 +12,10 @@ import {
 } from "../schemas/turn-reader.js";
 import { TURN_READER_V98, V98_FIT_SET_AND_PLACE } from "./turn-reader.v98.js";
 
+// The package index re-exports this module only: it is a baselined long
+// file that may not grow (debt guard), so the schema travels with it.
+export * from "../schemas/turn-reader-v99.js";
+
 /**
  * v99 (audit 2026-11-13 item 5: attached document, summary vs critique by
  * words). What a turn asks of a document they attached -- what it says, a
