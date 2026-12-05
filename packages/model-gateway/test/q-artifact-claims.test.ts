@@ -132,7 +132,11 @@ describe("a company map from the run's own reads", () => {
       }),
     );
     const map = analystResultBlocks({
-      result: { answer: "x".repeat(200), visual: "MAP" },
+      // Live 2026-12-05: only the companies the answer names are placed.
+      result: {
+        answer: `Bumpa and Baridi, by where each says it is based. ${"x".repeat(150)}`,
+        visual: "MAP",
+      },
       subjects: [],
       read: runs.take("run-1"),
     })?.find((block) => block.kind === "MAP");

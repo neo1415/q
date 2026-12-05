@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { asksForSummary } from "./artifact-preview.js";
 import { RunRead, type ReadInvestor } from "./card-subjects.js";
+import { readNamedInAnswer } from "./answer-map-read.js";
 import {
   EvidenceStatusSchema,
   Q_FINDING_CITATIONS_MAX,
@@ -925,7 +926,7 @@ export function analystResultBlocks(input: {
   // E4: what the model asked to be laid out, built only from this run's
   // own reads (never its words). Nothing read, nothing drawn.
   if (input.read !== undefined) {
-    const visual = visualBlock(input.result.visual, input.read);
+    const visual = visualBlock(input.result, input.read);
     if (visual !== null) blocks.push(visual);
   }
 
@@ -1357,15 +1358,13 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 /** The block the model asked for, from what the run read; null when none fits. */
-function visualBlock(
-  hint: string | null | undefined,
-  read: RunRead,
-): QResultBlock | null {
+function visualBlock(result: AnalystResultLike, read: RunRead) {
+  const hint = result.visual;
   if (hint === "MAP") {
     return (
       investorsMapBlock(investorsOf(read)) ??
-      // Companies when the run read no investor with a published place.
-      companiesMapBlock(read)
+      // Companies (none with a place read): only those the answer names.
+      companiesMapBlock(readNamedInAnswer(read, result))
     );
   }
   if (hint === "TABLE") {

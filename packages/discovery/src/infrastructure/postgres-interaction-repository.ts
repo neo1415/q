@@ -346,6 +346,13 @@ export function createPostgresInteractionRepository(options: {
 export type InvestorCompanyDecision = {
   readonly companyId: string;
   readonly decision: "SAVED" | "PASSED";
+  /**
+   * In their Saved section: the same `saved` flag /v1/discovery/saved
+   * lists by (savedCompanyIds), whether or not a later pass makes the
+   * standing decision PASSED (live 2026-12-05: Q's saves were 3 of the 5
+   * the Saved page shows).
+   */
+  readonly saved: boolean;
 };
 
 /**
@@ -367,7 +374,7 @@ export function createPostgresInvestorDecisionReader(options: {
   return {
     decided: async (query) => {
       const rows = await sql`
-        select company_id, passed
+        select company_id, saved, passed
           from recommendation.interaction_state
          where tenant_id = ${query.tenantId}
            and investor_organisation_id = ${query.investorOrganisationId}
@@ -376,11 +383,16 @@ export function createPostgresInvestorDecisionReader(options: {
          limit ${query.limit}`;
       return rows.map((row) => {
         const parsed = z
-          .object({ company_id: z.string().uuid(), passed: z.boolean() })
+          .object({
+            company_id: z.string().uuid(),
+            saved: z.boolean(),
+            passed: z.boolean(),
+          })
           .parse(row);
         return {
           companyId: parsed.company_id,
           decision: parsed.passed ? ("PASSED" as const) : ("SAVED" as const),
+          saved: parsed.saved,
         };
       });
     },
