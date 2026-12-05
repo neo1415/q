@@ -2387,3 +2387,17 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Worker J moved fit ranking to the reading (C10 audit item 3, TURN_READER v98: `fitScope` and `place`). The words' sweep now only warms up before the reading or stands in when there is none. This also fixes a production bug where a read "in Kenya" fit question lost its place.
 - The first gate (`ca28bcb70`) failed one guard: `one-country-source` flagged the new eval dataset. Allowed it as eval data with a reason. `2190c7523` gate PASS; deployed 10:04 UTC.
 - Live (typed, as Savanna): 4/4 as expected (see the matrix C10 row). The 20-case reader eval is prepared, not run; it needs an Anthropic key.
+
+## 5 Dec 2026, 12:45 Lagos — integration lead (Claude)
+
+- Released `26f510ea4` (worker K, C10 audit item 1).
+  - Pre-reader page, tab and named-record shortcuts are now closed sets; everything else is decided by the reading (v98, no bump).
+  - Gate PASS first time.
+- Live (typed, as Savanna):
+  - "open discover": opened, 3.0 s;
+  - "show me my pipeline": a summary plus an offer to open, 2.4 s (worker K expected an instant move; under check);
+  - "show me the companies I saved": the right answer, but it **opened Watchly's record** instead of the saved list (regression);
+  - "what's on the discover page, don't open it": answered with no move;
+  - "pull up Watchly": opened, 3.3 s.
+- Fixing forward: worker L on `c10-pre-reader-2`.
+- Trade-off for the owner: open-ended "show me X" now waits for the reading (about +2.4 s); "open X" and "show me my X" stay instant.

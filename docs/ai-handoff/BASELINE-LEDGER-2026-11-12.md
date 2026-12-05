@@ -1279,3 +1279,4 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - "and in ghana, just the top two" 7.3 s: Ghana, Watchly (GH) 8.7;
     - "rank the companies I've saved" 4.3 s: Watchly 8.7, Brancheon Works 6.3, Basketari 6.2;
     - "what does pre-seed mean?" 6.0 s: a definition with no ranking cards.
+- **26f510ea4 deployed 11:27 UTC on 5 Dec** (gate PASS 11:27:24Z; rollback point `2190c7523`; no migrations). C10 audit item 1: pre-reader shortcuts narrowed. Live results are in HANDOFF-LOG (5 Dec, 12:45 Lagos); one regression (saved list opened a record) is being fixed forward.

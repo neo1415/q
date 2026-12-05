@@ -1,12 +1,17 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 5 December 2026, 10:20 UTC (integration lead, Claude)
+## CURRENT — 5 December 2026, 11:45 UTC (integration lead, Claude)
+
+- Production = `26f510ea4` (11:27 UTC); rollback point `2190c7523`. Hosted migrations 322, none pending.
+- C10 audit item 1 (pre-reader shortcuts narrowed to closed sets; open-ended asks wait for the reading, about 2.4 s) is deployed. **Live defect:** "show me the companies I saved" opened Watchly's record instead of the saved list. A fix-forward worker is on `c10-pre-reader-2`. Also under check: "show me my pipeline" offers rather than moves.
+
+## PREVIOUS — 5 December 2026, 10:20 UTC (integration lead, Claude)
 
 - Production = `2190c7523` (10:04 UTC); rollback point `fd65beca7`. Hosted migrations 322, none pending.
 - C10 audit item 3 (fit ranking by the reading, TURN_READER v98) is live-verified. The keyword-routing sequence continues with item 1 (pre-reader lanes), then the rest. The fit-reading live eval (20 cases) is prepared; it needs an Anthropic key in a fresh session.
 - Page loaders: done (items 1–15; leftovers documented).
 
-## PREVIOUS — 5 December 2026, 07:45 UTC (integration lead, Claude)
+## EARLIER — 5 December 2026, 07:45 UTC (integration lead, Claude)
 
 - Production = `fd65beca7` (07:24 UTC); rollback point `8925c8dd0`. Hosted migrations 322, none pending.
 - Page loaders: items 1–15 are behind the APIs; item 16 (admin) is web-only. Left in the web, deliberately: the `/relationships` List layout's ranked order, the messages-list rows, and `mandate-observation.tsx` (q-api fit). Each needs a new composed route.
