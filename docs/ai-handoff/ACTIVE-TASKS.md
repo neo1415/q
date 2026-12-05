@@ -1,8 +1,8 @@
 # Active tasks — authoritative cross-model board
 
-## Live board — 5 December 2026, 06:40 UTC (integration lead, Claude)
+## Live board — 5 December 2026, 07:45 UTC (integration lead, Claude)
 
-- **Live:** `8925c8dd0` (see STATE.md). All 14 web LOGIC items from the first audit and page-loader items 1–13 are behind the APIs. Next: P3 items 14–15; then the List layout's ranked order and the messages-list rows still in the web (item 8 leftovers). Item 16 (admin) is web-only.
+- **Live:** `fd65beca7` (see STATE.md). All 14 web LOGIC items from the first audit and page-loader items 1–15 are behind the APIs; 16 (admin) is web-only. Leftovers still in the web: the List layout's ranked order, messages-list rows and `mandate-observation.tsx`. Each needs a new composed route; do them when the phone needs those screens.
 - **Next actions, in order:**
   1. DONE, live in `9351323a5`: merge B12 `origin/gateq-interview-plan` (54f7218f7, reviewed; its trigger rewrite matches the only earlier definition), and run its pgTAP in the gate. Apply `20261231600400` BEFORE the deploy. Then report the video-interview plan limits to the owner: free 3, founder_pro 10, launch 60, investor_pro 60, fund 200 a month.
   2. DONE, live in `9351323a5`: cherry-pick `b8382080a` (mobile-api-2 commit 4: web becomes a thin caller of the arrival briefing, since q-api is now live). Merge the web half of phase 1 from `mobile-api` (`b6f035296`).
@@ -12,7 +12,7 @@
      - move the remaining Next Q routes behind q-api (q-ask, q-navigate, q-choose, q-ui-acts, q-room, q-speech, q-stream relays).
   4. DONE, live in `439d1499f`: voice relay findings: the web relay drops `routing` from the open reply, and answers 502 when a delegation's `move` has `navigateTarget`. Each is a one-line fix in `live-relay-proxy.ts`.
   5. DONE: `@capital-q/api-client` is a runtime dependency of q-api.
-  6. DONE, live in `439d1499f`: the remaining seven web LOGIC items. Page-loader audit DONE; P1 items 1, 3, 4 and 5 live in `82d242d23`; P1 item 2 and P2 items 6–7 live in `0be8d0986`; P2 items 8–13 live in `8925c8dd0`.
+  6. DONE, live in `439d1499f`: the remaining seven web LOGIC items. Page-loader audit DONE; P1 items 1, 3, 4 and 5 live in `82d242d23`; P1 item 2 and P2 items 6–7 live in `0be8d0986`; P2 items 8–13 live in `8925c8dd0`; P3 items 14–15 live in `fd65beca7`.
   7. DONE: the lane stop is one function (q-runtime port).
 - **Owner items for mobile:** Apple Developer account, Google Play _organisation_ account, Firebase project, app name and bundle ID, Sign in with Apple. FCM/APNs credential names are in `.env.example`.
 - **Still open:** sycophancy eval (needs the `ANTHROPIC_API_KEY` from a fresh session); cost-pass connection measurement; the keyword-routing audit items; rotate the exposed tokens (Supabase sbp, Railway, the older Supabase token, Kathryn's password).

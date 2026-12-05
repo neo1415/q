@@ -1254,3 +1254,21 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
       - Savanna: `/relationships` (all views), `/investors` ("Company requests"), `/profile`, `/verification`, `/explore`, `/home`;
       - the founder: the same where they apply.
   - **Not exercised live:** an invitee's own `invitationId`, which would need an invitation to be created (route tests cover it).
+- **fd65beca7 deployed 07:24 UTC on 5 Dec** (gate PASS 07:23:37Z; rollback point `8925c8dd0`; no migrations).
+  - **Shipped (page loaders, items 14 and 15):**
+    - `?include=unrecorded` on `GET /v1/network/commitments/mine`;
+    - `displayName` on mandate taxonomy preferences (one batched read);
+    - `GET /v1/gateq/own-gateway` and `GET /v1/gateq/own-gateway/policy` (with `mandateDraft`);
+    - `GET /v1/gateq/public/:publicId/me` (prefill, materials, `applied` using the server's own 180-day window).
+  - **Live, using Savanna and the fictional Wardora founder (nothing written):**
+    - commitments: 200; with `include=unrecorded` 200 (`[]`); a bad include 422;
+    - mandate: 200, 14 display names (for example B2B SaaS and Marketplace);
+    - own gateway:
+      - Savanna 200 ACTIVE; policy 200 with an 849-character draft;
+      - an unknown key 422; the founder 404; no token 401;
+    - the apply-form read (`/me`) on Savanna's gateway:
+      - the founder 200 (prefill "Wardora Hub", 4 materials, not applied);
+      - an unknown gateway 404; no token 401;
+    - pages at 200:
+      - Savanna: `/relationships?view=capital` and `/gateq`;
+      - the founder: `/g/<Savanna's gateway>` and `/investors/<Savanna>`.

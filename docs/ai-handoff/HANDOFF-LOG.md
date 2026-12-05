@@ -2376,3 +2376,8 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Resolution: gated and promoted the next commit, `8925c8dd0` (profile answers now refuses unknown query keys with 422). All four services were SUCCESS by 06:25. **Lesson:** after cancelling a stuck build, `redeploy.mjs` redeploys the previous SUCCESS. Use the next gated commit, or redeploy the specific deployment id once Railway allows it.
 - Live-checked with Savanna and the fictional Wardora founder, with nothing written. The evidence is in BASELINE-LEDGER.
 - Next: page-loader P3 items 14–15.
+
+## 5 Dec 2026, 08:45 Lagos — integration lead (Claude)
+
+- Released `fd65beca7` (worker I): the investor Capital tab and GateQ's own-gateway and apply-form reads are behind the API. Gate PASS first time; all four services were SUCCESS within 10 minutes. Live-checked with Savanna and the fictional Wardora founder, with nothing written. The evidence is in BASELINE-LEDGER.
+- Page-loader audit complete apart from the documented leftovers.

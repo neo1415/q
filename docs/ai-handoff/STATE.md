@@ -1,12 +1,18 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 5 December 2026, 06:40 UTC (integration lead, Claude)
+## CURRENT — 5 December 2026, 07:45 UTC (integration lead, Claude)
+
+- Production = `fd65beca7` (07:24 UTC); rollback point `8925c8dd0`. Hosted migrations 322, none pending.
+- Page loaders: items 1–15 are behind the APIs; item 16 (admin) is web-only. Left in the web, deliberately: the `/relationships` List layout's ranked order, the messages-list rows, and `mandate-observation.tsx` (q-api fit). Each needs a new composed route.
+- Next: those three leftovers if the phone needs them; otherwise the open owner items (store accounts, push credentials, Sign in with Apple).
+
+## PREVIOUS — 5 December 2026, 06:40 UTC (integration lead, Claude)
 
 - Production = `8925c8dd0` (06:16 UTC); rollback point `25aacd323` (API, q-api and workers ran it 04:52–06:16; web stayed on `0be8d0986` until 06:16, see HANDOFF-LOG). Hosted migrations 322, none pending.
 - Page loaders: every P1 and P2 item (1–13) is behind the APIs. Left: P3 items 14 (Capital tab) and 15 (GateQ own gateway, `public/:id/me`); 16 (admin) is web-only.
 - Next: P3 items 14–15, then the List layout's ranked order and the messages-list rows that worker G left in the web.
 
-## PREVIOUS — 5 December 2026, 00:10 UTC (integration lead, Claude)
+## EARLIER — 5 December 2026, 00:10 UTC (integration lead, Claude)
 
 - Production = `0be8d0986` (23:56 UTC on 4 Dec); rollback point `82d242d23`. Hosted migrations 322, none pending.
 - Page loaders: P1 items 1–5 and P2 items 6–7 are live. The company page viewer block, the founders list, both sides of a relationship record and the work counterpart filter now come from the APIs.
