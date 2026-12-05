@@ -234,6 +234,11 @@ export function speculationMisfit(input: {
     // v99: the attached-document note follows the reading's ask, which
     // the speculation wrote without (it had only the words).
     final.documentAsk !== speculative.documentAsk ||
+    // v100: whether Capital Q's company record is read, which record the
+    // turn is about and a one-fact answer by code all follow the reading's
+    // fields, which the speculation wrote without.
+    final.capitalQAsked !== speculative.capitalQAsked ||
+    final.companyFactAspect !== speculative.companyFactAspect ||
     // Their contact with the companies meant is answered by code (v94).
     final.contactStatusAsked === true ||
     final.questionSequence !== undefined ||

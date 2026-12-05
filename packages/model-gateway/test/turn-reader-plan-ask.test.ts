@@ -4,7 +4,7 @@ import { createLogger } from "@capital-q/observability";
 import {
   PLAN_F03_ASK,
   TurnReaderV96ResultSchema,
-  TurnReaderV99ResultSchema,
+  TurnReaderV100ResultSchema,
 } from "@capital-q/q-core";
 
 import type { ModelGateway } from "../src/index.js";
@@ -56,7 +56,7 @@ describe("the turn reader's planAsk and directsWork (v70)", () => {
   it("asks the provider with the active (v83) schema and the lenient fields", async () => {
     const { gateway, options } = fake(BASE);
     await read(gateway, "What should I do this week?");
-    expect(options[0]).toMatchObject({ schema: TurnReaderV99ResultSchema });
+    expect(options[0]).toMatchObject({ schema: TurnReaderV100ResultSchema });
     expect(TURN_READER_LENIENT_FIELDS).toEqual(
       expect.arrayContaining([
         "planAsk",

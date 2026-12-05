@@ -170,15 +170,17 @@ import {
   type DiscoveryRankUnavailable,
 } from "./discover-companies.js";
 import {
-  capitalQAsCompanyAsked,
-  companyFactAskOf,
+  capitalQCompanyAskedOf,
+  companyFactAskOfReading,
+  selectedCompanyOnly,
+} from "./subject-reading.js";
+import {
   followsReplyAboutACompany,
   companyNameCandidates,
   isCapitalQCompanyRead,
   itemsOf,
   nameKey,
   lowercaseNameCandidates,
-  namesOnlyCompany,
   profileOf,
   readNamedVisibleCompany,
   readVisibleCompanyById,
@@ -583,6 +585,11 @@ export {
 } from "./others-interest.js";
 // Item 5: the no-reading fallback, for the same eval's record.
 export { attachedDocumentIntent } from "./attached-document-intent.js";
+// Items 7, 8: the no-reading fallbacks, for the platform-and-fact eval.
+export {
+  capitalQAsCompanyAsked,
+  companyFactAskOf,
+} from "./named-company-fact.js";
 import {
   asksToCompare,
   comparisonFactStatement,
@@ -3209,7 +3216,8 @@ export function createModelGatewayQAnswer(
     // A fit question over a set they own is computed by code, side by side
     // with the reads below, through the same tools and plan (fit-sweep.ts).
     // Investors only (fit is against their mandate); never for a document
-    // or an action.
+    // or an action. "This company" only narrows (a bounded veto, audit
+    // item 7): the set ranked is the reading's (fitSweepAskOfReading).
     const sweepable =
       ownInvestor !== null &&
       !isSingleCompanyQuestion(latest.content) &&
@@ -3887,7 +3895,7 @@ export function createModelGatewayQAnswer(
         counterparty?.kind === "COMPANY" ? counterparty.companyId : null;
       // "Capital Q" is never a name candidate (it is the platform's name);
       // an investor asking about it means the company, read as any other.
-      const capitalQAsked = capitalQAsCompanyAsked({
+      const capitalQAsked = capitalQCompanyAskedOf(request, {
         text: latest.content,
         investorSide: ownInvestor !== null,
         onboarding: plan.screen?.route === "ONBOARDING",
@@ -5642,7 +5650,7 @@ export function createModelGatewayQAnswer(
         request.writingDocument !== true &&
         request.askedAction === undefined &&
         (request.turnKind === undefined || request.turnKind === "QUESTION_TO_Q")
-          ? companyFactAskOf(latest.content)
+          ? companyFactAskOfReading(request, latest.content)
           : null;
       // Grows only by what use_capability loads (lead 2026-10-04).
       // Live 17 Nov 2026 (run 0f483277): the reading decides whether this
@@ -6844,11 +6852,10 @@ export function createModelGatewayQAnswer(
                 subject.kind === "COMPANY" &&
                 subject.companyId === screenCompanyId,
             ) &&
-            (isSingleCompanyQuestion(latest.content) ||
-              namesOnlyCompany(
-                latest.content,
-                read.profiles.get(screenCompanyId) ?? null,
-              )) &&
+            selectedCompanyOnly(request, latest.content, {
+              companyId: screenCompanyId,
+              name: read.profiles.get(screenCompanyId) ?? null,
+            }) &&
             !readAsComparison(request);
           noteParts = {
             ...noteParts,
@@ -12389,12 +12396,16 @@ export function createModelGatewayQAnswer(
             : null;
         const selectedCompanySubjects =
           !mentionsReadName &&
-          (isSingleCompanyQuestion(latest.content) ||
-            (screenCompanyId !== null &&
-              namesOnlyCompany(
-                latest.content,
-                companiesRead.profiles.get(screenCompanyId) ?? null,
-              ))) &&
+          selectedCompanyOnly(
+            request,
+            latest.content,
+            screenCompanyId === null
+              ? null
+              : {
+                  companyId: screenCompanyId,
+                  name: companiesRead.profiles.get(screenCompanyId) ?? null,
+                },
+          ) &&
           !readAsComparison(request) &&
           screenCompanyId !== null &&
           companiesRead.profiles.has(screenCompanyId)

@@ -8298,6 +8298,11 @@ export function createSpecialistQAnswer(
       ...(read?.othersActivity === true ? { othersActivityAsked: true } : {}),
       // v99 (audit item 5): what they ask of an attached document.
       ...(read?.documentAsk == null ? {} : { documentAsk: read.documentAsk }),
+      // v100 (audit items 7, 8): Capital Q platform or company; one fact.
+      ...(read?.capitalQ == null ? {} : { capitalQAsked: read.capitalQ }),
+      ...(read?.factAspect == null
+        ? {}
+        : { companyFactAspect: read.factAspect }),
       // v94 (live 18 Nov 2026, run cce59657): whether they are in contact
       // with the companies meant; answered by code from in-contact.ts.
       ...(read?.kind === "QUESTION_TO_Q" && read.contactStatus === true
