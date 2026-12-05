@@ -607,7 +607,7 @@ import {
   type ChartPeriod,
 } from "./figure-chart.js";
 import {
-  attachedDocumentIntent,
+  attachedDocumentIntentOf,
   attachedOnThisTurn,
 } from "./attached-document-intent.js";
 import { reRenderAskOf } from "./re-render.js";
@@ -6723,13 +6723,13 @@ export function createModelGatewayQAnswer(
           ...(personality === null ? {} : { personality }),
           ...(language === null ? {} : { language }),
           ...(asker === null ? {} : { asker }),
-          // Lane 8 (owner, 23 Oct): a summary first unless they asked
-          // for a critique; read from their words by code.
+          // Lane 8 (owner, 23 Oct): a summary first unless they asked for a
+          // critique; by the reading (v99), the words only without one.
           ...(attachedNow() !== null
             ? {
                 attachedDocument: {
                   titles: attachedNow()?.titles ?? [],
-                  intent: attachedDocumentIntent(latest.content),
+                  intent: attachedDocumentIntentOf(request, latest.content),
                   state: attachedNow()?.state,
                 },
               }
@@ -6738,7 +6738,7 @@ export function createModelGatewayQAnswer(
               : {
                   attachedDocument: {
                     titles: attachedTitles,
-                    intent: attachedDocumentIntent(latest.content),
+                    intent: attachedDocumentIntentOf(request, latest.content),
                   },
                 }),
         };

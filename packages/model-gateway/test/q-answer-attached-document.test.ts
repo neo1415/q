@@ -392,3 +392,73 @@ describe("Q answers from a document the person attached", () => {
     expect(sentTo(alpha)).not.toContain("ATTACHED BY THEM");
   });
 });
+
+/**
+ * Audit 2026-11-13 item 5: what they ask of the attached document comes
+ * from the reading (TURN_READER v99 `documentAsk`, carried on the request);
+ * the words decide only when there is no reading. Paraphrases without the
+ * word lists' words, spoken style and a follow-up.
+ */
+describe("the attached-document note follows the reading", () => {
+  const SUMMARY_NOTE = 'THEY ATTACHED "Term sheet" AND WANT TO KNOW';
+  const CRITIQUE_NOTE = 'THEY ASKED FOR YOUR READ OF "Term sheet"';
+  const QUESTION_NOTE = 'THEY ARE ASKING ABOUT "Term sheet"';
+
+  async function noteFor(
+    said: string,
+    documentAsk?: "SUMMARY" | "CRITIQUE" | "QUESTION",
+  ): Promise<string> {
+    port.asked = [];
+    const { seam, request, alpha } = build({
+      said,
+      attached: [DOC],
+      script: [analyst("It's Ajopot's Series A term sheet (p. 1).")],
+    });
+    const asked =
+      documentAsk === undefined ? request : { ...request, documentAsk };
+    expect((await seam.answer(asked)).kind).toBe("ANSWERED");
+    return sentTo(alpha);
+  }
+
+  it("a judgement asked for in other words is a critique when read so", async () => {
+    const said = "would an LP sign off on this?";
+    const sent = await noteFor(said, "CRITIQUE");
+    expect(sent).toContain(CRITIQUE_NOTE);
+    expect(sent).not.toContain(QUESTION_NOTE);
+    // Without a reading, the words still decide as before.
+    expect(await noteFor(said)).toContain(QUESTION_NOTE);
+  });
+
+  it("a spoken ask for what it says is a summary when read so", async () => {
+    const sent = await noteFor(
+      "um so yeah can you just fill me in on what i sent over",
+      "SUMMARY",
+    );
+    expect(sent).toContain(SUMMARY_NOTE);
+    expect(sent).not.toContain(CRITIQUE_NOTE);
+  });
+
+  it("the reading wins over a word that would have read a critique", async () => {
+    const sent = await noteFor(
+      "No issues opening it? Then just tell me what it says.",
+      "SUMMARY",
+    );
+    expect(sent).toContain(SUMMARY_NOTE);
+    expect(sent).not.toContain(CRITIQUE_NOTE);
+  });
+
+  it("a follow-up about the same document is read for what it asks now", async () => {
+    expect(await noteFor("and where does it fall down?", "CRITIQUE")).toContain(
+      CRITIQUE_NOTE,
+    );
+  });
+
+  it("a plain question gets no unasked critique", async () => {
+    const sent = await noteFor(
+      "What's the liquidation preference?",
+      "QUESTION",
+    );
+    expect(sent).toContain(QUESTION_NOTE);
+    expect(sent).not.toContain(CRITIQUE_NOTE);
+  });
+});

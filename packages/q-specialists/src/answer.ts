@@ -8296,6 +8296,8 @@ export function createSpecialistQAnswer(
       // v93 (audit 2026-11-13 item 17): other parties' interest or
       // activity, read by meaning; the answer withholds it.
       ...(read?.othersActivity === true ? { othersActivityAsked: true } : {}),
+      // v99 (audit item 5): what they ask of an attached document.
+      ...(read?.documentAsk == null ? {} : { documentAsk: read.documentAsk }),
       // v94 (live 18 Nov 2026, run cce59657): whether they are in contact
       // with the companies meant; answered by code from in-contact.ts.
       ...(read?.kind === "QUESTION_TO_Q" && read.contactStatus === true

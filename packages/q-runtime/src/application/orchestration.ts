@@ -382,6 +382,14 @@ export type QAnswerRequest = QOrchestrationSubjectContext & {
    */
   readonly othersActivityAsked?: boolean | undefined;
   /**
+   * TURN_READER v99 (audit 2026-11-13 item 5): what the turn asks of a
+   * document attached to the conversation, read by meaning -- what it is
+   * and says, a judgement of it, or one thing in it. When present it
+   * decides the attached-document note; the words are only the fallback
+   * when it is absent (no reading, or an older one).
+   */
+  readonly documentAsk?: "SUMMARY" | "CRITIQUE" | "QUESTION" | undefined;
+  /**
    * TURN_READER v94 (live 18 Nov 2026, run cce59657): the reader read the
    * turn as asking whether the person is in contact or has a relationship
    * with particular companies -- named, shown or referred to. The answer
