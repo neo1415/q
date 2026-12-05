@@ -1,12 +1,18 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 5 December 2026, 07:45 UTC (integration lead, Claude)
+## CURRENT — 5 December 2026, 10:20 UTC (integration lead, Claude)
+
+- Production = `2190c7523` (10:04 UTC); rollback point `fd65beca7`. Hosted migrations 322, none pending.
+- C10 audit item 3 (fit ranking by the reading, TURN_READER v98) is live-verified. The keyword-routing sequence continues with item 1 (pre-reader lanes), then the rest. The fit-reading live eval (20 cases) is prepared; it needs an Anthropic key in a fresh session.
+- Page loaders: done (items 1–15; leftovers documented).
+
+## PREVIOUS — 5 December 2026, 07:45 UTC (integration lead, Claude)
 
 - Production = `fd65beca7` (07:24 UTC); rollback point `8925c8dd0`. Hosted migrations 322, none pending.
 - Page loaders: items 1–15 are behind the APIs; item 16 (admin) is web-only. Left in the web, deliberately: the `/relationships` List layout's ranked order, the messages-list rows, and `mandate-observation.tsx` (q-api fit). Each needs a new composed route.
 - Next: those three leftovers if the phone needs them; otherwise the open owner items (store accounts, push credentials, Sign in with Apple).
 
-## PREVIOUS — 5 December 2026, 06:40 UTC (integration lead, Claude)
+## EARLIER — 5 December 2026, 06:40 UTC (integration lead, Claude)
 
 - Production = `8925c8dd0` (06:16 UTC); rollback point `25aacd323` (API, q-api and workers ran it 04:52–06:16; web stayed on `0be8d0986` until 06:16, see HANDOFF-LOG). Hosted migrations 322, none pending.
 - Page loaders: every P1 and P2 item (1–13) is behind the APIs. Left: P3 items 14 (Capital tab) and 15 (GateQ own gateway, `public/:id/me`); 16 (admin) is web-only.

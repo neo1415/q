@@ -1272,3 +1272,10 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - pages at 200:
       - Savanna: `/relationships?view=capital` and `/gateq`;
       - the founder: `/g/<Savanna's gateway>` and `/investors/<Savanna>`.
+- **2190c7523 deployed 10:04 UTC on 5 Dec** (gate PASS 10:03:28Z; rollback point `fd65beca7`; no migrations).
+  - **Shipped:** TURN_READER v98, so the fit sweep's set, place and count come from the reading (C10 audit item 3).
+  - **Live, typed, as Savanna:**
+    - "who should I back in kenya?" 9.5 s: Kenya, Maji Loop (KE) 5.8;
+    - "and in ghana, just the top two" 7.3 s: Ghana, Watchly (GH) 8.7;
+    - "rank the companies I've saved" 4.3 s: Watchly 8.7, Brancheon Works 6.3, Basketari 6.2;
+    - "what does pre-seed mean?" 6.0 s: a definition with no ranking cards.

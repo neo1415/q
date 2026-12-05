@@ -2381,3 +2381,9 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 
 - Released `fd65beca7` (worker I): the investor Capital tab and GateQ's own-gateway and apply-form reads are behind the API. Gate PASS first time; all four services were SUCCESS within 10 minutes. Live-checked with Savanna and the fictional Wardora founder, with nothing written. The evidence is in BASELINE-LEDGER.
 - Page-loader audit complete apart from the documented leftovers.
+
+## 5 Dec 2026, 11:20 Lagos — integration lead (Claude)
+
+- Worker J moved fit ranking to the reading (C10 audit item 3, TURN_READER v98: `fitScope` and `place`). The words' sweep now only warms up before the reading or stands in when there is none. This also fixes a production bug where a read "in Kenya" fit question lost its place.
+- The first gate (`ca28bcb70`) failed one guard: `one-country-source` flagged the new eval dataset. Allowed it as eval data with a reason. `2190c7523` gate PASS; deployed 10:04 UTC.
+- Live (typed, as Savanna): 4/4 as expected (see the matrix C10 row). The 20-case reader eval is prepared, not run; it needs an Anthropic key.
