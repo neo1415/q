@@ -130,6 +130,10 @@ import {
 } from "./http/network-interests.js";
 import { registerRelationshipDigestRoutes } from "./http/relationship-digests.js";
 import { registerRelationshipRecordRoutes } from "./http/relationship-record.js";
+import {
+  registerProfileAnswersRoutes,
+  taxonomyNodesFrom,
+} from "./http/profile-answers.js";
 import { incomingInterestInvestorViews } from "./http/investor-founder-view.js";
 import {
   registerVisibilityRoutes,
@@ -1303,6 +1307,14 @@ export function createApp(
       taxonomy: modules.taxonomy,
     });
   }
+  // Mobile loaders item 10: the profile's onboarding answers.
+  registerProfileAnswersRoutes(app, {
+    ...security,
+    taxonomyNodes:
+      modules.taxonomy === undefined
+        ? undefined
+        : taxonomyNodesFrom(modules.taxonomy.query),
+  });
 
   // Onboarding works before a person belongs to an organisation, so its
   // routes resolve the Person identity as well as the optional context.

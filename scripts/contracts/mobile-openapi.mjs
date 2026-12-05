@@ -666,6 +666,22 @@ function operations(c) {
         ],
       },
     },
+    // ---- api: the profile's onboarding answers (mobile loaders item 10) -
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "ME_PROFILE_ANSWERS_PATH"),
+      operationId: "getProfileAnswers",
+      summary:
+        "What the person answered in onboarding for the side they act for (resolved on the server): their latest session, taxonomy labels in one batch, an investor's active mandate (over the answers it began from) and a founder's current capital objective (the raise). An unreadable part is named in `unavailable`. Grouping and wording are the client's.",
+      responses: {
+        200: [
+          "ProfileAnswers",
+          "ProfileAnswersDtoSchema",
+          "READ, NONE or UNAVAILABLE.",
+        ],
+      },
+    },
     // ---- api: an investor's company requests (mobile loaders item 9) ---
     {
       service: "api",
