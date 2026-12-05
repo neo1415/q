@@ -8303,6 +8303,11 @@ export function createSpecialistQAnswer(
       ...(read?.factAspect == null
         ? {}
         : { companyFactAspect: read.factAspect }),
+      // v101 (audit items 11, 12): a map of companies; a pipeline overview.
+      ...(read?.map == null ? {} : { companiesMap: read.map }),
+      ...(read?.pipelineSummary == null
+        ? {}
+        : { pipelineSummary: read.pipelineSummary }),
       // v94 (live 18 Nov 2026, run cce59657): whether they are in contact
       // with the companies meant; answered by code from in-contact.ts.
       ...(read?.kind === "QUESTION_TO_Q" && read.contactStatus === true

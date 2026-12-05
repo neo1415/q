@@ -407,6 +407,28 @@ export type QAnswerRequest = QOrchestrationSubjectContext & {
   readonly companyFactAspect?:
     "STAGE" | "HEADQUARTERS" | "FOUNDED" | "WHAT" | "OTHER" | undefined;
   /**
+   * TURN_READER v101 (audit 2026-11-13 item 11): a map of companies asked
+   * for, read by meaning -- the set to place (NAMED with the names as said,
+   * the ones just SHOWN, their PIPELINE, their SAVED companies or their
+   * BEST_FITS). Code reads each company through the plan and places it only
+   * by the country it declares. Absent: no map read (the words are then the
+   * fallback only when the turn was not read at all). Grants nothing.
+   */
+  readonly companiesMap?:
+    | {
+        readonly scope: "NAMED" | "SHOWN" | "PIPELINE" | "SAVED" | "BEST_FITS";
+        readonly names: readonly string[];
+      }
+    | undefined;
+  /**
+   * TURN_READER v101 (audit 2026-11-13 item 12): the turn asks for an
+   * overview of their own pipeline, with the period it is limited to. The
+   * answer then opens with code's count of their relationships. Grants
+   * nothing.
+   */
+  readonly pipelineSummary?:
+    { readonly period: "THIS_WEEK" | "THIS_MONTH" | null } | undefined;
+  /**
    * TURN_READER v94 (live 18 Nov 2026, run cce59657): the reader read the
    * turn as asking whether the person is in contact or has a relationship
    * with particular companies -- named, shown or referred to. The answer

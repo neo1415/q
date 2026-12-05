@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { QToolCallOutcome, QToolPort } from "@capital-q/q-runtime";
 
-import { companiesMapAskOf, runCompaniesMap } from "../src/q/companies-map.js";
+import {
+  companiesMapAskOf,
+  publicInformationAsked,
+  runCompaniesMap,
+} from "../src/q/companies-map.js";
 
 /**
  * Lead 2026-10-16 (live: "show me on a map where my top companies are
@@ -149,7 +153,7 @@ describe("runCompaniesMap", () => {
     if (ask === null) throw new Error("not a map ask");
     const drawn = await runCompaniesMap({
       ask,
-      asked: said,
+      publicAsked: publicInformationAsked(said),
       shownBefore: [],
       sweep: NO_SWEEP,
       tools: p.tools,
@@ -182,7 +186,7 @@ describe("runCompaniesMap", () => {
     const p = port();
     const drawn = await runCompaniesMap({
       ask: { scope: "PREVIOUS", names: [] },
-      asked: "put them on a map",
+      publicAsked: false,
       shownBefore: [MAJI, MAJI_HEALTH],
       sweep: NO_SWEEP,
       tools: p.tools,
@@ -206,7 +210,7 @@ describe("runCompaniesMap", () => {
     const p = port({ denied: [MAJI_HEALTH] });
     const drawn = await runCompaniesMap({
       ask: { scope: "PREVIOUS", names: [] },
-      asked: "put them on a map",
+      publicAsked: false,
       shownBefore: [MAJI, MAJI_HEALTH],
       sweep: NO_SWEEP,
       tools: p.tools,
@@ -220,7 +224,7 @@ describe("runCompaniesMap", () => {
     const run = (asked: string) =>
       runCompaniesMap({
         ask: { scope: "PREVIOUS", names: [] },
-        asked,
+        publicAsked: publicInformationAsked(asked),
         shownBefore: [MAJI_HEALTH],
         sweep: NO_SWEEP,
         tools: port().tools,

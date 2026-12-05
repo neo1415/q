@@ -52,17 +52,17 @@ describe("pipelineLead", () => {
         row("INTEREST_EXPRESSED", "2026-10-10T00:00:00Z"),
       ],
     };
-    expect(pipelineLead(data, "summarise my pipeline this month", NOW)).toBe(
+    expect(pipelineLead(data, "THIS_MONTH", NOW)).toBe(
       "You have 4 relationships on Capital Q: 1 in diligence, 2 connected and 1 interest expressed. 2 changed stage this month, and 1 is waiting on your reply.",
     );
   });
 
   it("says none plainly, and nothing when the read is not one", () => {
-    expect(
-      pipelineLead({ relationships: [] }, "summarise my pipeline", NOW),
-    ).toBe("You don't have any relationships on Capital Q yet.");
-    expect(pipelineLead(null, "summarise my pipeline", NOW)).toBeNull();
-    expect(pipelineLead({ other: 1 }, "summarise my pipeline", NOW)).toBeNull();
+    expect(pipelineLead({ relationships: [] }, null, NOW)).toBe(
+      "You don't have any relationships on Capital Q yet.",
+    );
+    expect(pipelineLead(null, null, NOW)).toBeNull();
+    expect(pipelineLead({ other: 1 }, null, NOW)).toBeNull();
   });
 });
 
@@ -131,7 +131,7 @@ describe("their own pipeline, in any words", () => {
           row("CONNECTED", "2026-10-12T09:00:00Z"),
         ],
       },
-      "Show me my fundraising pipeline.",
+      null,
       NOW,
     );
     expect(lead).toBe(
