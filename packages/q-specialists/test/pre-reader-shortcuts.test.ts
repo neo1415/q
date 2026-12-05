@@ -218,7 +218,7 @@ function request(): QAnswerRequest {
       allowedLayers: [],
       combinationConstraints: [],
       evaluatedAt: new Date().toISOString(),
-      revalidateAfter: new Date(Date.now() + 60_000).toISOString(),
+      revalidateAfter: "2099-01-01T00:00:00.000Z",
       revalidateOnResume: true,
     }),
   };
