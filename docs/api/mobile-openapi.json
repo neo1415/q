@@ -5331,8 +5331,7 @@
         "required": [
           "id",
           "kind",
-          "refs",
-          "total"
+          "refs"
         ],
         "additionalProperties": false
       },
