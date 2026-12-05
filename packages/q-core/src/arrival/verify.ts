@@ -1,4 +1,4 @@
-import type { HomeVerifyState, KybDto } from "@capital-q/contracts";
+import type { HomeVerifyState, KybDto, KybViewDto } from "@capital-q/contracts";
 
 /**
  * "Verify you and <organisation>" (founder direction 2026-10-02): one flow
@@ -62,4 +62,17 @@ export function verifyNudgeState(kyb: KybDto): HomeVerifyState | null {
   );
   if (!parts.organisation && !parts.person) return "WITH_CAPITAL_Q";
   return asked ? "NEEDS_YOU" : "NOT_STARTED";
+}
+
+/**
+ * `GET /v1/kyb`'s answer (mobile page loaders, item 11): the standing plus
+ * the three rules above, so no client re-derives them.
+ */
+export function kybView(kyb: KybDto): KybViewDto {
+  return {
+    ...kyb,
+    nudge: verifyNudgeState(kyb),
+    optional: personVerificationOptional(kyb),
+    parts: verifyParts(kyb),
+  };
 }

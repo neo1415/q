@@ -1,7 +1,6 @@
-import type { KybDto } from "@capital-q/contracts";
+import type { KybViewDto } from "@capital-q/contracts";
 import {
   personVerificationOptional,
-  verifyNudgeState,
   verifyParts,
   type VerifyParts,
 } from "@capital-q/q-core/arrival";
@@ -32,14 +31,16 @@ export type VerifyNudge = {
 };
 
 /**
- * The shell's quiet reminder. Null once both the person and the
- * organisation are VERIFIED: it disappears by itself. Null too for a
- * member the verified organisation confirmed (personVerificationOptional).
+ * The shell's quiet reminder, worded. Where it stands is the API's
+ * (`GET /v1/kyb` `nudge`, item 11): null once both the person and the
+ * organisation are VERIFIED, and for a member the verified organisation
+ * confirmed, so it disappears by itself.
  */
-export function verifyNudge(kyb: KybDto): VerifyNudge | null {
-  const state = verifyNudgeState(kyb);
-  if (state === null) return null;
-  return { title: verifyNudgeTitle(kyb.organisationName), state };
+export function verifyNudge(
+  kyb: Pick<KybViewDto, "nudge" | "organisationName">,
+): VerifyNudge | null {
+  if (kyb.nudge === null) return null;
+  return { title: verifyNudgeTitle(kyb.organisationName), state: kyb.nudge };
 }
 
 /** The reminder's words, for the organisation's name (null: none held). */

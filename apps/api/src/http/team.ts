@@ -1,9 +1,9 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 
 import {
   INVITATION_PREVIEW_PATH,
   INVITATION_TOKEN_HEADER,
-  InvitationPreviewDtoSchema,
+  InvitationPreviewWithOwnDtoSchema,
   InvitationTokenSchema,
   MY_INVITATIONS_PATH,
   MY_ORGANISATIONS_PATH,
@@ -46,7 +46,11 @@ import type { NamedPhotos } from "./named-photos.js";
 export type TeamRoutesDependencies = OnboardingActorDependencies & {
   readonly team: Pick<
     TeamService,
-    "team" | "myOrganisations" | "myInvitations" | "previewInvitation"
+    | "team"
+    | "myOrganisations"
+    | "myInvitations"
+    | "previewInvitation"
+    | "ownInvitationByToken"
   >;
   /**
    * P14: teammates' photos. A teammate's name is already on this response
@@ -120,6 +124,38 @@ export function registerTeamRoutes(
       return undefined;
     }
     void reply.header("Cache-Control", "no-store");
-    return InvitationPreviewDtoSchema.parse(out.value);
+    // Item 13: the caller's own invitation (id for Decline, expiry) only
+    // when the server's verified email says it was sent to them; the
+    // client names nobody. Signed out or anyone else: the plain preview.
+    const userId =
+      out.value.state === "PENDING" && token.success
+        ? await optionalCaller(dependencies, request)
+        : null;
+    const own =
+      userId === null || !token.success
+        ? null
+        : await team.ownInvitationByToken(userId, token.data);
+    return InvitationPreviewWithOwnDtoSchema.parse(
+      own === null ? out.value : { ...out.value, ...own },
+    );
   });
+}
+
+/**
+ * The signed-in person behind a request on a route open to anyone, or null.
+ * A missing, invalid or unrecognised bearer is simply "not signed in" here:
+ * the preview itself never depends on who asks.
+ */
+async function optionalCaller(
+  dependencies: TeamRoutesDependencies,
+  request: FastifyRequest,
+): Promise<string | null> {
+  try {
+    const principal = await dependencies.authenticator.authenticate(request);
+    if (principal === null) return null;
+    const identity = await dependencies.identities.lookup(principal);
+    return identity?.userId ?? null;
+  } catch {
+    return null;
+  }
 }

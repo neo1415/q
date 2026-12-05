@@ -5,11 +5,13 @@ import {
   HumanReviewListDtoSchema,
   KYB_PATH,
   KybDtoSchema,
+  KybViewDtoSchema,
   PROBLEM_CONTENT_TYPE,
   REVIEWS_PATH,
   type CorrelationId,
   type KnownErrorCode,
 } from "@capital-q/contracts";
+import { kybView } from "@capital-q/q-core/arrival";
 import type { PlatformAdmin } from "@capital-q/platform-admin";
 import type { KybService } from "@capital-q/verification";
 
@@ -71,6 +73,8 @@ export function registerReviewsKybRoutes(
       );
     }
     void reply.header("Cache-Control", "no-store");
-    return KybDtoSchema.parse(view);
+    // Item 11: the nudge, optional and parts rules are decided here, once,
+    // so the web shell and a phone read the same answer.
+    return KybViewDtoSchema.parse(kybView(KybDtoSchema.parse(view)));
   });
 }

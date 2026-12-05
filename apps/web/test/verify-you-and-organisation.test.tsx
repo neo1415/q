@@ -6,11 +6,16 @@ import type { AdminVerificationRowDto, KybDto } from "@capital-q/contracts";
 
 import { YouSheet } from "../src/components/app-shell/mobile-navigation";
 import { verificationGroups } from "../src/features/admin/verification-groups";
+import { kybView } from "@capital-q/q-core/arrival";
+
 import {
   personVerificationOptional,
   verifyNudge,
   verifyParts,
 } from "../src/features/verification/verify-state";
+
+// The state is the API's (`GET /v1/kyb`, q-core's kybView); the web words it.
+const nudgeOf = (dto: KybDto) => verifyNudge(kybView(dto));
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/discover" }));
 
@@ -88,24 +93,24 @@ describe("Verify you and <organisation> (ADMIN-4)", () => {
   });
 
   it("states where it stands in words", () => {
-    expect(verifyNudge(kyb("NOT_REQUESTED", "NOT_REQUESTED"))).toEqual({
+    expect(nudgeOf(kyb("NOT_REQUESTED", "NOT_REQUESTED"))).toEqual({
       title: "Verify you and Nixo",
       state: "NOT_STARTED",
     });
     expect(
-      verifyNudge(kyb("PENDING", "PENDING", { organisation: "AUTO" }))?.state,
+      nudgeOf(kyb("PENDING", "PENDING", { organisation: "AUTO" }))?.state,
     ).toBe("NEEDS_YOU");
     expect(
-      verifyNudge(
+      nudgeOf(
         kyb("PENDING", "PENDING", { organisation: "PERSON", person: true }),
       )?.state,
     ).toBe("WITH_CAPITAL_Q");
-    expect(verifyNudge(kyb("REVOKED", "VERIFIED"))?.state).toBe("DECLINED");
+    expect(nudgeOf(kyb("REVOKED", "VERIFIED"))?.state).toBe("DECLINED");
   });
 
   it("disappears once both the person and the organisation are verified", () => {
-    expect(verifyNudge(kyb("VERIFIED", "VERIFIED"))).toBeNull();
-    expect(verifyNudge(kyb("VERIFIED", "PENDING"))).not.toBeNull();
+    expect(nudgeOf(kyb("VERIFIED", "VERIFIED"))).toBeNull();
+    expect(nudgeOf(kyb("VERIFIED", "PENDING"))).not.toBeNull();
   });
 
   it("asks nothing of a member the verified organisation confirmed (Tensorgate/Marcus)", () => {
@@ -119,13 +124,13 @@ describe("Verify you and <organisation> (ADMIN-4)", () => {
     expect(
       personVerificationOptional(member("VERIFIED", "NOT_REQUESTED")),
     ).toBe(true);
-    expect(verifyNudge(member("VERIFIED", "NOT_REQUESTED"))).toBeNull();
+    expect(nudgeOf(member("VERIFIED", "NOT_REQUESTED"))).toBeNull();
     // Identity stays its own axis: still offered (optionally), never marked.
     expect(verifyParts(member("VERIFIED", "NOT_REQUESTED")).person).toBe(true);
     // The organisation not yet verified: the nudge still shows.
-    expect(verifyNudge(member("PENDING", "NOT_REQUESTED"))).not.toBeNull();
+    expect(nudgeOf(member("PENDING", "NOT_REQUESTED"))).not.toBeNull();
     // Self-declared (the person who set it up, or an older API): unchanged.
-    expect(verifyNudge(kyb("VERIFIED", "NOT_REQUESTED"))?.state).toBe(
+    expect(nudgeOf(kyb("VERIFIED", "NOT_REQUESTED"))?.state).toBe(
       "NOT_STARTED",
     );
     expect(personVerificationOptional(kyb("VERIFIED", "NOT_REQUESTED"))).toBe(
@@ -137,7 +142,7 @@ describe("Verify you and <organisation> (ADMIN-4)", () => {
     const { unmount } = render(
       <YouSheet
         scope="founder_private"
-        verifyNudge={verifyNudge(kyb("PENDING", "NOT_REQUESTED"))}
+        verifyNudge={nudgeOf(kyb("PENDING", "NOT_REQUESTED"))}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "You" }));
@@ -148,7 +153,7 @@ describe("Verify you and <organisation> (ADMIN-4)", () => {
     render(
       <YouSheet
         scope="founder_private"
-        verifyNudge={verifyNudge(kyb("VERIFIED", "VERIFIED"))}
+        verifyNudge={nudgeOf(kyb("VERIFIED", "VERIFIED"))}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "You" }));

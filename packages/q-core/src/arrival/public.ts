@@ -87,6 +87,7 @@ export {
   type ArrivalReads,
 } from "./read.js";
 export {
+  kybView,
   personVerificationOptional,
   verifyNudgeState,
   verifyParts,

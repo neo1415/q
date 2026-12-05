@@ -15,7 +15,8 @@ import {
   SavedRelationshipViewListSchema,
   CompanyInterestStatusDtoSchema,
   ConnectionStatusDtoSchema,
-  IncomingConnectionRequestListDtoSchema,
+  IncomingConnectionRequestInboxDtoSchema,
+  connectionRequestOvertakenByMatch,
   NETWORK_CONNECTION_REQUESTS_PATH,
   NETWORK_INVESTOR_CONNECTION_PATH,
   IncomingInterestListDtoSchema,
@@ -847,14 +848,35 @@ export function registerNetworkInterestRoutes(
     NETWORK_CONNECTION_REQUESTS_PATH,
     { onRequest: withContext },
     async (request, reply) => {
-      const listed = await connections.listConnectionRequests({
-        actor: getActorContext(request),
-      });
+      const actor = getActorContext(request);
+      const [listed, relationships] = await Promise.all([
+        connections.listConnectionRequests({ actor }),
+        // Item 9: the investor's own relationships, only to tell a request
+        // already overtaken by a match. Unreadable: none overtaken, so every
+        // pending request stays answerable.
+        service
+          .listRelationshipsForInvestor({ actor })
+          .catch((): readonly never[] => []),
+      ]);
+      const stateOf = new Map<string, string>();
+      for (const listing of relationships) {
+        const summary = toRelationshipSummaryDto(listing, "INVESTOR");
+        if (summary.counterpart.kind === "COMPANY") {
+          stateOf.set(summary.counterpart.id, summary.state);
+        }
+      }
       void reply.header("Cache-Control", "no-store");
-      return IncomingConnectionRequestListDtoSchema.parse({
-        items: listed.map(({ interest, company }) =>
-          toIncomingConnectionRequestDto(interest, company),
-        ),
+      return IncomingConnectionRequestInboxDtoSchema.parse({
+        items: listed.map(({ interest, company }) => {
+          const dto = toIncomingConnectionRequestDto(interest, company);
+          return {
+            ...dto,
+            overtakenByMatch: connectionRequestOvertakenByMatch(
+              dto.response,
+              stateOf.get(dto.companyId) ?? null,
+            ),
+          };
+        }),
       });
     },
   );

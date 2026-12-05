@@ -496,6 +496,8 @@ export {
 // ADMIN block
 export * from "./admin-console.js";
 export * from "./company-profile-viewer.js";
+export * from "./profile-answers.js";
+export * from "./q-explore-search.js";
 export * from "./results.js";
 export * from "./engagement.js";
 // end ADMIN block

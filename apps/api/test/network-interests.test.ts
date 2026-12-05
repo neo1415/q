@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 
 import { parseApiConfig } from "@capital-q/config/api";
 import {
+  IncomingConnectionRequestInboxDtoSchema,
   RelationshipBriefSchema,
   UtcTimestampSchema,
   type RelationshipBrief,
@@ -20,6 +21,7 @@ import {
   MatchIdSchema,
   RelationshipEventIdSchema,
   RelationshipIdSchema,
+  type ConnectionService,
   type ExpressInterestCommand,
   type Interest,
   type InterestService,
@@ -185,6 +187,12 @@ function buildApp(
     readonly pipeline?: RelationshipPipelineQueryService | undefined;
     /** The party side relationshipById answers; null: not a party. */
     readonly side?: "COMPANY" | "INVESTOR" | null | undefined;
+    /** ADR 0023 Connection Requests; composed only when given. */
+    readonly connections?: ConnectionService | undefined;
+    /** Only the investor's own relationship list fails (item 9). */
+    readonly relationshipsFail?: boolean | undefined;
+    /** No verified token: every route is 401. */
+    readonly signedOut?: boolean | undefined;
   } = {},
 ): {
   readonly app: FastifyInstance;
@@ -281,6 +289,9 @@ function buildApp(
     },
     listRelationshipsForInvestor: (query) => {
       reads.push({ side: "INVESTOR_LIST", ...query });
+      if (options.relationshipsFail === true) {
+        return Promise.reject(new Error("relationships unreadable"));
+      }
       return options.failWith === undefined
         ? Promise.resolve([{ ...STATUS, counterpartName: "Kora" }])
         : Promise.reject(options.failWith);
@@ -293,7 +304,10 @@ function buildApp(
     },
   };
   const security: ApiSecurityDependencies = {
-    authenticator: { authenticate: () => Promise.resolve(PRINCIPAL) },
+    authenticator: {
+      authenticate: () =>
+        Promise.resolve(options.signedOut === true ? null : PRINCIPAL),
+    },
     resolver: {
       resolveHumanContext: () =>
         Promise.resolve({ status: "RESOLVED", context: CONTEXT }),
@@ -334,6 +348,9 @@ function buildApp(
     },
     namedPhotos,
     gateqRelationshipApplications: gateqApplications,
+    ...(options.connections === undefined
+      ? {}
+      : { connections: options.connections }),
     ...(options.pipelineImport === undefined
       ? {}
       : { pipelineImport: options.pipelineImport }),
@@ -1414,5 +1431,111 @@ describe("a side's own pipeline fields and private prospects HTTP boundary (deci
       [CONTEXT, undefined],
       [CONTEXT, COMPANY_ID],
     ]);
+  });
+});
+
+describe("GET /v1/network/connection-requests: overtakenByMatch (mobile loaders item 9)", () => {
+  const OTHER_COMPANY = CompanyIdSchema.parse(
+    "44444444-0000-4000-8000-000000000002",
+  );
+  const company = (id: typeof OTHER_COMPANY, name: string) => ({
+    id,
+    tenantId: TenantIdSchema.parse("22222222-0000-4000-8000-000000000001"),
+    organisationId: OrganisationIdSchema.parse(
+      "d0000000-0000-4000-8000-0000000000c9",
+    ),
+    canonicalName: name,
+    companyStatus: "active" as const,
+  });
+  const request = (
+    id: string,
+    companyId: typeof OTHER_COMPANY,
+    accepted = false,
+  ): Interest => ({
+    ...(accepted ? ACCEPTED : INTEREST),
+    id: InterestIdSchema.parse(id),
+    companyId,
+    expressedByParty: "COMPANY",
+  });
+  function connections(asked: unknown[]): ConnectionService {
+    const unused = () => Promise.reject(new Error("not under test"));
+    return {
+      requestConnection: unused,
+      connectionStatus: unused,
+      respondToConnectionRequest: unused,
+      listConnectionRequests: (query) => {
+        asked.push(query.actor);
+        return Promise.resolve([
+          // Pending, and the investor is already CONNECTED with this company.
+          {
+            interest: request(
+              "77777777-0000-4000-8000-0000000000a1",
+              CompanyIdSchema.parse(COMPANY),
+            ),
+            company: company(CompanyIdSchema.parse(COMPANY), "Kora"),
+          },
+          // Pending, no relationship with this one.
+          {
+            interest: request(
+              "77777777-0000-4000-8000-0000000000a2",
+              OTHER_COMPANY,
+            ),
+            company: company(OTHER_COMPANY, "Tensorgate"),
+          },
+          // Answered: never overtaken, even though matched.
+          {
+            interest: request(
+              "77777777-0000-4000-8000-0000000000a3",
+              CompanyIdSchema.parse(COMPANY),
+              true,
+            ),
+            company: company(CompanyIdSchema.parse(COMPANY), "Kora"),
+          },
+        ]);
+      },
+    };
+  }
+  const read = (app: FastifyInstance) =>
+    app.inject({ method: "GET", url: "/v1/network/connection-requests" });
+
+  it("marks a pending request the investor is already matched on", async () => {
+    const asked: unknown[] = [];
+    const { app, reads } = buildApp({ connections: connections(asked) });
+    const response = await read(app);
+    expect(response.statusCode).toBe(200);
+    const body = IncomingConnectionRequestInboxDtoSchema.parse(response.json());
+    expect(body.items.map((item) => item.overtakenByMatch)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    // Both reads ran as the server-resolved actor; nothing from the request.
+    expect(asked).toEqual([CONTEXT]);
+    expect(reads).toContainEqual({ side: "INVESTOR_LIST", actor: CONTEXT });
+    await app.close();
+  });
+
+  it("relationships unreadable: nothing overtaken, the inbox still answers", async () => {
+    const { app } = buildApp({
+      connections: connections([]),
+      relationshipsFail: true,
+    });
+    const response = await read(app);
+    expect(response.statusCode).toBe(200);
+    const body = IncomingConnectionRequestInboxDtoSchema.parse(response.json());
+    expect(body.items.every((item) => !item.overtakenByMatch)).toBe(true);
+    await app.close();
+  });
+
+  it("signed out is 401 and reads nothing", async () => {
+    const asked: unknown[] = [];
+    const { app, reads } = buildApp({
+      connections: connections(asked),
+      signedOut: true,
+    });
+    expect((await read(app)).statusCode).toBe(401);
+    expect(asked).toEqual([]);
+    expect(reads).toEqual([]);
+    await app.close();
   });
 });

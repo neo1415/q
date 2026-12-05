@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { getMyInvitations, previewInvitation } from "@capital-q/api-client";
+import { previewInvitation } from "@capital-q/api-client";
 import { InvitationTokenSchema } from "@capital-q/contracts";
 
 import { getSessionUser } from "@/auth/session";
@@ -32,25 +32,12 @@ export default async function JoinPage({
     getSessionUser(),
     loadMyOrganisations(),
   ]);
-  const [preview, mine] =
+  // The API adds the invitation's id (for Decline) and expiry only when
+  // it was sent to this signed-in person's verified email.
+  const preview =
     !valid.success || session === null
-      ? [null, null]
-      : await Promise.all([
-          previewInvitation(session, valid.data).catch(() => null),
-          // Their own invitations (to their verified email): the same one
-          // there carries its id for Decline, and when it expires.
-          getMyInvitations(session)
-            .then((out) => out.items)
-            .catch(() => null),
-        ]);
-  const own =
-    preview === null || preview.state !== "PENDING"
       ? null
-      : (mine?.find(
-          (item) =>
-            item.organisationName === preview.organisationName &&
-            item.role === preview.role,
-        ) ?? null);
+      : await previewInvitation(session, valid.data).catch(() => null);
   const current =
     organisations.find((organisation) => organisation.active) ?? null;
   return (
@@ -65,9 +52,12 @@ export default async function JoinPage({
         preview={preview}
         signedInAs={user?.email ?? null}
         invitation={
-          own === null
+          preview?.invitationId === undefined || preview.expiresAt === undefined
             ? null
-            : { invitationId: own.invitationId, expiresAt: own.expiresAt }
+            : {
+                invitationId: preview.invitationId,
+                expiresAt: preview.expiresAt,
+              }
         }
         keeps={current === null ? null : current.name}
         alreadyIn={

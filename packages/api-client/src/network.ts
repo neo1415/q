@@ -3,7 +3,7 @@ import {
   ConnectionRequestAnswerDtoSchema,
   ConnectionRequestResultDtoSchema,
   ConnectionStatusDtoSchema,
-  IncomingConnectionRequestListDtoSchema,
+  IncomingConnectionRequestInboxDtoSchema,
   NETWORK_CONNECTION_REQUEST_ACCEPT_PATH,
   NETWORK_CONNECTION_REQUEST_DECLINE_PATH,
   NETWORK_CONNECTION_REQUESTS_PATH,
@@ -295,13 +295,16 @@ export function getConnectionStatus(
   );
 }
 
-/** `GET /v1/network/connection-requests` — the investor's inbox of founders' requests. */
+/**
+ * `GET /v1/network/connection-requests` — the investor's inbox of founders'
+ * requests, each with `overtakenByMatch` (mobile loaders item 9).
+ */
 export function listConnectionRequests(session: ApiSession) {
   return call(
     session,
     "GET",
     NETWORK_CONNECTION_REQUESTS_PATH,
-    IncomingConnectionRequestListDtoSchema,
+    IncomingConnectionRequestInboxDtoSchema,
   );
 }
 

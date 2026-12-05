@@ -4,7 +4,7 @@ import {
   INVITATION_ACCEPT_PATH,
   INVITATION_PREVIEW_PATH,
   INVITATION_TOKEN_HEADER,
-  InvitationPreviewDtoSchema,
+  InvitationPreviewWithOwnDtoSchema,
   InviteResultDtoSchema,
   JOIN_REQUESTS_PATH,
   JoinRequestResultDtoSchema,
@@ -149,11 +149,21 @@ export const switchOrganisation = (
     ActivateOrganisationResponseSchema,
   );
 
-/** The token travels in a header, never in a URL. Anonymous is fine. */
+/**
+ * The token travels in a header, never in a URL. Anonymous is fine. When
+ * the signed-in caller is the invitee, `invitationId` and `expiresAt` come
+ * with it (the server decides by the verified email).
+ */
 export const previewInvitation = (session: ApiSession, token: string) =>
-  call(session, "GET", INVITATION_PREVIEW_PATH, InvitationPreviewDtoSchema, {
-    headers: { [INVITATION_TOKEN_HEADER]: token },
-  });
+  call(
+    session,
+    "GET",
+    INVITATION_PREVIEW_PATH,
+    InvitationPreviewWithOwnDtoSchema,
+    {
+      headers: { [INVITATION_TOKEN_HEADER]: token },
+    },
+  );
 
 export const acceptInvitation = (session: ApiSession, token: string) =>
   call(

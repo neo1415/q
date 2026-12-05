@@ -50,6 +50,7 @@ import {
 } from "./me-context.js";
 import { createRoomCardReader } from "./room-cards.js";
 import { createSearchPaletteReader } from "./search-palette.js";
+import { createExploreSearchReader } from "./explore-search.js";
 
 /**
  * The arrival briefing, assembled by the Q API (mobile phase 2, owner
@@ -403,6 +404,8 @@ export function arrivalModulesFor(apiBaseUrl: string | undefined): {
   readonly roomCard?: ReturnType<typeof createRoomCardReader> | undefined;
   readonly searchPalette?:
     ReturnType<typeof createSearchPaletteReader> | undefined;
+  readonly exploreSearch?:
+    ReturnType<typeof createExploreSearchReader> | undefined;
 } {
   return apiBaseUrl === undefined
     ? {}
@@ -411,5 +414,6 @@ export function arrivalModulesFor(apiBaseUrl: string | undefined): {
         meContext: createMeContextReader(apiBaseUrl),
         roomCard: createRoomCardReader(apiBaseUrl),
         searchPalette: createSearchPaletteReader(apiBaseUrl),
+        exploreSearch: createExploreSearchReader(apiBaseUrl),
       };
 }

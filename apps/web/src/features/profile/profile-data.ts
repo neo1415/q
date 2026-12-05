@@ -1,18 +1,13 @@
 import "server-only";
 
 import {
-  ApiProblemError,
   getCompany,
   getCompanyVerification,
-  getCurrentCapitalObjective,
   getCurrentInvestorOrganisation,
-  getCurrentOnboardingSession,
   getMyProfile,
+  getProfileAnswers,
   getProfileFindings,
   getProfileImages,
-  getInvestorMandate,
-  getTaxonomyNode,
-  listInvestorMandates,
   type ApiSession,
 } from "@capital-q/api-client";
 import { loadWebServerConfig } from "@capital-q/config/web";
@@ -36,11 +31,9 @@ import type { OwnContext } from "@/features/q/context";
 import {
   answerGroups,
   raiseFromObjective,
-  taxonomyIdsIn,
   withDeclaredMandate,
   type AnswerGroup,
   type DeclaredMandateLines,
-  type ProfileJourney,
 } from "./profile-answers";
 import type { FindingsState, VerificationState } from "./profile-enrichment";
 
@@ -125,17 +118,13 @@ export type AnswersState =
   | { readonly status: "NONE" }
   | { readonly status: "UNAVAILABLE" };
 
-function notFound(error: unknown): boolean {
-  return error instanceof ApiProblemError && error.status === 404;
-}
-
 /**
- * What the person answered in onboarding (R25), under their own session:
- * their latest onboarding session for the side they act for, taxonomy ids
- * labelled, and -- for a founder -- the canonical capital objective in
- * place of the raise answers once one exists. Each read is bounded; a
- * label that can't be read leaves the answer as "n selected" rather than
- * holding the page.
+ * What the person answered in onboarding (R25). The API composes it
+ * (`GET /v1/me/profile/answers`, mobile loaders item 10): their latest
+ * session for the side they act for, taxonomy labels in one batch, an
+ * investor's active mandate and a founder's capital objective. This only
+ * groups and words it: the mandate over the answers it began from, and the
+ * objective as the raise once one exists.
  */
 export async function loadProfileAnswers(
   session: ApiSession | null,
@@ -145,64 +134,33 @@ export async function loadProfileAnswers(
   if (context.kind !== "FOUNDER" && context.kind !== "INVESTOR") {
     return { status: "NONE" };
   }
-  const journey: ProfileJourney =
-    context.kind === "FOUNDER" ? "founder" : "investor";
-
-  const [view, objective, mandate] = await Promise.all([
-    within(async () => {
-      try {
-        return await getCurrentOnboardingSession(session, journey);
-      } catch (error) {
-        if (notFound(error)) return null;
-        throw error;
-      }
-    }),
-    context.kind === "FOUNDER"
-      ? within(async () => {
-          try {
-            return await getCurrentCapitalObjective(session, context.companyId);
-          } catch (error) {
-            if (notFound(error)) return null;
-            throw error;
-          }
-        })
-      : Promise.resolve(null),
-    context.kind === "INVESTOR"
-      ? within(() => activeMandateOf(session, context.investorOrganisationId))
-      : Promise.resolve(null),
-  ]);
-
-  if (view === undefined) return { status: "UNAVAILABLE" };
+  const read = await within(() => getProfileAnswers(session));
+  if (read === undefined || read.status === "UNAVAILABLE") {
+    return { status: "UNAVAILABLE" };
+  }
+  if (read.status === "NONE") return { status: "NONE" };
+  const { journey, session: view, objective, mandate, labels } = read;
   if (view === null) {
-    return objective === null || objective === undefined
+    return objective === null
       ? { status: "NONE" }
       : { status: "READ", groups: [raiseFromObjective(objective)] };
-  }
-
-  const ids = taxonomyIdsIn(view);
-  const nodes = await Promise.all(
-    ids.map((id) => within(() => getTaxonomyNode(session, id))),
-  );
-  const labels: Record<string, string> = {};
-  for (const node of nodes) {
-    if (node !== undefined) labels[node.id] = node.displayName;
   }
 
   const answered = answerGroups(journey, view, labels);
   // P1-8: what the canonical mandate holds now, over the answers it began
   // from (a change made through Q writes only the mandate).
   const groups =
-    mandate === null || mandate === undefined
+    mandate === null
       ? answered
       : withDeclaredMandate(answered, declaredMandateLines(mandate));
   const recorded = {
     responses: Object.fromEntries(
       view.responses.map((response) => [response.stepKey, response.value]),
     ),
-    completed: view.session.status === "COMPLETED",
+    completed: read.completed,
     labels,
   };
-  if (objective === null || objective === undefined) {
+  if (objective === null) {
     return { status: "READ", groups, ...recorded };
   }
   const raise = raiseFromObjective(objective);
@@ -277,19 +235,6 @@ export async function loadProfileImages(
     (await within(() => getProfileImages(session, subjectType, subjectId))) ??
     null
   );
-}
-
-async function activeMandateOf(
-  session: ApiSession,
-  investorOrganisationId: string,
-): Promise<InvestorMandateDto | null> {
-  const page = await listInvestorMandates(session, investorOrganisationId, {
-    status: "ACTIVE",
-    limit: 1,
-  });
-  const first = page.items[0];
-  if (first === undefined) return null;
-  return getInvestorMandate(session, investorOrganisationId, first.id);
 }
 
 /** The mandate in the profile's display words; unstated stays null. */

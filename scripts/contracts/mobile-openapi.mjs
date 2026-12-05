@@ -736,6 +736,92 @@ function operations(c) {
         ],
       },
     },
+    // ---- api: an invitation link's preview (mobile loaders item 13) ----
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "INVITATION_PREVIEW_PATH"),
+      operationId: "previewInvitation",
+      summary:
+        "What an invitation link invites to (signed in or not; the token in a header). invitationId and expiresAt are present only when the signed-in caller is the person it was sent to (verified email), it is pending and they are not already in. Unknown token: 404.",
+      parameters: [
+        {
+          name: need(c, "INVITATION_TOKEN_HEADER"),
+          in: "header",
+          required: true,
+          description: "The invitation link's token.",
+          schema: { type: "string" },
+        },
+      ],
+      responses: {
+        200: [
+          "InvitationPreviewWithOwn",
+          "InvitationPreviewWithOwnDtoSchema",
+          "The preview.",
+        ],
+      },
+    },
+    // ---- q-api: Explore's search (mobile loaders item 12) -------------
+    {
+      service: "q-api",
+      method: "get",
+      path: need(c, "Q_EXPLORE_SEARCH_PATH"),
+      operationId: "getExploreSearch",
+      summary:
+        "Explore's search as the person: removable chips read from the query (stages, industry sectors, countries; no model), the index's companies and pitches after disclosure, and names matched only among their own relationships and, for a founder, Discover's investors; related searches from the results' declared facts. Codes and data; the client words them.",
+      query: ["QExploreSearchQuery", "QExploreSearchQuerySchema"],
+      responses: {
+        200: [
+          "QExploreSearchResult",
+          "QExploreSearchResultSchema",
+          "The results.",
+        ],
+      },
+    },
+    // ---- api: the profile's onboarding answers (mobile loaders item 10) -
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "ME_PROFILE_ANSWERS_PATH"),
+      operationId: "getProfileAnswers",
+      summary:
+        "What the person answered in onboarding for the side they act for (resolved on the server): their latest session, taxonomy labels in one batch, an investor's active mandate (over the answers it began from) and a founder's current capital objective (the raise). An unreadable part is named in `unavailable`. Grouping and wording are the client's.",
+      responses: {
+        200: [
+          "ProfileAnswers",
+          "ProfileAnswersDtoSchema",
+          "READ, NONE or UNAVAILABLE.",
+        ],
+      },
+    },
+    // ---- api: an investor's company requests (mobile loaders item 9) ---
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "NETWORK_CONNECTION_REQUESTS_PATH"),
+      operationId: "listConnectionRequests",
+      summary:
+        "The active investor organisation's inbox of founders' Connection Requests, newest first, each with overtakenByMatch: still unanswered while the two are already matched another way (nothing left to answer). False when the relationships cannot be read. Fit stays q-api GET /v1/fit/companies?ids=.",
+      responses: {
+        200: [
+          "IncomingConnectionRequestInbox",
+          "IncomingConnectionRequestInboxDtoSchema",
+          "The inbox.",
+        ],
+      },
+    },
+    // ---- api: verification standing (mobile loaders item 11) ----------
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "KYB_PATH"),
+      operationId: "getKyb",
+      summary:
+        "The caller's own and their active organisation's verification standing, with the server's nudge (where the reminder stands, null when nothing is asked), optional (the person's own check is only offered) and parts (what the form still asks for). Codes only.",
+      responses: {
+        200: ["KybView", "KybViewDtoSchema", "The standing."],
+      },
+    },
   ];
 }
 
