@@ -49,7 +49,11 @@ const PATTERNS: readonly (readonly [PleasantryKind, RegExp])[] = [
   ],
 ];
 
-/** The pleasantry a whole turn is, or null when it asks anything more. */
+/**
+ * The pleasantry a whole turn is, or null when it asks anything more.
+ * Audit 2026-11-13 item 1: kept before the turn reader as a documented
+ * closed-set shortcut (anchored, 60 characters or less; latency only).
+ */
 export function pleasantryOf(text: string): PleasantryKind | null {
   const said = text.trim().replace(/[’]/gu, "'");
   if (said.length === 0 || said.length > 60) return null;

@@ -428,7 +428,8 @@ const OPEN_REPLY =
  * request), which the answer handles as any other turn. Read only when
  * Q's last answer carries the offer. Navigation is harmless and
  * reversible, so this is a reply to an offer, never an approval: nothing
- * here reaches the Approval Engine.
+ * here reaches the Approval Engine. Audit 2026-11-13 item 1: kept before
+ * the reader as a documented closed set (anchored, 60 characters or less).
  */
 export function offerReplyOf(text: string): OfferReply | null {
   const said = text

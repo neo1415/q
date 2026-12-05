@@ -47,6 +47,8 @@ const NOT_RECALL =
 /**
  * True only when the whole utterance asks for a plain recall. Additional
  * clauses need the turn reader: a recall followed by "send it" is an action.
+ * Audit 2026-11-13 item 1: kept before the reader as a documented closed
+ * set (anchored to the whole utterance; paraphrases are the reading's).
  */
 export function asksForOwnMandate(text: string): boolean {
   const trimmed = text.trim();

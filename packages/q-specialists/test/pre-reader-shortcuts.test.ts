@@ -7,7 +7,12 @@ import {
   Q_CONTEXT_FIREWALL_POLICY_VERSION,
   type QResultBlock,
 } from "@capital-q/contracts";
-import type { QTurnReader, QTurnReading } from "@capital-q/model-gateway/q";
+import {
+  asksForOwnMandate,
+  type QTurnReader,
+  type QTurnReading,
+} from "@capital-q/model-gateway/q";
+import { pleasantryOf } from "@capital-q/q-core";
 import type {
   QAnswerRequest,
   QConversationMessage,
@@ -22,6 +27,7 @@ import {
   namedRecordShortcutOf,
 } from "../src/named-record-request.js";
 import {
+  offerReplyOf,
   pageRequestOf,
   pageShortcutOf,
   shortcutWords,
@@ -223,7 +229,7 @@ const NO_MOVE = {
   kind: "QUESTION_TO_Q",
   confidence: "HIGH",
   transcript: "CLEAR",
-  question: { kind: "GENERAL", text: "x" },
+  question: { kind: "THEIR_OWN_RECORDS", text: "x" },
   navigation: { mode: "NONE", negated: false, destination: null, tab: null },
 } as unknown as QTurnReading;
 
@@ -364,5 +370,32 @@ describe("the answer: the shortcut stays instant, the rest is read", () => {
     expect(s.stored.map((one) => one.content).join(" ")).not.toMatch(
       /can't find/u,
     );
+  });
+});
+
+describe("the kept closed sets: anchored, short, documented", () => {
+  it("pleasantries of 60 characters or less, and nothing more", () => {
+    expect(pleasantryOf("hi Q")).toBe("GREETING");
+    expect(pleasantryOf("thanks!")).toBe("THANKS");
+    expect(pleasantryOf("thanks, now open discover")).toBeNull();
+    expect(pleasantryOf("hi, which companies fit my mandate?")).toBeNull();
+  });
+
+  it("a reply to Q's page offer: yes or stay, 60 characters or less", () => {
+    expect(offerReplyOf("Yes, open it.")).toBe("OPEN");
+    expect(offerReplyOf("stay here")).toBe("STAY");
+    expect(offerReplyOf("yes, and which of them replied last?")).toBeNull();
+    expect(offerReplyOf("no, show me the saved ones instead")).toBeNull();
+  });
+
+  it("a plain recall of their own mandate, the whole utterance and nothing more", () => {
+    expect(asksForOwnMandate("what's my mandate?")).toBe(true);
+    expect(asksForOwnMandate("remind me of my cheque size")).toBe(true);
+    // Paraphrases and judgement: the reading's.
+    expect(asksForOwnMandate("what am I looking for in deals?")).toBe(false);
+    expect(
+      asksForOwnMandate("what's my mandate and does Ledgerline fit it?"),
+    ).toBe(false);
+    expect(asksForOwnMandate("don't tell me my mandate again")).toBe(false);
   });
 });
