@@ -1036,6 +1036,46 @@ describe("F2: invitations in the invitee's own list", () => {
     expect(w.db.memberships.some((m) => m.userId === PETER)).toBe(false);
   });
 
+  it("item 13: the link's invitation is the caller's own only when sent to them", async () => {
+    const w = world();
+    await invitePeter(w);
+    const token = w.tokens[0] ?? "";
+    const id = w.db.invitations[0]?.id ?? "";
+    expect(await w.service.ownInvitationByToken(PETER, token)).toEqual({
+      invitationId: id,
+      expiresAt: w.db.invitations[0]?.expiresAt.toISOString(),
+    });
+    // Anyone else holding the link learns no id.
+    expect(await w.service.ownInvitationByToken(OUTSIDER, token)).toBeNull();
+    expect(await w.service.ownInvitationByToken(SARA, token)).toBeNull();
+    expect(
+      await w.service.ownInvitationByToken(PETER, "not-a-real-token"),
+    ).toBeNull();
+    // Unverified email: nothing.
+    w.db.people.set(PETER, { id: PETER, name: "Peter Musa", email: null });
+    expect(await w.service.ownInvitationByToken(PETER, token)).toBeNull();
+  });
+
+  it("item 13: no own invitation once it has expired or been declined", async () => {
+    const w = world();
+    await invitePeter(w);
+    const token = w.tokens[0] ?? "";
+    w.clock = new Date(w.clock.getTime() + 8 * 86_400_000);
+    expect(await w.service.ownInvitationByToken(PETER, token)).toBeNull();
+    const v = world();
+    await invitePeter(v);
+    ok(
+      await v.service.declineInvitation(
+        PETER,
+        v.db.invitations[0]?.id ?? "",
+        correlation,
+      ),
+    );
+    expect(
+      await v.service.ownInvitationByToken(PETER, v.tokens[0] ?? ""),
+    ).toBeNull();
+  });
+
   it("an expired invitation is not listed", async () => {
     const w = world();
     await invitePeter(w);

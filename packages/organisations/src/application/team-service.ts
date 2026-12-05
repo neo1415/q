@@ -179,6 +179,18 @@ export type TeamService = {
   ) => Promise<TeamOutcome<AcceptInvitationResultDto>>;
   /** Pending invitations to the person's verified sign-in email. */
   readonly myInvitations: (userId: string) => Promise<MyInvitationsDto>;
+  /**
+   * The link's invitation as the caller's own (its id for Decline and when
+   * it expires): only when it is PENDING, sent to the caller's verified
+   * sign-in email, and they are not already in. Anyone else gets null.
+   */
+  readonly ownInvitationByToken: (
+    userId: string,
+    token: string,
+  ) => Promise<{
+    readonly invitationId: string;
+    readonly expiresAt: string;
+  } | null>;
   readonly acceptInvitationById: (
     userId: string,
     invitationId: string,
@@ -1162,6 +1174,35 @@ export function createTeamService<Tx>(
           });
         }
         return { items };
+      }),
+
+    ownInvitationByToken: (userId, token) =>
+      store.transaction(async (tx) => {
+        const invitation = await store.invitationByTokenHash(
+          tx,
+          hashInvitationToken(token),
+        );
+        if (
+          invitation === null ||
+          invitationState(invitation.status, invitation.expiresAt, now()) !==
+            "PENDING" ||
+          !sentTo(await store.person(tx, userId), invitation)
+        ) {
+          return null;
+        }
+        const organisation = await store.organisation(
+          tx,
+          invitation.organisationId,
+        );
+        if (organisation === null || organisation.status !== "active") {
+          return null;
+        }
+        const members = await store.members(tx, organisation.id);
+        if (members.some((member) => member.userId === userId)) return null;
+        return {
+          invitationId: invitation.id,
+          expiresAt: invitation.expiresAt.toISOString(),
+        };
       }),
 
     acceptInvitationById: (userId, invitationId, correlationId) =>

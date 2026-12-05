@@ -641,6 +641,31 @@ function operations(c) {
         ],
       },
     },
+    // ---- api: an invitation link's preview (mobile loaders item 13) ----
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "INVITATION_PREVIEW_PATH"),
+      operationId: "previewInvitation",
+      summary:
+        "What an invitation link invites to (signed in or not; the token in a header). invitationId and expiresAt are present only when the signed-in caller is the person it was sent to (verified email), it is pending and they are not already in. Unknown token: 404.",
+      parameters: [
+        {
+          name: need(c, "INVITATION_TOKEN_HEADER"),
+          in: "header",
+          required: true,
+          description: "The invitation link's token.",
+          schema: { type: "string" },
+        },
+      ],
+      responses: {
+        200: [
+          "InvitationPreviewWithOwn",
+          "InvitationPreviewWithOwnDtoSchema",
+          "The preview.",
+        ],
+      },
+    },
   ];
 }
 

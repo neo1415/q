@@ -2276,6 +2276,64 @@
           }
         }
       }
+    },
+    "/v1/invitations/preview": {
+      "servers": [
+        {
+          "url": "{apiOrigin}",
+          "description": "Capital Q API (apps/api)",
+          "variables": {
+            "apiOrigin": {
+              "default": "https://api.example.invalid"
+            }
+          }
+        }
+      ],
+      "get": {
+        "operationId": "previewInvitation",
+        "summary": "What an invitation link invites to (signed in or not; the token in a header). invitationId and expiresAt are present only when the signed-in caller is the person it was sent to (verified email), it is pending and they are not already in. Unknown token: 404.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-invitation-token",
+            "in": "header",
+            "required": true,
+            "description": "The invitation link's token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The preview.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationPreviewWithOwn"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4901,6 +4959,83 @@
           "pass",
           "commitments",
           "readAt"
+        ],
+        "additionalProperties": false
+      },
+      "InvitationPreviewWithOwn": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "EXPIRED",
+              "ACCEPTED",
+              "REVOKED",
+              "DECLINED"
+            ]
+          },
+          "organisationName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "FIRM"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "ADMIN",
+              "MEMBER"
+            ]
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "invitedByName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "memberCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "memberInitials": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared272"
+            }
+          },
+          "invitationId": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "organisationName",
+          "kind",
+          "role",
+          "email",
+          "invitedByName",
+          "memberCount",
+          "memberInitials"
         ],
         "additionalProperties": false
       },
@@ -11725,6 +11860,10 @@
           "ORGANISATION_VERIFIED",
           "FOUNDER_IDENTITY_VERIFIED"
         ]
+      },
+      "OutputShared272": {
+        "type": "string",
+        "maxLength": 4
       },
       "OutputShared28": {
         "minItems": 1,
