@@ -2,16 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { GoToDiscover } from "./go-to-discover";
 
-import {
-  getFitProfiles,
-  listConnectionRequests,
-  listInvestorRelationships,
-} from "@capital-q/api-client";
-import {
-  FIT_IDS_MAX,
-  isMatchedRelationshipState,
-  type FitCompanyDto,
-} from "@capital-q/contracts";
+import { getFitProfiles, listConnectionRequests } from "@capital-q/api-client";
+import { FIT_IDS_MAX, type FitCompanyDto } from "@capital-q/contracts";
 import { buttonClassName } from "@capital-q/ui/button";
 import { EmptyState } from "@capital-q/ui/states";
 
@@ -45,20 +37,12 @@ export default async function InvestorsPage() {
   const session = await apiSession();
 
   if (context.kind === "INVESTOR" && session !== null) {
-    const [inbox, relationships] = await Promise.all([
-      listConnectionRequests(session).catch(() => null),
-      // Only used to tell a request already overtaken by a match; when it
-      // can't load, every pending request stays answerable, as before.
-      listInvestorRelationships(session).catch(() => null),
-    ]);
+    const inbox = await listConnectionRequests(session).catch(() => null);
+    // The API marks a request already overtaken by a match (item 9).
     const matchedCompanyIds = new Set(
-      (relationships?.items ?? [])
-        .filter(
-          (item) =>
-            item.counterpart.kind === "COMPANY" &&
-            isMatchedRelationshipState(item.state),
-        )
-        .map((item) => item.counterpart.id),
+      (inbox?.items ?? [])
+        .filter((item) => item.overtakenByMatch)
+        .map((item) => item.companyId),
     );
     // Fit with their own mandate (ADR 0052), read beside the inbox: a
     // request without a fit is still a request, so a failed read is none.

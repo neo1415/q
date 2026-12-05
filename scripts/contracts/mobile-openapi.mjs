@@ -666,6 +666,22 @@ function operations(c) {
         ],
       },
     },
+    // ---- api: an investor's company requests (mobile loaders item 9) ---
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "NETWORK_CONNECTION_REQUESTS_PATH"),
+      operationId: "listConnectionRequests",
+      summary:
+        "The active investor organisation's inbox of founders' Connection Requests, newest first, each with overtakenByMatch: still unanswered while the two are already matched another way (nothing left to answer). False when the relationships cannot be read. Fit stays q-api GET /v1/fit/companies?ids=.",
+      responses: {
+        200: [
+          "IncomingConnectionRequestInbox",
+          "IncomingConnectionRequestInboxDtoSchema",
+          "The inbox.",
+        ],
+      },
+    },
     // ---- api: verification standing (mobile loaders item 11) ----------
     {
       service: "api",

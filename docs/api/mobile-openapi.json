@@ -2335,6 +2335,53 @@
         }
       }
     },
+    "/v1/network/connection-requests": {
+      "servers": [
+        {
+          "url": "{apiOrigin}",
+          "description": "Capital Q API (apps/api)",
+          "variables": {
+            "apiOrigin": {
+              "default": "https://api.example.invalid"
+            }
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listConnectionRequests",
+        "summary": "The active investor organisation's inbox of founders' Connection Requests, newest first, each with overtakenByMatch: still unanswered while the two are already matched another way (nothing left to answer). False when the relationships cannot be read. Fit stays q-api GET /v1/fit/companies?ids=.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The inbox.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncomingConnectionRequestInbox"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/kyb": {
       "servers": [
         {
@@ -3875,6 +3922,22 @@
         ],
         "additionalProperties": false
       },
+      "IncomingConnectionRequestInbox": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared273"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
       "InputShared0": {
         "type": "object",
         "properties": {
@@ -5193,12 +5256,12 @@
                     ]
                   },
                   "submittedAt": {
-                    "$ref": "#/components/schemas/OutputShared273"
+                    "$ref": "#/components/schemas/OutputShared274"
                   },
                   "decidedAt": {
                     "anyOf": [
                       {
-                        "$ref": "#/components/schemas/OutputShared273"
+                        "$ref": "#/components/schemas/OutputShared274"
                       },
                       {
                         "type": "null"
@@ -5322,7 +5385,7 @@
                         ]
                       },
                       "submittedAt": {
-                        "$ref": "#/components/schemas/OutputShared273"
+                        "$ref": "#/components/schemas/OutputShared274"
                       }
                     },
                     "required": [
@@ -12224,6 +12287,66 @@
         "maxLength": 4
       },
       "OutputShared273": {
+        "type": "object",
+        "properties": {
+          "interestId": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "relationshipId": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "companyId": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "companyName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "requestedAt": {
+            "$ref": "#/components/schemas/OutputShared2"
+          },
+          "response": {
+            "$ref": "#/components/schemas/OutputShared209"
+          },
+          "respondedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputShared2"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutputShared210"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overtakenByMatch": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "interestId",
+          "relationshipId",
+          "companyId",
+          "companyName",
+          "requestedAt",
+          "response",
+          "respondedAt",
+          "connection",
+          "overtakenByMatch"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared274": {
         "type": "string",
         "maxLength": 40
       },
