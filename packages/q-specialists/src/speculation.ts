@@ -245,6 +245,8 @@ export function speculationMisfit(input: {
       JSON.stringify(speculative.companiesMap) ||
     JSON.stringify(final.pipelineSummary) !==
       JSON.stringify(speculative.pipelineSummary) ||
+    // v102: inviting a colleague is answered by code from the reading.
+    final.productHelp !== undefined ||
     // Their contact with the companies meant is answered by code (v94).
     final.contactStatusAsked === true ||
     final.questionSequence !== undefined ||

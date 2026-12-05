@@ -429,6 +429,20 @@ export type QAnswerRequest = QOrchestrationSubjectContext & {
   readonly pipelineSummary?:
     { readonly period: "THIS_WEEK" | "THIS_MONTH" | null } | undefined;
   /**
+   * TURN_READER v102 (live 2026-12-05): the turn is about inviting someone
+   * to their own team, answered by code from the product's own fact (or an
+   * invitation prepared for approval). Grants nothing.
+   */
+  readonly productHelp?:
+    | {
+        readonly topic: "TEAM_INVITE";
+        readonly invitee: {
+          readonly emails: readonly string[];
+          readonly role: "MEMBER" | "ADMIN" | "OTHER" | null;
+        } | null;
+      }
+    | undefined;
+  /**
    * TURN_READER v94 (live 18 Nov 2026, run cce59657): the reader read the
    * turn as asking whether the person is in contact or has a relationship
    * with particular companies -- named, shown or referred to. The answer

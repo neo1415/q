@@ -5202,14 +5202,6 @@ export function createSpecialistQAnswer(
         yieldsToMove: byName.log === "PART_UNAVAILABLE",
       });
     }
-    // Live 2026-12-05: inviting a colleague, from the product's own fact.
-    const invite = continuesQ
-      ? null
-      : await teamInviteAnswer(request, latest.content, dependencies, logger);
-    if (invite?.kind === "SAY")
-      return recordAnswer(request, conversationId, invite.said, invite.blocks);
-    if (invite?.kind === "RAN")
-      return saidByAction(request, conversationId, invite.action, invite.said);
     const paged =
       continuesQ || movesWithQuestion.has(request.runId)
         ? null
@@ -6076,6 +6068,31 @@ export function createSpecialistQAnswer(
         heardReadings.delete(request.runId);
       }
     }
+    // Live 2026-12-05 (v102 productHelp): inviting a colleague, by the
+    // reading; the words only when the turn could not be read at all.
+    const invited =
+      read?.addressedToQ === false
+        ? null
+        : await teamInviteAnswer(
+            request,
+            {
+              reading: read,
+              latest: latest.content,
+              theirWords: history.flatMap((m) =>
+                m.role === "USER" ? [m.content] : [],
+              ),
+            },
+            dependencies,
+            {
+              settle: () => speculative.current?.cancel("ACTED"),
+              say: (said, blocks) =>
+                recordAnswer(request, conversationId, said, blocks),
+              acted: (action, said) =>
+                saidByAction(request, conversationId, action, said),
+            },
+            logger,
+          );
+    if (invited !== null) return invited;
     // Q intelligence step 3: what their pointing words mean, read by the
     // reader against the conversation's ledger and checked here against
     // the very state it was shown. One reading binds (it replaces code's
@@ -8288,6 +8305,7 @@ export function createSpecialistQAnswer(
       ...(read?.pipelineSummary == null
         ? {}
         : { pipelineSummary: read.pipelineSummary }),
+      ...(read?.productHelp == null ? {} : { productHelp: read.productHelp }),
       // v94 (live 18 Nov 2026, run cce59657): whether they are in contact
       // with the companies meant; answered by code from in-contact.ts.
       ...(read?.kind === "QUESTION_TO_Q" && read.contactStatus === true

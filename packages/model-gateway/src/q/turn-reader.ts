@@ -6,13 +6,14 @@ import {
   orEmptyCase,
   PROMPT_EMPTY_CASES,
   renderPrompt,
-  TurnReaderV101ResultSchema,
+  TurnReaderV102ResultSchema,
   compareOverFromShown,
   type PromptRegistry,
   type CapitalQSubject,
   type CompanyFactAspectRead,
   type MapAskRead,
   type PipelineSummaryRead,
+  type ProductHelpRead,
   type DocumentAsk,
   type FitScope,
   type QuestionKindV58,
@@ -34,7 +35,7 @@ import {
   type TurnReaderV86Result,
   type TurnReaderV87Result,
   type TurnListConditionsV89,
-  type TurnReaderV101Result,
+  type TurnReaderV102Result,
 } from "@capital-q/q-core";
 
 import { isModelGatewayError, isModelServiceUnavailable } from "../errors.js";
@@ -199,6 +200,12 @@ export type QTurnReading = Omit<
    */
   readonly map?: MapAskRead | null | undefined;
   readonly pipelineSummary?: PipelineSummaryRead | null | undefined;
+  /**
+   * v102 (live 2026-12-05): the turn is about inviting someone to their
+   * own team (TEAM_INVITE), with the invitee as said. Absent or null: not
+   * stated.
+   */
+  readonly productHelp?: ProductHelpRead | null | undefined;
   /**
    * v94 (live 18 Nov 2026, run cce59657): the turn asks whether the person
    * is in contact or has a relationship with particular companies (named,
@@ -741,8 +748,8 @@ export function createQTurnReader(dependencies: {
         });
         const ask = (
           messages: typeof rendered.messages,
-        ): ReturnType<typeof gateway.execute<TurnReaderV101Result>> =>
-          gateway.execute<TurnReaderV101Result>(
+        ): ReturnType<typeof gateway.execute<TurnReaderV102Result>> =>
+          gateway.execute<TurnReaderV102Result>(
             {
               taskClass: "FAST_CLASSIFICATION",
               reasoning: TURN_READER_REASONING,
@@ -757,7 +764,7 @@ export function createQTurnReader(dependencies: {
               attribution: input.attribution,
             },
             {
-              schema: TurnReaderV101ResultSchema,
+              schema: TurnReaderV102ResultSchema,
               // Live 2026-10-13: a reading that wrote a tool's own fields at
               // the root was refused and re-asked (~3.3 s of a ~6 s wait
               // before the answer started). Those keys mean nothing at the
@@ -812,7 +819,7 @@ export function createQTurnReader(dependencies: {
           );
         }
         if (response.output.kind !== "STRUCTURED") return null;
-        const parsed = TurnReaderV101ResultSchema.safeParse(
+        const parsed = TurnReaderV102ResultSchema.safeParse(
           (response.output as { readonly value: unknown }).value,
         );
         if (!parsed.success) return null;

@@ -12,7 +12,10 @@ import { ActorContextSchema } from "@capital-q/security";
 
 import type { TurnAppAction } from "../src/app-action-turn.js";
 import { createSpecialistQAnswer } from "../src/answer.js";
-import { teamInviteAskOf } from "../src/team-invite-help.js";
+import {
+  teamInviteAskOfReading,
+  teamInviteAskOfWords,
+} from "../src/team-invite-help.js";
 
 /**
  * Live 2026-12-05 (production 094fd8878, fictional investor Savanna, the
@@ -72,16 +75,35 @@ function message(role: "USER" | "Q", content: string): QConversationMessage {
 
 const PREPARED = { prepared: "proposal-1" };
 
-function seam(said: string, role: "OWNER" | "ADMIN" | "MEMBER" | null) {
+type Help = {
+  readonly topic: "TEAM_INVITE";
+  readonly invitee: {
+    readonly emails: readonly string[];
+    readonly role: "MEMBER" | "ADMIN" | "OTHER" | null;
+  } | null;
+} | null;
+
+/** A reading as v102 writes it; `unread`: the reader is down (null twice). */
+function seam(
+  said: string,
+  role: "OWNER" | "ADMIN" | "MEMBER" | null,
+  help: Help | "unread",
+) {
   const turns: QTurnReader = {
     read: () =>
-      Promise.resolve({
-        kind: "QUESTION_TO_Q",
-        confidence: "HIGH",
-        transcript: "CLEAR",
-        question: { kind: "ABOUT_CAPITAL_Q", text: said },
-        aboutNamedOther: false,
-      } as never),
+      Promise.resolve(
+        help === "unread"
+          ? null
+          : ({
+              kind: "QUESTION_TO_Q",
+              confidence: "HIGH",
+              transcript: "CLEAR",
+              question: { kind: "ABOUT_CAPITAL_Q", text: said },
+              aboutNamedOther: false,
+              tool: null,
+              productHelp: help,
+            } as never),
+      ),
   };
   const turnSkim: QTurnSkimmer = { skim: () => Promise.resolve(null) };
   const delegated: QAnswerRequest[] = [];
@@ -129,6 +151,7 @@ function seam(said: string, role: "OWNER" | "ADMIN" | "MEMBER" | null) {
     transactions: { run: (work) => work({} as never) },
     turns,
     turnSkim,
+    turnRereadDeadlineMs: 5,
     organisationRole: () => Promise.resolve(role),
     appActions: {
       tools: new Set(["invite_colleague"]),
@@ -148,62 +171,59 @@ const TEAM_OFFER = {
   openLabel: "Open Team",
 };
 
-describe("inviting a colleague (live 2026-12-05)", () => {
-  it("reads a how-to, an invitation with an address, and leaves other invitations alone", () => {
-    for (const said of [
-      "how do I invite a colleague to Capital Q?",
-      "How can I add my co-founder?",
-      "where do I invite people to my team",
-      "Can I bring on a teammate?",
-    ]) {
-      expect(teamInviteAskOf(said), said).toEqual({ kind: "HOW_TO" });
-    }
-    expect(
-      teamInviteAskOf("invite ada@fictional.capitalq.local as an analyst"),
-    ).toEqual({
-      kind: "INVITE",
-      emails: ["ada@fictional.capitalq.local"],
-      role: "MEMBER",
-    });
-    expect(
-      teamInviteAskOf("Invite ada@fictional.capitalq.local as an admin"),
-    ).toMatchObject({ role: "ADMIN" });
-    for (const said of [
-      "invite Ledgerline to apply through my gate",
-      "invite them to a call next week",
-      "add ada@fictional.capitalq.local to the data room",
-      "how is Watchly's team?",
-      "show me investors I could invite",
-    ]) {
-      expect(teamInviteAskOf(said), said).toBeNull();
-    }
-  });
+const howTo: Help = { topic: "TEAM_INVITE", invitee: null };
+const ada = (
+  role: "MEMBER" | "ADMIN" | "OTHER" | null,
+  email = "ada@fictional.capitalq.local",
+): Help => ({ topic: "TEAM_INVITE", invitee: { emails: [email], role } });
 
-  it("the how-to gets the grounded steps and Settings → Team offered, never a claim of inability", async () => {
-    const run = seam("how do I invite a colleague to Capital Q?", "ADMIN");
-    const outcome = await run.answer.answer(request());
-    expect(outcome.kind).toBe("ANSWERED");
+describe("inviting a colleague, by the v102 reading (live 2026-12-05)", () => {
+  it.each([
+    "how do I invite a colleague to Capital Q?",
+    // Paraphrases with no word for inviting.
+    "How do I get my co-founder access to our workspace?",
+    "my partner should be able to see our deals here too, how?",
+    // French and Spanish.
+    "Comment est-ce que j'ajoute un collègue à mon équipe ?",
+    "¿Cómo hago para que mi socia entre en nuestra cuenta?",
+  ])("%s: the grounded steps with Settings → Team offered", async (said) => {
+    const run = seam(said, "ADMIN", howTo);
+    expect((await run.answer.answer(request())).kind).toBe("ANSWERED");
     expect(run.delegated).toHaveLength(0);
     expect(run.ran).toHaveLength(0);
     const [answer] = run.stored;
     expect(answer?.content).toMatch(/Settings → Team/u);
     expect(answer?.content).toMatch(/Invite a colleague/u);
     expect(answer?.content).toMatch(/Send invitation/u);
-    expect(answer?.content).toMatch(/Member or Admin/u);
     expect(answer?.content).toMatch(
       /prepare the invitation here for you to approve/u,
     );
-    expect(answer?.content).not.toMatch(/can't|cannot|sent to|invited /iu);
+    expect(answer?.content).not.toMatch(/can't|cannot|\bsent to\b/iu);
     expect(answer?.blocks).toEqual([TEAM_OFFER]);
   });
 
-  it("an admin's 'invite ada@… as an analyst' is prepared through invite_colleague for approval; nothing is sent", async () => {
+  it.each([
+    "invite them to a call next week",
+    "invite ada@fictional.capitalq.local to the data room",
+    "what does an admin role mean on a team?",
+    // The words would match the fallback, but the reading says no.
+    "how do I invite a colleague to Capital Q?",
+  ])("%s: no TEAM_INVITE reading, so this lane stays out", async (said) => {
+    const run = seam(said, "ADMIN", null);
+    await run.answer.answer(request());
+    expect(run.ran).toHaveLength(0);
+    for (const stored of run.stored) {
+      expect(stored.blocks).not.toContainEqual(TEAM_OFFER);
+    }
+  });
+
+  it("an admin's 'invite ada@… as an analyst' is prepared as a Member, saying so; nothing is sent", async () => {
     const run = seam(
       "invite ada@fictional.capitalq.local as an analyst",
       "ADMIN",
+      ada("OTHER"),
     );
-    const outcome = await run.answer.answer(request());
-    expect(outcome.kind).toBe("ANSWERED");
+    expect((await run.answer.answer(request())).kind).toBe("ANSWERED");
     expect(run.ran).toEqual([
       {
         tool: "invite_colleague",
@@ -211,25 +231,82 @@ describe("inviting a colleague (live 2026-12-05)", () => {
       },
     ]);
     expect(run.delegated).toHaveLength(0);
-    for (const stored of run.stored) {
-      expect(stored.content).not.toMatch(/\bsent\b|invited ada/iu);
-    }
+    expect(run.stored.map((m) => m.content)).toEqual([
+      "Capital Q has two roles, Member and Admin, so I'll invite them as a Member.",
+    ]);
+  });
+
+  it("an owner's invitation as an admin is prepared as Admin, with no role note", async () => {
+    const run = seam(
+      "Pouvez-vous inviter ada@fictional.capitalq.local comme administratrice ?",
+      "OWNER",
+      ada("ADMIN"),
+    );
+    await run.answer.answer(request());
+    expect(run.ran).toEqual([
+      {
+        tool: "invite_colleague",
+        arguments: { emails: ["ada@fictional.capitalq.local"], role: "ADMIN" },
+      },
+    ]);
+    expect(run.stored).toHaveLength(0);
+  });
+
+  it("an address the reading gave that is not in their words is never acted on", async () => {
+    const run = seam(
+      "please invite my colleague Ada",
+      "ADMIN",
+      ada("MEMBER", "ada@invented.example"),
+    );
+    await run.answer.answer(request());
+    expect(run.ran).toHaveLength(0);
+    expect(run.stored[0]?.content).toMatch(/tell me their work email/u);
   });
 
   it("a member gets the steps and who can invite, and no card", async () => {
-    for (const said of [
-      "how do I invite a colleague to Capital Q?",
-      "invite ada@fictional.capitalq.local as an analyst",
-    ]) {
-      const run = seam(said, "MEMBER");
+    for (const [said, help] of [
+      ["how do I invite a colleague to Capital Q?", howTo],
+      ["invite ada@fictional.capitalq.local as an analyst", ada("OTHER")],
+    ] as const) {
+      const run = seam(said, "MEMBER", help);
       await run.answer.answer(request());
       expect(run.ran, said).toHaveLength(0);
       expect(run.delegated, said).toHaveLength(0);
       const [answer] = run.stored;
       expect(answer?.content).toMatch(/Only owners and admins can invite/u);
       expect(answer?.content).toMatch(/you're a Member/u);
-      expect(answer?.content).toMatch(/Settings → Team/u);
       expect(answer?.blocks).toEqual([TEAM_OFFER]);
     }
+  });
+
+  it("no reading at all (reader down twice): the narrow word fallback, after the reading ran", async () => {
+    const steps = seam("how do I invite a colleague?", "ADMIN", "unread");
+    await steps.answer.answer(request());
+    expect(steps.stored[0]?.blocks).toEqual([TEAM_OFFER]);
+    const card = seam(
+      "invite ada@fictional.capitalq.local as an analyst",
+      "ADMIN",
+      "unread",
+    );
+    await card.answer.answer(request());
+    expect(card.ran).toHaveLength(1);
+    expect(card.stored[0]?.content).toMatch(/invite them as a Member/u);
+    expect(teamInviteAskOfWords("invite them to a call next week")).toBeNull();
+    expect(
+      teamInviteAskOfWords("add ada@fictional.capitalq.local to the data room"),
+    ).toBeNull();
+  });
+
+  it("the reading's ask: addresses only from their words, roles to Member or Admin", () => {
+    expect(teamInviteAskOfReading(null, [])).toBeNull();
+    expect(teamInviteAskOfReading(howTo, [])).toEqual({ kind: "HOW_TO" });
+    expect(
+      teamInviteAskOfReading(ada(null), ["add ada@fictional.capitalq.local"]),
+    ).toEqual({
+      kind: "INVITE",
+      emails: ["ada@fictional.capitalq.local"],
+      role: "MEMBER",
+      roleNotOffered: false,
+    });
   });
 });

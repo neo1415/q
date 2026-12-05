@@ -37,9 +37,11 @@ const reading = (extra: Record<string, unknown>) => ({
 describe("TURN_READER v101 (audit items 11 and 12)", () => {
   const registry = createDefaultPromptRegistry();
 
-  it("is active, v100 deprecated and kept, v100's words plus one paragraph", () => {
-    const active = registry.getActive("TURN_READER").definition;
-    expect(active.version).toBe(101);
+  it("was active (v102 now), v100 deprecated and kept, v100's words plus one paragraph", () => {
+    expect(registry.getActive("TURN_READER").definition.version).toBe(102);
+    const active = registry.get("TURN_READER", 101)?.definition;
+    if (active === undefined) throw new Error("TURN_READER v101 is kept");
+    expect(active.status).toBe("DEPRECATED");
     expect(registry.get("TURN_READER", 100)?.definition.status).toBe(
       "DEPRECATED",
     );
@@ -84,7 +86,7 @@ describe("TURN_READER v101 (audit items 11 and 12)", () => {
         actionGroups: "Records: open_page (open a page)",
       },
     });
-    expect(rendered.bundle.task).toMatch(/\/v101$/u);
+    expect(rendered.bundle.task).toMatch(/\/v102$/u);
     const shared = rendered.messages.filter(
       (m) => m.role === "SYSTEM" && "shared" in m && m.shared === true,
     );
