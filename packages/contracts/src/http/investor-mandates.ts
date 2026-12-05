@@ -334,6 +334,12 @@ export const InvestorMandateTaxonomyPreferenceDtoSchema = z.object({
   canonicalCode: z.string(),
   preferenceStrength: MandatePreferenceClassSchema,
   isExclusion: z.boolean(),
+  /**
+   * The node's display name, on `GET .../mandates/:mandateId` only (mobile
+   * page loaders item 14). Absent when the name could not be read; the
+   * client then says the canonical code in words.
+   */
+  displayName: z.string().max(200).optional(),
 });
 export type InvestorMandateTaxonomyPreferenceDto = z.infer<
   typeof InvestorMandateTaxonomyPreferenceDtoSchema

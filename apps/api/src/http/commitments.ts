@@ -18,7 +18,10 @@ import {
   COMPANY_FUNDRAISING_EXPORT_PATH,
   CSV_CONTENT_TYPE,
   MyCommitmentsDtoSchema,
+  MyCommitmentsQuerySchema,
+  NETWORK_INVESTOR_RELATIONSHIPS_PATH,
   NETWORK_MY_COMMITMENTS_PATH,
+  RelationshipListDtoSchema,
   createProblemDetails,
   FundraisingDtoSchema,
   IDEMPOTENCY_KEY_HEADER,
@@ -41,8 +44,10 @@ import {
   type CommitmentOutcome,
   type CommitmentService,
 } from "@capital-q/network";
+import { investedWithoutCommitment } from "@capital-q/network/steps";
 import { reportCsvRows } from "@capital-q/results";
 
+import { ownReader } from "./own-reads.js";
 import {
   getActorContext,
   requireActorContextHook,
@@ -405,6 +410,11 @@ export function registerCommitmentRoutes(
     NETWORK_MY_COMMITMENTS_PATH,
     { onRequest: withContext },
     async (request, reply) => {
+      const query = parseContract(
+        MyCommitmentsQuerySchema,
+        request.query ?? {},
+        "The query is not valid.",
+      );
       const ledger = await commitments.ledger({
         actor: getActorContext(request),
         side: "INVESTOR",
@@ -429,8 +439,24 @@ export function registerCommitmentRoutes(
           : await dependencies.capitalRounds.roundsForInvestorCommitments(
               roundIds,
             );
+      // Item 14: the book's invested companies with no commitment at all,
+      // over their own relationship list read as them (null: unread).
+      const unrecorded =
+        query.include === "unrecorded"
+          ? {
+              unrecorded: await ownReader(app, request)(
+                NETWORK_INVESTOR_RELATIONSHIPS_PATH,
+                RelationshipListDtoSchema,
+              ).then(
+                (list) =>
+                  investedWithoutCommitment(list.items, ledger.commitments),
+                () => null,
+              ),
+            }
+          : {};
       void reply.header("Cache-Control", "no-store");
       return MyCommitmentsDtoSchema.parse({
+        ...unrecorded,
         totals: totalsOf(ledger.sums),
         commitments: ledger.commitments.map((item) => {
           const found =

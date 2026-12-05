@@ -6,6 +6,7 @@ import type {
   RelationshipNextStep,
   RelationshipSummaryDto,
   ReminderDto,
+  UnrecordedInvestmentDto,
 } from "@capital-q/contracts";
 
 /**
@@ -592,6 +593,35 @@ export function unrecordedInvestments(
     const read = commitments.get(item.relationshipId);
     return read !== undefined && read.current === null;
   });
+}
+
+/**
+ * The investor's book (Capital view; mobile page loaders item 14, was the
+ * web's capital-screen): every INVESTED company relationship with no
+ * commitment of theirs at all, whatever its status. Distinct from
+ * `unrecordedInvestments` above (a per-relationship read whose current
+ * amount is empty, first rows only): the book lists every invested company
+ * missing from the investor's own commitments.
+ */
+export function investedWithoutCommitment(
+  relationships: readonly RelationshipSummaryDto[],
+  commitments: readonly { readonly counterpartId: string }[],
+): readonly UnrecordedInvestmentDto[] {
+  const withMoney = new Set(commitments.map((item) => item.counterpartId));
+  return relationships.flatMap((item) =>
+    item.state === "INVESTED" &&
+    item.counterpart.kind === "COMPANY" &&
+    !withMoney.has(item.counterpart.id)
+      ? [
+          {
+            relationshipId: item.relationshipId,
+            companyId: item.counterpart.id,
+            name: item.counterpart.name,
+            since: item.stateSince,
+          },
+        ]
+      : [],
+  );
 }
 
 /** An invested company with no amount recorded, as a "Needs you" card. */

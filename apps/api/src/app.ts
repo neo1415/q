@@ -708,6 +708,8 @@ export function createApp(
       authenticator: security.authenticator,
       resolver: security.resolver,
       investors: modules.investors,
+      taxonomyNodes:
+        modules.taxonomy && taxonomyNodesFrom(modules.taxonomy.query),
     });
   }
 

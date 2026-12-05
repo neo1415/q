@@ -7,6 +7,7 @@ import {
   CapitalTargetSchema,
   PositiveDecimalStringSchema,
 } from "./capital-objectives.js";
+import { UnrecordedInvestmentsSchema } from "./capital-page-reads.js";
 import { CommitmentLevelSchema } from "./commitments.js";
 import { COMPANIES_PATH } from "./companies.js";
 
@@ -507,6 +508,8 @@ export const MyCommitmentsDtoSchema = z
       .array(CapitalSumsDtoSchema.extend({ currencyCode: CurrencyCodeSchema }))
       .max(20),
     commitments: z.array(LedgerCommitmentDtoSchema).max(200),
+    /** Only with `?include=unrecorded` (see capital-page-reads.ts). */
+    unrecorded: UnrecordedInvestmentsSchema.optional(),
   })
   .strict();
 export type MyCommitmentsDto = z.infer<typeof MyCommitmentsDtoSchema>;

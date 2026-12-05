@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { investedWithoutCommitment } from "@capital-q/network/steps";
 import { buttonClassName } from "@capital-q/ui/button";
 import { ICON_SIZE, Plus } from "@capital-q/ui/icons";
 
@@ -687,7 +688,16 @@ function capitalReview(founder: boolean, now: number): CapitalReview {
         Promise.resolve(
           founder ? tessellateInvestors(now) : investorItems(now),
         ),
-      mine: () => Promise.resolve(harrowBook(now)),
+      // The API's own rule, as `?include=unrecorded` answers it.
+      mine: () => {
+        const book = harrowBook(now);
+        return Promise.resolve({
+          ...book,
+          unrecorded: [
+            ...investedWithoutCommitment(investorItems(now), book.commitments),
+          ],
+        });
+      },
     },
     blueprint,
     mandate: harrowMandate(),

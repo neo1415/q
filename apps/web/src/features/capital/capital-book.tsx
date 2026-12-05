@@ -4,6 +4,7 @@ import type {
   CapitalObjectiveDto,
   LedgerCommitmentDto,
   MyCommitmentsDto,
+  UnrecordedInvestmentDto,
 } from "@capital-q/contracts";
 import { buttonClassName } from "@capital-q/ui/button";
 
@@ -43,7 +44,9 @@ export async function founderLedger(
 export async function investorCommitments(): Promise<MyCommitmentsDto | null> {
   const session = await apiSession();
   if (session === null) return null;
-  return getMyCommitments(session).catch(() => null);
+  return getMyCommitments(session, { include: "unrecorded" }).catch(
+    () => null,
+  );
 }
 
 function groups(items: readonly LedgerCommitmentDto[]) {
@@ -249,12 +252,7 @@ export function FounderBook({
 }
 
 /** An invested company with no amount recorded (no commitment at all). */
-export type UnrecordedInvestment = {
-  readonly relationshipId: string;
-  readonly companyId: string;
-  readonly name: string;
-  readonly since: string;
-};
+export type UnrecordedInvestment = UnrecordedInvestmentDto;
 
 const LEVEL_WORDS: Readonly<Record<LedgerCommitmentDto["level"], string>> = {
   SOFT: "Soft",

@@ -21,6 +21,7 @@ import {
   requireActorContextHook,
 } from "../security/actor-context.js";
 import type { InvestorRoutesDependencies } from "./investors.js";
+import type { ProfileAnswersRoutesDependencies } from "./profile-answers.js";
 
 /**
  * `/v1/investors/:investorOrganisationId/mandates`. Organisation-scoped
@@ -51,7 +52,10 @@ function mandateIdParam(request: FastifyRequest): InvestorMandateId {
 
 export function registerInvestorMandateRoutes(
   app: FastifyInstance,
-  dependencies: InvestorRoutesDependencies,
+  dependencies: InvestorRoutesDependencies & {
+    /** Item 14: one batched label read for the mandate's taxonomy nodes. */
+    readonly taxonomyNodes?: ProfileAnswersRoutesDependencies["taxonomyNodes"];
+  },
 ): void {
   const withContext = requireActorContextHook(dependencies);
   const service = dependencies.investors;
@@ -84,7 +88,24 @@ export function registerInvestorMandateRoutes(
       investorOrganisationId: investorIdParam(request),
       mandateId: mandateIdParam(request),
     });
+    const dto = toInvestorMandateDto(mandate);
+    // Reference data, read once for every node (was one taxonomy page per
+    // vocabulary in the web); an unread name is simply absent.
+    const ids = dto.taxonomyPreferences.map((preference) => preference.nodeId);
+    const nodes =
+      ids.length === 0 || dependencies.taxonomyNodes === undefined
+        ? []
+        : await dependencies.taxonomyNodes(ids).catch(() => []);
+    const names = new Map(nodes.map((node) => [node.id, node.displayName]));
     void reply.header("Cache-Control", "no-store");
-    return InvestorMandateDtoSchema.parse(toInvestorMandateDto(mandate));
+    return InvestorMandateDtoSchema.parse({
+      ...dto,
+      taxonomyPreferences: dto.taxonomyPreferences.map((preference) => {
+        const displayName = names.get(preference.nodeId);
+        return displayName === undefined
+          ? preference
+          : { ...preference, displayName };
+      }),
+    });
   });
 }

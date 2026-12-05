@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   getInvestorMandate,
   listInvestorMandates,
-  listTaxonomyNodes,
 } from "@capital-q/api-client";
 import type { InvestorMandateDto } from "@capital-q/contracts";
 import { STAGE_OPTIONS } from "@capital-q/founder-onboarding";
@@ -77,38 +76,17 @@ async function activeMandate(
   }
 }
 
-async function labelsFor(
+/** The names the API put on the mandate (one batched read there). */
+export function labelsFor(
   mandate: InvestorMandateDto,
-): Promise<ReadonlyMap<string, string>> {
-  const session = await apiSession();
-  if (session === null) return new Map();
-  const vocabularies = [
-    ...new Set(mandate.taxonomyPreferences.map((p) => p.vocabularyCode)),
-  ];
-  // Every page (live recheck 2026-10-30: the geography list holds every
-  // country, 270 entries; one page of 100 left most of them unnamed).
-  const pages = await Promise.all(
-    vocabularies.map(async (vocabulary) => {
-      const items: { readonly id: string; readonly displayName: string }[] = [];
-      let cursor: string | undefined;
-      try {
-        for (let page = 0; page < 6; page += 1) {
-          const result = await listTaxonomyNodes(session, vocabulary, {
-            status: "ACTIVE",
-            limit: 100,
-            ...(cursor === undefined ? {} : { cursor }),
-          });
-          items.push(...result.items);
-          cursor = result.nextCursor;
-          if (cursor === undefined) break;
-        }
-      } catch {
-        // What was read is kept; an unread name shows as unnamed.
-      }
-      return items;
-    }),
+): ReadonlyMap<string, string> {
+  return new Map(
+    mandate.taxonomyPreferences.flatMap((preference) =>
+      preference.displayName === undefined
+        ? []
+        : [[preference.nodeId, preference.displayName] as const],
+    ),
   );
-  return new Map(pages.flat().map((node) => [node.id, node.displayName]));
 }
 
 export async function MandateSummary({
@@ -167,7 +145,7 @@ export async function MandateSummary({
       </div>
     );
   }
-  const labels = given?.labels ?? (await labelsFor(mandate));
+  const labels = given?.labels ?? labelsFor(mandate);
   // F6 (2026-10-08): business models and customer types are business
   // attributes, not sectors.
   const kindOf = (code: string) =>

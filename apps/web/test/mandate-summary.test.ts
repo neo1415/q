@@ -4,7 +4,7 @@ import type { InvestorMandateDto } from "@capital-q/contracts";
 
 vi.mock("@/features/q/context", () => ({ apiSession: () => null }));
 
-const { chequeLine, stageLine } =
+const { chequeLine, labelsFor, stageLine } =
   await import("@/features/capital/mandate-summary");
 
 const base: InvestorMandateDto = {
@@ -53,5 +53,30 @@ describe("the investor's mandate, in a few declared lines", () => {
     expect(
       stageLine({ ...base, minStageCode: "pre_seed", maxStageCode: "seed" }),
     ).toContain(" to ");
+  });
+});
+
+describe("the mandate's taxonomy names (item 14: named by the API)", () => {
+  it("uses the names the API put on the mandate; an unnamed node has none", () => {
+    const preference = {
+      vocabularyCode: "industry",
+      canonicalCode: "fintech",
+      preferenceStrength: "MUST" as const,
+      isExclusion: false,
+    };
+    const labels = labelsFor({
+      ...base,
+      taxonomyPreferences: [
+        {
+          ...preference,
+          nodeId: "70000000-0000-4000-8000-000000000001",
+          displayName: "Financial technology",
+        },
+        { ...preference, nodeId: "70000000-0000-4000-8000-000000000002" },
+      ],
+    });
+    expect([...labels]).toEqual([
+      ["70000000-0000-4000-8000-000000000001", "Financial technology"],
+    ]);
   });
 });

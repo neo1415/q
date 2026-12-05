@@ -34,12 +34,20 @@ export function getCapitalLedger(session: ApiSession, companyId: string) {
   );
 }
 
-/** An investor's own commitments and what they invested. */
-export function getMyCommitments(session: ApiSession) {
+/**
+ * An investor's own commitments and what they invested; with
+ * `include: "unrecorded"`, also the invested companies with none recorded.
+ */
+export function getMyCommitments(
+  session: ApiSession,
+  options: { readonly include?: "unrecorded" } = {},
+) {
   return call(
     session,
     "GET",
-    NETWORK_MY_COMMITMENTS_PATH,
+    options.include === undefined
+      ? NETWORK_MY_COMMITMENTS_PATH
+      : `${NETWORK_MY_COMMITMENTS_PATH}?include=${options.include}`,
     MyCommitmentsDtoSchema,
   );
 }

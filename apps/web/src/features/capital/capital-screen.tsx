@@ -250,25 +250,9 @@ export async function CapitalScreen({
     context.kind === "INVESTOR" ? reads.mine() : Promise.resolve(null),
   ]);
   // Invested with no commitment recorded at all: an unknown amount, said
-  // and recordable, never a zero (design 2026-10-20).
-  const withMoney = new Set(
-    (mine?.commitments ?? []).map((item) => item.counterpartId),
-  );
-  const unrecorded: UnrecordedInvestment[] = (relationships ?? []).flatMap(
-    (item) =>
-      item.state === "INVESTED" &&
-      item.counterpart.kind === "COMPANY" &&
-      !withMoney.has(item.counterpart.id)
-        ? [
-            {
-              relationshipId: item.relationshipId,
-              companyId: item.counterpart.id,
-              name: item.counterpart.name,
-              since: item.stateSince,
-            },
-          ]
-        : [],
-  );
+  // and recordable, never a zero (design 2026-10-20). The API decides
+  // which (`?include=unrecorded`); unread is shown as none here.
+  const unrecorded: readonly UnrecordedInvestment[] = mine?.unrecorded ?? [];
   return (
     <div className="flex flex-col gap-10">
       {context.kind === "INVESTOR" ? (
