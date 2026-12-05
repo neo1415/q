@@ -274,6 +274,11 @@ export {
   getCompanySideRelationshipRecord,
   getInvestorSideRelationshipRecord,
 } from "./relationship-record.js";
+export {
+  getGatewayApplicantMe,
+  getOwnGateway,
+  getOwnGatewayPolicy,
+} from "./gateq-own-reads.js";
 
 export {
   getCompanyVerification,

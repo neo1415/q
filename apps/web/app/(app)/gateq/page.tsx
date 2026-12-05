@@ -3,12 +3,10 @@ import type { Metadata } from "next";
 import {
   getGatewayAppearance,
   getGatewayInterviewOptions,
-  getGatewayPolicy,
   getGateqInbox,
-  getInvestorMandate,
-  listInvestorMandates,
   getGateqInboxItem,
-  listGateways,
+  getOwnGateway,
+  getOwnGatewayPolicy,
   listMyGateqApplications,
   listClaimableCompanies,
 } from "@capital-q/api-client";
@@ -17,7 +15,6 @@ import {
   type FounderApplicationDto,
   type GateqInboxDetailDto,
   type GateqInboxDto,
-  type GatewayPolicyDto,
 } from "@capital-q/contracts";
 
 import { QPageState, QSection } from "@/features/q/q-section";
@@ -46,7 +43,6 @@ import { publicGateway } from "@/features/gateq/public-gateway";
 import { appOrigin } from "@/features/q-card/public-card-data";
 import { qrSvg } from "@/features/q-card/qr";
 import { apiSession, resolveOwnContext } from "@/features/q/context";
-import { mandateDraftText } from "@/features/gateq/mandate-draft";
 import { serverT } from "@/features/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -143,17 +139,18 @@ export default async function GateqPage({ searchParams }: Props) {
   const requested = one(params["tab"]);
   const tab: GateqTab =
     requested === "find" || requested === "gate" ? requested : "inbox";
-  const gateways = await listGateways(session, context.investorOrganisationId)
-    .then((result) => result.gateways)
-    .catch(() => null);
-  // B6/B7: a paused gateway is still theirs to see and reopen; an open one
-  // wins when there are several.
-  const gateway =
-    gateways?.find((item) => item.status === "ACTIVE") ?? gateways?.[0] ?? null;
+  // Item 15: the API picks their gateway (an open one first, else a paused
+  // one still theirs to reopen); the gate tab's read also carries its
+  // policy and their mandate in words.
+  const ownPolicy =
+    tab === "gate" ? await getOwnGatewayPolicy(session).catch(() => null) : null;
+  const own =
+    tab === "gate" ? ownPolicy : await getOwnGateway(session).catch(() => null);
+  const gateway = own?.gateway ?? null;
   const origin = appOrigin();
   const link = gateway === null ? "" : `${origin}/g/${gateway.publicId}`;
 
-  if (gateways === null) {
+  if (own === null) {
     return (
       <PageContainer>
         <GateqChrome t={t} role="INVESTOR" active={tab}>
@@ -195,17 +192,14 @@ export default async function GateqPage({ searchParams }: Props) {
   const gatewayId = gateway?.id ?? "";
 
   if (tab === "gate") {
-    const [policy, published, inbox, fromMandate, appearance] =
-      await Promise.all([
-        getGatewayPolicy(session, gatewayId).catch(
-          (): GatewayPolicyDto | null => null,
-        ),
-        publicGateway(gateway?.publicId ?? ""),
-        getGateqInbox(session, gatewayId, "INBOX").catch(() => null),
-        // B2: their active mandate, read as them, for the rules editor.
-        activeMandateDraft(session, context.investorOrganisationId),
-        getGatewayAppearance(session, gatewayId).catch(() => null),
-      ]);
+    const policy = ownPolicy?.policy ?? null;
+    // B2: their active mandate in words, for the rules editor.
+    const fromMandate = ownPolicy?.mandateDraft ?? null;
+    const [published, inbox, appearance] = await Promise.all([
+      publicGateway(gateway?.publicId ?? ""),
+      getGateqInbox(session, gatewayId, "INBOX").catch(() => null),
+      getGatewayAppearance(session, gatewayId).catch(() => null),
+    ]);
     // B12: the interview options of the version applicants apply under. An
     // older API has no such route: the panel is then not shown.
     const interviewOptions =
@@ -377,25 +371,4 @@ export default async function GateqPage({ searchParams }: Props) {
       </GateqChrome>
     </PageContainer>
   );
-}
-
-/** Their active mandate in plain words; null when none or unreadable. */
-async function activeMandateDraft(
-  session: NonNullable<Awaited<ReturnType<typeof apiSession>>>,
-  investorOrganisationId: string,
-): Promise<string | null> {
-  try {
-    const page = await listInvestorMandates(session, investorOrganisationId, {
-      status: "ACTIVE",
-      limit: 1,
-    });
-    const first = page.items[0];
-    if (first === undefined) return null;
-    const text = mandateDraftText(
-      await getInvestorMandate(session, investorOrganisationId, first.id),
-    );
-    return text.length === 0 ? null : text;
-  } catch {
-    return null;
-  }
 }

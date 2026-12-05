@@ -199,6 +199,9 @@ import {
 } from "./http/onboarding.js";
 import { createQInterviewClient } from "./q/interview-client.js";
 import { createQFitScores } from "./q/fit-scores-client.js";
+import { createQMeContextRead } from "./q/me-context-client.js";
+import type { GateqOwnGatewayModule } from "./gateq/own-gateway.js";
+import { registerGateqOwnReadRoutes } from "./http/gateq-own-reads.js";
 import {
   registerOrganisationRoutes,
   type OrganisationRoutesDependencies,
@@ -483,7 +486,7 @@ export type ApiModules = {
   /** B6/B7: the gateway's administration as the declared actions reach it. */
   readonly gateqGatewayAdmin?: AppActionPorts["gateqGatewayAdmin"];
   /** Their organisation's own gateway, opened and its rules published. */
-  readonly gateqOwnGateway?: AppActionPorts["gateqOwnGateway"];
+  readonly gateqOwnGateway?: GateqOwnGatewayModule | undefined;
   /** CQ-GATE-002: the public applicant surface. Anonymous by design. */
   readonly gateqApply?: GateQApplyRoutesDependencies | undefined;
   /** C3: the GateQ video interview session and its provider bridge. */
@@ -1259,6 +1262,12 @@ export function createApp(
       resolver: security.resolver,
       gateq: modules.gateq,
       entitlements: modules.billing?.entitlements,
+    });
+    // Mobile page loaders item 15: the GateQ pages' reads.
+    registerGateqOwnReadRoutes(app, {
+      ...security,
+      ownGateway: modules.gateqOwnGateway,
+      meContext: createQMeContextRead({ baseUrl: config.public.qApiBaseUrl }),
     });
   }
 

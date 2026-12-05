@@ -15,7 +15,7 @@ vi.mock("@/features/q/context", () => ({
     Promise.resolve({ baseUrl: "https://api.example.test", accessToken: "t" }),
 }));
 vi.mock("@capital-q/api-client", () => ({
-  listGateways: reads.gateways,
+  getOwnGateway: reads.gateways,
   getGateqInbox: reads.inbox,
   getGateqInboxItem: reads.item,
 }));
@@ -73,7 +73,8 @@ function investor() {
     label: "Fund",
   });
   reads.gateways.mockResolvedValue({
-    gateways: [{ id: "gw", status: "ACTIVE", publicId: "gq_x" }],
+    investorOrganisationId: "fund",
+    gateway: { id: "gw", status: "ACTIVE", publicId: "gq_x" },
   });
   reads.inbox.mockImplementation((_s: unknown, _g: string, view: string) =>
     Promise.resolve({

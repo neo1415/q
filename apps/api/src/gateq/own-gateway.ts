@@ -58,9 +58,24 @@ const dto = (gateway: Gateway) => ({
   createdAt: gateway.createdAt,
 });
 
+/** Their organisation and its gateway, as the GET reads answer it. */
+export type OwnGatewayFound = {
+  readonly investorOrganisationId: string;
+  readonly gateway: ReturnType<typeof dto> | null;
+};
+
+/**
+ * The port plus its read (mobile page loaders item 15): which gateway is
+ * theirs, from the verified actor. Null when they act for no investor
+ * organisation; GateQ's own list check refuses one they may not see.
+ */
+export type GateqOwnGatewayModule = GateqOwnGatewayPort & {
+  readonly find: (actor: ActorContext) => Promise<OwnGatewayFound | null>;
+};
+
 export function createGateqOwnGatewayPort(
   dependencies: GateqOwnGatewayDependencies,
-): GateqOwnGatewayPort {
+): GateqOwnGatewayModule {
   const { gateq } = dependencies;
 
   /** Their organisation and its gateways, or null when they act for none. */
@@ -98,6 +113,28 @@ export function createGateqOwnGatewayPort(
   };
 
   return {
+    // B6/B7 (was the web's GateQ page): a paused gateway is still theirs to
+    // see and reopen; an open one wins when there are several.
+    find: async (actor) => {
+      const investorOrganisationId = await dependencies
+        .ownInvestorOrganisationId(actor)
+        .catch(() => null);
+      if (investorOrganisationId === null) return null;
+      const gateways = await gateq.listGateways({
+        actor,
+        investorOrganisationId,
+        organisationId: actor.organisationId ?? "",
+      });
+      const gateway =
+        gateways.find((item) => item.status === "ACTIVE") ??
+        gateways[0] ??
+        null;
+      return {
+        investorOrganisationId,
+        gateway: gateway === null ? null : dto(gateway),
+      };
+    },
+
     open: async (actor) => {
       try {
         const own = await theirs(actor);

@@ -225,7 +225,7 @@ export function transcriptDto(
  */
 const SNAPSHOT_TRANSCRIPT_CHARS = 150_000;
 /** B8: how long one confirmed email's submission blocks another to the same gateway. */
-const DUPLICATE_APPLICATION_WINDOW_MS = 180 * 24 * 60 * 60 * 1000;
+export const DUPLICATE_APPLICATION_WINDOW_MS = 180 * 24 * 60 * 60 * 1000;
 
 /** A verified guest: one application, and the policy it was bound to. */
 export type GuestContext = {

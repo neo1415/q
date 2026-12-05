@@ -3,10 +3,7 @@ import { notFound } from "next/navigation";
 
 import { buttonClassName } from "@capital-q/ui/button";
 
-import {
-  appliedHere,
-  appliedOnWords,
-} from "@/features/gateq/form/already-applied";
+import { appliedOnWords } from "@/features/gateq/form/already-applied";
 import { founderFormContext } from "@/features/gateq/form/founder-prefill";
 import { GateQForm } from "@/features/gateq/form/gateq-form";
 import {
@@ -41,10 +38,8 @@ export default async function GatewayPage({ params }: Props) {
 
   const gateway = await publicGateway((await params).publicId);
   if (gateway === null) notFound();
-  const [founder, applied] = await Promise.all([
-    founderFormContext(),
-    appliedHere(gateway.publicId),
-  ]);
+  const founder = await founderFormContext(gateway.publicId);
+  const applied = founder.applied;
   const signedInAs = founder.prefill?.contactName ?? null;
   // Design gatepub-1: the bar, who is signed in, then the form. B6: the bar
   // carries the investing organisation's name, mark and (AA-safe) accent;

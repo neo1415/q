@@ -120,6 +120,7 @@ export {
 export {
   contactDto,
   CONTACT_CODE_MAX_ATTEMPTS,
+  DUPLICATE_APPLICATION_WINDOW_MS,
   CONTACT_CODE_TTL_MINUTES,
   createIntakeService,
   transcriptDto,

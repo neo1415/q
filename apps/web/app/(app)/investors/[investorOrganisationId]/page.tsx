@@ -120,7 +120,10 @@ export default async function InvestorPage({
     getDiscoveredInvestorCard(session, id)
       .then((answer) => answer.card)
       .catch(() => null),
-    founderFormContext().catch(() => null),
+    // The form's prefill is per gateway (their own data at its public id).
+    investor.gate == null
+      ? null
+      : founderFormContext(investor.gate.publicId).catch(() => null),
   ]);
   const gate = investor.gate ?? null;
   const reasons = investor.reasons ?? [];

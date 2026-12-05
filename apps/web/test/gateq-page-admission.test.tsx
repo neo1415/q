@@ -12,7 +12,7 @@ vi.mock("@/features/q/context", () => ({
       accessToken: "test",
     }),
 }));
-vi.mock("@capital-q/api-client", () => ({ listGateways: reads.gateways }));
+vi.mock("@capital-q/api-client", () => ({ getOwnGateway: reads.gateways }));
 vi.mock("@/components/app-shell/page-container", () => ({
   PageContainer: ({ children }: { children: ReactNode }) => (
     <main>{children}</main>
@@ -63,7 +63,10 @@ describe("GateQ distinguishes unavailable authority from an absent gateway", () 
       kind: "INVESTOR",
       investorOrganisationId: "fund",
     });
-    reads.gateways.mockResolvedValue({ gateways: [] });
+    reads.gateways.mockResolvedValue({
+      investorOrganisationId: "fund",
+      gateway: null,
+    });
     render(await GateqPage({ searchParams: Promise.resolve({}) }));
     expect(
       screen.getByRole("button", { name: "Open a new gate" }),

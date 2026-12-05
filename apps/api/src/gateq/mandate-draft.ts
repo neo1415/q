@@ -9,7 +9,9 @@ import type { InvestorMandateDto } from "@capital-q/contracts";
  * reviews each proposed rule and publishes a version themselves.
  *
  * Only what the mandate states; nothing guessed. Codes are said as words
- * (an ISO country as its name, a sector code as its words).
+ * (an ISO country as its name, a sector code as its words). Moved from the
+ * web (mobile page loaders item 15): `GET /v1/gateq/own-gateway/policy`
+ * answers it as `mandateDraft`.
  */
 const STAGE_WORDS: Readonly<Record<string, string>> = {
   pre_seed: "pre-seed",
