@@ -1,4 +1,8 @@
-import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+} from "fastify";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -71,7 +75,9 @@ const ACTORS: Readonly<Record<string, ActorContext>> = {
     "b0000000-0000-4000-8000-00000000000c",
   ),
 };
-const AUTH_IDS: Readonly<Record<string, ReturnType<typeof AuthUserIdSchema.parse>>> = {
+const AUTH_IDS: Readonly<
+  Record<string, ReturnType<typeof AuthUserIdSchema.parse>>
+> = {
   a: AuthUserIdSchema.parse("a0000000-0000-4000-8000-00000000000a"),
   b: AuthUserIdSchema.parse("a0000000-0000-4000-8000-00000000000b"),
   c: AuthUserIdSchema.parse("a0000000-0000-4000-8000-00000000000c"),
@@ -88,18 +94,19 @@ const gateway = (
   n: number,
   status: Gateway["status"],
   publicId = PUBLIC_ID,
-): Gateway => ({
-  id: `66666666-0000-4000-8000-00000000000${String(n)}` as Gateway["id"],
-  tenantId: TENANT,
-  investorOrganisationId: INVESTOR_A,
-  organisationId: ACTORS["a"]?.organisationId ?? "",
-  publicId,
-  name: `Gate ${String(n)}`,
-  status,
-  createdByUserId: ACTORS["a"]?.userId ?? "",
-  createdAt: "2026-12-01T12:00:00.000Z",
-  updatedAt: "2026-12-01T12:00:00.000Z",
-}) as Gateway;
+): Gateway =>
+  ({
+    id: `66666666-0000-4000-8000-00000000000${String(n)}` as Gateway["id"],
+    tenantId: TENANT,
+    investorOrganisationId: INVESTOR_A,
+    organisationId: ACTORS["a"]?.organisationId ?? "",
+    publicId,
+    name: `Gate ${String(n)}`,
+    status,
+    createdByUserId: ACTORS["a"]?.userId ?? "",
+    createdAt: "2026-12-01T12:00:00.000Z",
+    updatedAt: "2026-12-01T12:00:00.000Z",
+  }) as Gateway;
 
 const MANDATE_DTO: InvestorMandateDto = {
   id: MANDATE,
@@ -322,9 +329,15 @@ function server(
   }));
 
   const gateq = {
-    listGateways: ({ investorOrganisationId }: { investorOrganisationId: string }) =>
+    listGateways: ({
+      investorOrganisationId,
+    }: {
+      investorOrganisationId: string;
+    }) =>
       Promise.resolve(
-        investorOrganisationId === INVESTOR_A ? (options.gatewaysOfA ?? []) : [],
+        investorOrganisationId === INVESTOR_A
+          ? (options.gatewaysOfA ?? [])
+          : [],
       ),
   } as unknown as GateQService;
   const contexts: Readonly<Record<string, QOwnContext | null>> =
@@ -336,12 +349,12 @@ function server(
     // Each token is its own person (the real hook verifies the token and
     // resolves the actor on the server).
     authenticator: {
-      authenticate: (request) =>
-        Promise.resolve(
-          ACTORS[tokenOf(request)] === undefined
-            ? null
-            : { authUserId: AUTH_IDS[tokenOf(request)] ?? AUTH_IDS["a"] },
-        ),
+      authenticate: (request) => {
+        const authUserId = AUTH_IDS[tokenOf(request)];
+        return Promise.resolve(
+          authUserId === undefined ? null : { authUserId },
+        );
+      },
     },
     resolver: {
       resolveHumanContext: ({ principal }) => {
@@ -380,15 +393,13 @@ function server(
   return { app, seen, contextHeaders };
 }
 
-const get = (
-  app: ReturnType<typeof Fastify>,
-  url: string,
-  token: string | null,
-) =>
+const get = (app: FastifyInstance, url: string, token: string | null) =>
   app.inject({
     method: "GET",
     url,
-    ...(token === null ? {} : { headers: { authorization: `Bearer ${token}` } }),
+    ...(token === null
+      ? {}
+      : { headers: { authorization: `Bearer ${token}` } }),
   });
 
 describe("mandateDraftText (moved from the web, item 15)", () => {
@@ -449,8 +460,13 @@ describe("GET /v1/gateq/own-gateway (item 15)", () => {
     expect((await get(app, GATEQ_OWN_GATEWAY_PATH, "c")).statusCode).toBe(404);
     expect((await get(app, GATEQ_OWN_GATEWAY_PATH, null)).statusCode).toBe(401);
     expect(
-      (await get(app, `${GATEQ_OWN_GATEWAY_PATH}?investorOrganisationId=x`, "a"))
-        .statusCode,
+      (
+        await get(
+          app,
+          `${GATEQ_OWN_GATEWAY_PATH}?investorOrganisationId=x`,
+          "a",
+        )
+      ).statusCode,
     ).toBe(422);
   });
 });
@@ -492,9 +508,9 @@ describe("GET /v1/gateq/own-gateway/policy (item 15)", () => {
 
   it("refuses a founder (404), a stranger (401) and a query (422)", async () => {
     const { app } = server({ gatewaysOfA: [gateway(1, "ACTIVE")] });
-    expect((await get(app, GATEQ_OWN_GATEWAY_POLICY_PATH, "c")).statusCode).toBe(
-      404,
-    );
+    expect(
+      (await get(app, GATEQ_OWN_GATEWAY_POLICY_PATH, "c")).statusCode,
+    ).toBe(404);
     expect(
       (await get(app, GATEQ_OWN_GATEWAY_POLICY_PATH, null)).statusCode,
     ).toBe(401);

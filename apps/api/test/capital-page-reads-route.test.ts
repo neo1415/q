@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
 import { describe, expect, it } from "vitest";
 
 import type { CommitmentService, LedgerCommitment } from "@capital-q/network";
@@ -24,6 +24,7 @@ import {
   UserIdSchema,
   type ActorContext,
 } from "@capital-q/security";
+import { TaxonomyNodeIdSchema } from "@capital-q/taxonomy";
 
 import { registerCommitmentRoutes } from "../src/http/commitments.js";
 import { registerInvestorMandateRoutes } from "../src/http/investor-mandates.js";
@@ -151,7 +152,7 @@ function server(
   return { app, seen };
 }
 
-const get = (app: ReturnType<typeof Fastify>, query = "") =>
+const get = (app: FastifyInstance, query = "") =>
   app.inject({
     method: "GET",
     url: `${NETWORK_MY_COMMITMENTS_PATH}${query}`,
@@ -192,7 +193,7 @@ describe("the investor's book: invested with nothing recorded (item 14)", () => 
     const { app } = server({ listFails: true });
     const response = await get(app, "?include=unrecorded");
     expect(response.statusCode).toBe(200);
-    expect(response.json<{ unrecorded: unknown }>().unrecorded).toBeNull();
+    expect(response.json()).toHaveProperty("unrecorded", null);
   });
 
   it("refuses an unknown query key or value (422) and a stranger (401)", async () => {
@@ -239,7 +240,7 @@ const MANDATE_ROW: InvestorMandate = {
   constraints: [],
   taxonomyPreferences: [
     {
-      nodeId: FINTECH,
+      nodeId: TaxonomyNodeIdSchema.parse(FINTECH),
       vocabularyCode: "industry",
       canonicalCode: "fintech",
       preferenceStrength: "MUST",
@@ -248,7 +249,7 @@ const MANDATE_ROW: InvestorMandate = {
       confidence: null,
     },
     {
-      nodeId: KENYA,
+      nodeId: TaxonomyNodeIdSchema.parse(KENYA),
       vocabularyCode: "geography",
       canonicalCode: "ke",
       preferenceStrength: "NICE",
@@ -285,7 +286,9 @@ function mandateServer(options: {
       asked.push([...ids]);
       return options.labels === "fails"
         ? Promise.reject(new Error("down"))
-        : Promise.resolve([{ id: FINTECH, displayName: "Financial technology" }]);
+        : Promise.resolve([
+            { id: FINTECH, displayName: "Financial technology" },
+          ]);
     },
   });
   return { app, asked };

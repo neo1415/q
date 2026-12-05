@@ -143,7 +143,9 @@ export default async function GateqPage({ searchParams }: Props) {
   // one still theirs to reopen); the gate tab's read also carries its
   // policy and their mandate in words.
   const ownPolicy =
-    tab === "gate" ? await getOwnGatewayPolicy(session).catch(() => null) : null;
+    tab === "gate"
+      ? await getOwnGatewayPolicy(session).catch(() => null)
+      : null;
   const own =
     tab === "gate" ? ownPolicy : await getOwnGateway(session).catch(() => null);
   const gateway = own?.gateway ?? null;

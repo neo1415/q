@@ -60,9 +60,7 @@ export async function founderFormContext(
     signedIn: true,
     needsCompany: me.needsCompany,
     prefill:
-      me.prefill === null
-        ? null
-        : { ...me.prefill, contactEmail: user.email },
+      me.prefill === null ? null : { ...me.prefill, contactEmail: user.email },
     materials: me.materials.map((document) => ({
       id: document.id,
       name: document.title,

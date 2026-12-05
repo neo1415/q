@@ -316,6 +316,18 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
     ]),
   ),
   "api/http/gateq.ts GET GATEQ_PUBLIC_GATEWAY_PATH": PUBLIC,
+  // Mobile page loaders item 15: the GateQ pages' reads. Their own gateway
+  // and its rules are read where Q offers the mandate (the Gateway page);
+  // the applicant's own form start is the GateQ form's, as its list is.
+  "api/http/gateq-own-reads.ts GET GATEQ_OWN_GATEWAY_PATH": cap(
+    "offer.gateway_mandate",
+  ),
+  "api/http/gateq-own-reads.ts GET GATEQ_OWN_GATEWAY_POLICY_PATH": cap(
+    "offer.gateway_mandate",
+  ),
+  "api/http/gateq-own-reads.ts GET GATEQ_PUBLIC_GATEWAY_ME_PATH": exempt(
+    "the signed-in founder's own GateQ form start (prefill, documents, whether they applied), read on the gateway's page",
+  ),
   // Brand from website: the open gateway's stored logo bytes, anonymous.
   "api/http/gateq.ts GET GATEQ_PUBLIC_GATEWAY_LOGO_PATH": PUBLIC,
   // The same bytes for the gateway's own people while it is paused.

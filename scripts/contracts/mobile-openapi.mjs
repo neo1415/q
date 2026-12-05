@@ -822,6 +822,78 @@ function operations(c) {
         200: ["KybView", "KybViewDtoSchema", "The standing."],
       },
     },
+    // ---- api: the investor's book (mobile loaders item 14) -------------
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "NETWORK_MY_COMMITMENTS_PATH"),
+      operationId: "getMyCommitments",
+      summary:
+        "The investor's own commitments across companies with their per-currency totals (never converted). With include=unrecorded, also the INVESTED companies with no commitment of theirs at all (an amount not known, never a zero); null when their relationships could not be read.",
+      parameters: [
+        {
+          name: "include",
+          in: "query",
+          required: false,
+          description: "unrecorded: add the invested companies with none.",
+          schema: { type: "string", enum: ["unrecorded"] },
+        },
+      ],
+      responses: {
+        200: ["MyCommitments", "MyCommitmentsDtoSchema", "The book."],
+      },
+    },
+    // ---- api: GateQ page reads (mobile loaders item 15) ----------------
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "GATEQ_OWN_GATEWAY_PATH"),
+      operationId: "getOwnGateway",
+      summary:
+        "The caller's investor organisation (from the verified actor) and its gateway: an open one first, else the first (a paused one is still theirs to reopen), else null. 404 when they act for no investor organisation.",
+      responses: {
+        200: ["OwnGateway", "OwnGatewayDtoSchema", "Their gateway."],
+      },
+    },
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "GATEQ_OWN_GATEWAY_POLICY_PATH"),
+      operationId: "getOwnGatewayPolicy",
+      summary:
+        "Their gateway as GET /v1/gateq/own-gateway picks it, its policy (null when none or unreadable) and their ACTIVE mandate written out in plain words for the rules editor (null when none). Nothing is drafted or published.",
+      responses: {
+        200: [
+          "OwnGatewayPolicy",
+          "OwnGatewayPolicyDtoSchema",
+          "The gateway, its policy and the mandate in words.",
+        ],
+      },
+    },
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "GATEQ_PUBLIC_GATEWAY_ME_PATH"),
+      operationId: "getGatewayApplicantMe",
+      summary:
+        "What the signed-in person's GateQ form starts from at this gateway: a founder's company prefill and documents they could share (codes; the client words the type), and their own application here within the server's one-application window. Only the caller's own data; an unknown, unpublished or disabled gateway is the public read's same 404. The contact email is the client's own signed-in email.",
+      parameters: [
+        {
+          name: "publicId",
+          in: "path",
+          required: true,
+          description: "The gateway's public id.",
+          schema: { type: "string" },
+        },
+      ],
+      responses: {
+        200: [
+          "GatewayApplicantMe",
+          "GatewayApplicantMeDtoSchema",
+          "The form's start and whether they applied.",
+        ],
+      },
+    },
   ];
 }
 

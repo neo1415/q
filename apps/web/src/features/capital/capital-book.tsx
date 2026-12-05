@@ -44,9 +44,7 @@ export async function founderLedger(
 export async function investorCommitments(): Promise<MyCommitmentsDto | null> {
   const session = await apiSession();
   if (session === null) return null;
-  return getMyCommitments(session, { include: "unrecorded" }).catch(
-    () => null,
-  );
+  return getMyCommitments(session, { include: "unrecorded" }).catch(() => null);
 }
 
 function groups(items: readonly LedgerCommitmentDto[]) {
