@@ -1,4 +1,10 @@
-import { selfCorrected, takenBack, withoutLeadIn } from "./page-request.js";
+import { ordinalShortcutOf } from "./ordinal-shortcut.js";
+import {
+  selfCorrected,
+  shortcutWords,
+  takenBack,
+  withoutLeadIn,
+} from "./page-request.js";
 
 /**
  * Lane 7 (owner 2026-10-21, binding: "names must NOT be required"): a
@@ -159,4 +165,28 @@ export function contextAskOf(text: string): ContextAsk | null {
     return { pointer: null, owned: false, part };
   }
   return null;
+}
+
+/**
+ * C10 (audit 2026-11-13 item 1, 5 Dec 2026): what the screen may act on
+ * before the turn reader, for latency only -- a closed set, as
+ * `pageShortcutOf` and `tabShortcutOf`: one short sentence
+ * (`shortcutWords`) asking for a part of the subject in context with no
+ * pointing word ("their deck", "the memo"), or the closed-set bare ordinal
+ * ("open the second one", ordinal-shortcut.ts), which the screen counts in
+ * Q's previous answer's cards only. A demonstrative or pronoun ("open that
+ * one", "show me this", "open it", "the other one"), an ordinal with more
+ * words, or anything longer is the reading's (`reference`, `fromShown`):
+ * code never guesses what it points at from the words. Null: read.
+ */
+export function contextShortcutOf(text: string): ContextAsk | null {
+  if (shortcutWords(text) === null) return null;
+  const ask = contextAskOf(text);
+  if (ask === null) return null;
+  if (ask.pointer === null) return ask;
+  return ask.pointer.kind === "ORDINAL" &&
+    ask.part === null &&
+    ordinalShortcutOf(text)?.act === "OPEN"
+    ? ask
+    : null;
 }

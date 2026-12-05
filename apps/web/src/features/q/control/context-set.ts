@@ -202,6 +202,16 @@ function listsShown(): Subject[][] {
   return lists;
 }
 
+/** The cards of Q's newest answer; undefined when it showed none. */
+function previousAnswerCards(): Subject[] | undefined {
+  const previous = [...turns].reverse().find((turn) => turn.kind === "Q");
+  if (previous?.kind !== "Q") return undefined;
+  const items = previous.blocks
+    .filter((block) => block.kind === "ANSWER_CARDS")
+    .flatMap(subjectsOfBlock);
+  return items.length === 0 ? undefined : items;
+}
+
 type MadeDocument = {
   readonly artifactId: string;
   readonly title: string;
@@ -406,9 +416,11 @@ export function resolveContext(
   const onScreen = (subject: Subject) =>
     screen !== null && keyOf(screen) === keyOf(subject);
 
-  // "The second one": the newest list Q showed.
+  // "The second one": the cards of Q's previous answer, and only those
+  // (C10 closed set, q-specialists ordinal-shortcut.ts); a place in any
+  // other list is the reading's.
   if (ask.pointer?.kind === "ORDINAL") {
-    const list = listsShown()[0];
+    const list = previousAnswerCards();
     if (list === undefined) return null;
     const index =
       ask.pointer.position === -1 ? list.length - 1 : ask.pointer.position - 1;

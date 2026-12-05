@@ -4,7 +4,10 @@ import type {
   QNavigationChooseResponse,
   QUiIntent,
 } from "@capital-q/contracts";
-import { contextAskOf } from "@capital-q/q-specialists/context-request";
+import {
+  contextAskOf,
+  contextShortcutOf,
+} from "@capital-q/q-specialists/context-request";
 import {
   asksToGo,
   offeredFirst,
@@ -447,10 +450,12 @@ type Pointed =
  * Q API keeps only what the person may open and asks one capped model
  * call; with no answer in time, the best by code if it is good enough,
  * else a one-tap chooser over the page. Null: not a pointing request, or
- * nothing in context fits (Q's answer reads it).
+ * nothing in context fits (Q's answer reads it). C10 (5 Dec 2026): only the
+ * closed set before the reading (`contextShortcutOf`): "open that one",
+ * "open it" or "the other one" are the reading's.
  */
 async function pointedTarget(text: string): Promise<Pointed | null> {
-  const ask = contextAskOf(text);
+  const ask = contextShortcutOf(text);
   if (ask === null || typeof window === "undefined") return null;
   const decision = resolveContext(ask, window.location.pathname);
   if (decision === null) return null;
@@ -557,11 +562,12 @@ function performPointed(
 }
 
 /**
- * Lane 7: the words point instead of naming ("open their deck", "that
- * one"); the typed line waits for the screen's reading of them, briefly.
+ * Lane 7: the words point instead of naming ("open their deck", "open the
+ * second one"), as the closed set (`contextShortcutOf`); the typed line
+ * waits for the screen's reading of them, briefly.
  */
 export function contextAsked(text: string): boolean {
-  return contextAskOf(text) !== null;
+  return contextShortcutOf(text) !== null;
 }
 
 function announce(timing: FastNavigationTiming): FastNavigationTiming {

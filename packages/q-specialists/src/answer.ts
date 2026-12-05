@@ -203,11 +203,15 @@ import { asksToOperate } from "./conversation-entities.js";
 import { orderCheckLine, type ReferenceLead } from "./list-order.js";
 import { bindReferences, boundCompanyIds } from "./reference-binding.js";
 import { correctsOwnCompany } from "./company/about-company.js";
+import {
+  opensPreviousCard,
+  pageOrdinalShortcut,
+  ordinalRecallShortcut,
+  ordinalShortcutCard,
+} from "./ordinal-shortcut.js";
 import { randomUUID } from "node:crypto";
 import {
-  cardAt,
   cardsOnScreen,
-  asksToGo,
   ANSWERED_IN_PLACE,
   asksToGoExplicitly,
   offeredFirst,
@@ -378,8 +382,6 @@ import {
   labelOf,
   lastShownCardCompanies,
   namedInWords,
-  ordinalRecallFromHistory,
-  ordinalRecallLine,
   ownRecordsInvestorQuestion,
   RANKED_LIST_LANES,
   type ReaderAction,
@@ -2785,13 +2787,13 @@ export function createSpecialistQAnswer(
   } | null => {
     const navigable = manifestOf(capabilities).navigate;
     if (navigable.length === 0) return null;
-    const position = ordinalOf(text);
-    // "Tell me (more) about the second one" is a question: answered with
-    // the record bound, never a move (QA F-41).
-    if (position !== null && !asksToGo(text)) return null;
+    // C10: only the closed set over Q's previous cards moves here
+    // (ordinal-shortcut.ts); any other ordinal is the reading's.
+    const ordinal = ordinalShortcutCard(text, history);
+    const position = ordinal?.act === "OPEN" ? ordinal.position : null;
+    if (position === null && ordinalOf(text) !== null) return null;
     if (position !== null) {
-      const block = cardsOnScreen(history);
-      const card = block === null ? null : cardAt(block, position);
+      const card = ordinal?.card;
       if (card?.subject?.kind !== "COMPANY") return null;
       const blocks: QResultBlock[] = [
         {
@@ -3213,6 +3215,7 @@ export function createSpecialistQAnswer(
     text: string,
     pointed: PointedAt,
     capabilities: readonly QCapability[],
+    history: readonly QConversationMessage[],
   ): {
     readonly said: string;
     readonly blocks: readonly QResultBlock[];
@@ -3220,10 +3223,14 @@ export function createSpecialistQAnswer(
     if (manifestOf(capabilities).navigate.length === 0) return null;
     const { ask, resolved } = pointed;
     if (ask?.kind !== "ORDINAL" || resolved?.kind !== "ONE") return null;
-    // An open request ("open the second one") or a correction of what was
-    // opened ("not that investor, the second one"); "explain the second
-    // one" is a question, answered with the binding as a note instead.
-    if ((ordinalOf(text) === null || !asksToGo(text)) && !ask.correction) {
+    // C10 (ordinal-shortcut.ts): over Q's cards, only the closed-set "open
+    // the second one" on its previous answer's card; a list on their page,
+    // one short sentence. Anything else is the reading's.
+    if (
+      resolved.via === "PAGE"
+        ? !pageOrdinalShortcut(text, ask.correction)
+        : !opensPreviousCard(text, history, resolved.entity.id)
+    ) {
       return null;
     }
     // Q's own company cards: the existing card path talks about the card.
@@ -4003,7 +4010,7 @@ export function createSpecialistQAnswer(
       if (preparedFollowUpOf(latest.content, history) !== null) return null;
       if (codeAnswersWords(latest.content)) return null;
       // "What was the second one?" after Q's list: its name, by code.
-      if (ordinalRecallFromHistory(latest.content, history) !== null) {
+      if (ordinalRecallShortcut(latest.content, history) !== null) {
         return null;
       }
       // K fast lane: the short first read starts as early as the reading,
@@ -5020,12 +5027,12 @@ export function createSpecialistQAnswer(
         "q bound a reference",
       );
     }
-    // "What was the second one?": the name in Q's own list, said by code
-    // with no reading and no model call (never an opened page: defect B).
-    const recalled =
-      pointed === null || sequences.has(conversationId)
-        ? null
-        : ordinalRecallLine(latest.content, pointed.resolved);
+    // "What was the second one?": the name in Q's previous answer, said by
+    // code with no reading or model call (never an opened page: defect B).
+    // A closed set (ordinal-shortcut.ts); anything else is the reading's.
+    const recalled = sequences.has(conversationId)
+      ? null
+      : ordinalRecallShortcut(latest.content, history);
     if (recalled !== null) {
       noteCodeLane(request.runId, "ORDINAL_RECALL");
       logger?.info(
@@ -5055,7 +5062,7 @@ export function createSpecialistQAnswer(
     const openedByReference =
       pointed === null
         ? null
-        : openPointedRecord(latest.content, pointed, capabilities);
+        : openPointedRecord(latest.content, pointed, capabilities, history);
     if (openedByReference !== null) {
       return recordAnswer(
         request,
