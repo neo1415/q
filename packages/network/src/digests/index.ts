@@ -7,6 +7,12 @@ import {
   type ReminderDto,
 } from "@capital-q/contracts";
 
+import {
+  nextStepOf,
+  rowFacts,
+  type CommitmentFact,
+} from "../steps/index.js";
+
 /**
  * Relationship digests (moved from the web's relationship-data.ts,
  * 2026-12-04, so a phone and the web read one composition): what a
@@ -23,7 +29,7 @@ import {
 
 export type RelationshipStepDigest = Omit<
   RelationshipDigestDto,
-  "relationshipId" | "counterpart"
+  "relationshipId" | "counterpart" | "nextStep"
 >;
 
 /**
@@ -146,6 +152,10 @@ export type RelationshipDigestReads = {
   readonly discoveredInvestor: (
     investorOrganisationId: string,
   ) => Promise<DiscoveredInvestorRead>;
+  /** Unread chat by relationship id (for the next step). */
+  readonly unread: () => Promise<ReadonlyMap<string, number>>;
+  /** The commitments waiting on this side, by relationship id. */
+  readonly commitments: () => Promise<Readonly<Record<string, CommitmentFact>>>;
 };
 
 async function counterpartOf(
@@ -198,7 +208,8 @@ export async function readRelationshipDigests(
     .filter((item) => wanted.has(item.relationshipId))
     .slice(0, RELATIONSHIP_DIGESTS_MAX);
   if (page.length === 0) return [];
-  const [briefs, reminders, counterparts] = await Promise.all([
+  const [briefs, reminders, counterparts, unread, commitments] =
+    await Promise.all([
     reads
       .briefs(page.map((item) => item.relationshipId))
       .then(
@@ -211,10 +222,33 @@ export async function readRelationshipDigests(
         counterpartOf(reads, input.side, item).catch(() => null),
       ),
     ),
+    reads.unread().catch(() => new Map<string, number>()),
+    reads
+      .commitments()
+      .catch(() => ({}) as Readonly<Record<string, CommitmentFact>>),
   ]);
-  return page.map((item, at) => ({
-    relationshipId: item.relationshipId,
-    counterpart: counterparts[at] ?? null,
-    ...stepDigest(item, briefs.get(item.relationshipId), reminders, input.now),
-  }));
+  return page.map((item, at) => {
+    const digest = stepDigest(
+      item,
+      briefs.get(item.relationshipId),
+      reminders,
+      input.now,
+    );
+    return {
+      relationshipId: item.relationshipId,
+      counterpart: counterparts[at] ?? null,
+      ...digest,
+      // The row's one next step, decided as the list decides it.
+      nextStep: nextStepOf(
+        item,
+        rowFacts(
+          digest,
+          unread.get(item.relationshipId) ?? 0,
+          commitments[item.relationshipId],
+        ),
+        input.side,
+        input.now,
+      ),
+    };
+  });
 }

@@ -21,6 +21,14 @@
       "types": "./dist/record/index.d.ts",
       "default": "./dist/record/index.js"
     },
+    "./steps": {
+      "types": "./dist/steps/index.d.ts",
+      "default": "./dist/steps/index.js"
+    },
+    "./ranking": {
+      "types": "./dist/ranking/index.d.ts",
+      "default": "./dist/ranking/index.js"
+    },
     "./events": {
       "types": "./dist/events/index.d.ts",
       "default": "./dist/events/index.js"

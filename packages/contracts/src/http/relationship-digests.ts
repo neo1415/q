@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { UuidSchema } from "../common/ids.js";
 import { UtcTimestampSchema } from "../common/time.js";
+import { RelationshipNextStepSchema } from "./relationship-needs-you.js";
 
 /**
  * Relationship digests (mobile 2026-12-04; was the web's
@@ -124,6 +125,11 @@ export const RelationshipDigestDtoSchema = z
       })
       .strict()
       .nullable(),
+    /**
+     * The row's one next step from this side (5 Dec 2026), decided from
+     * these facts, the unread chat and a commitment waiting on this side.
+     */
+    nextStep: RelationshipNextStepSchema,
   })
   .strict();
 export type RelationshipDigestDto = z.infer<typeof RelationshipDigestDtoSchema>;

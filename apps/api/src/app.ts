@@ -130,6 +130,7 @@ import {
 } from "./http/network-interests.js";
 import { registerRelationshipDigestRoutes } from "./http/relationship-digests.js";
 import { registerRelationshipRecordRoutes } from "./http/relationship-record.js";
+import { registerRelationshipNeedsYouRoutes } from "./http/relationship-needs-you.js";
 import { incomingInterestInvestorViews } from "./http/investor-founder-view.js";
 import {
   registerVisibilityRoutes,
@@ -193,6 +194,7 @@ import {
   type OnboardingRoutesDependencies,
 } from "./http/onboarding.js";
 import { createQInterviewClient } from "./q/interview-client.js";
+import { createQFitScores } from "./q/fit-scores-client.js";
 import {
   registerOrganisationRoutes,
   type OrganisationRoutesDependencies,
@@ -1145,6 +1147,7 @@ export function createApp(
       resolver: security.resolver,
       interests: modules.interests,
       connections: modules.connections,
+      fitScores: createQFitScores({ baseUrl: config.public.qApiBaseUrl }),
       outcomes: modules.outcomes,
       diligence: modules.diligence,
       namedPhotos: modules.namedPhotos,
@@ -1181,6 +1184,7 @@ export function createApp(
       authenticator: security.authenticator,
       resolver: security.resolver,
     });
+    registerRelationshipNeedsYouRoutes(app, security);
   }
 
   // Relationship chat (R34): the thread on a connected relationship.

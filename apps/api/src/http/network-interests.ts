@@ -46,6 +46,8 @@ import {
   NETWORK_INVESTOR_PIPELINE_PATH,
   NETWORK_COMPANY_PIPELINE_PATH,
   RelationshipPipelineQuerySchema,
+  RelationshipPipelineRankedQuerySchema,
+  isRankedPipelineSort,
   RelationshipPipelineExportQuerySchema,
   RelationshipPipelineDtoSchema,
   RelationshipPassResponseDtoSchema,
@@ -78,6 +80,11 @@ import type { DiligenceService } from "@capital-q/permissions";
 import type { ActorContext } from "@capital-q/security";
 
 import { photoLookup, type NamedPhotos } from "./named-photos.js";
+import { readRankedPipeline } from "./pipeline-ranked.js";
+import {
+  createQFitScores,
+  type QFitScores,
+} from "../q/fit-scores-client.js";
 
 import {
   getActorContext,
@@ -161,6 +168,8 @@ export type NetworkInterestRoutesDependencies = ActorContextDependencies & {
    * imports. Absent: those routes do not register.
    */
   readonly pipelineProspects?: PipelineImportService["prospects"] | undefined;
+  /** The Q API's scores for the caller (ranked pipeline). Absent: none known. */
+  readonly fitScores?: QFitScores | undefined;
 };
 
 function investorIdOf(request: FastifyRequest): string {
@@ -496,6 +505,23 @@ export function registerNetworkInterestRoutes(
     NETWORK_INVESTOR_PIPELINE_PATH,
     { onRequest: withContext },
     async (request, reply) => {
+      // Mobile loaders (5 Dec 2026): a ranked order is its own reader, over
+      // this same route's plain pages (pipeline-ranked.ts).
+      const ranked = parseContract(
+        RelationshipPipelineRankedQuerySchema,
+        request.query,
+      );
+      if (isRankedPipelineSort(ranked.sort)) {
+        void reply.header("Cache-Control", "no-store");
+        return RelationshipPipelineDtoSchema.parse(
+          await readRankedPipeline(
+            app,
+            request,
+            { ...ranked, sort: ranked.sort },
+            dependencies.fitScores ?? createQFitScores({ baseUrl: undefined }),
+          ),
+        );
+      }
       const query = parseContract(
         RelationshipPipelineQuerySchema,
         request.query,

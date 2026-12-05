@@ -7,17 +7,10 @@ import {
   createProblemDetails,
   DISCOVERY_INVESTOR_PATH,
   DiscoveredInvestorProfileDtoSchema,
-  NETWORK_COMPANY_RELATIONSHIPS_PATH,
-  NETWORK_INVESTOR_RELATIONSHIPS_PATH,
-  NETWORK_RELATIONSHIP_BRIEFS_PATH,
   NETWORK_RELATIONSHIP_DIGESTS_PATH,
   PROBLEM_CONTENT_TYPE,
-  RelationshipBriefListSchema,
   RelationshipDigestListSchema,
   RelationshipDigestQuerySchema,
-  RelationshipListDtoSchema,
-  REMINDERS_PATH,
-  ReminderListSchema,
 } from "@capital-q/contracts";
 import {
   readRelationshipDigests,
@@ -25,6 +18,7 @@ import {
 } from "@capital-q/network/digests";
 
 import { ownReader, replyOwnRefusal, segment } from "./own-reads.js";
+import { relationshipStepReads } from "./relationship-step-reads.js";
 import {
   requireActorContextHook,
   type ActorContextDependencies,
@@ -71,30 +65,7 @@ export function registerRelationshipDigestRoutes(
       const { companyId, ids } = parsed.data;
       const read = ownReader(app, request);
       const reads: RelationshipDigestReads = {
-        ownRelationships: async () =>
-          (
-            await read(
-              companyId === undefined
-                ? NETWORK_INVESTOR_RELATIONSHIPS_PATH
-                : NETWORK_COMPANY_RELATIONSHIPS_PATH.replace(
-                    ":companyId",
-                    segment(companyId),
-                  ),
-              RelationshipListDtoSchema,
-            )
-          ).items,
-        briefs: async (relationshipIds) => {
-          const query = new URLSearchParams({ ids: relationshipIds.join(",") });
-          if (companyId !== undefined) query.set("companyId", companyId);
-          return (
-            await read(
-              `${NETWORK_RELATIONSHIP_BRIEFS_PATH}?${query.toString()}`,
-              RelationshipBriefListSchema,
-            )
-          ).items;
-        },
-        reminders: async () =>
-          (await read(REMINDERS_PATH, ReminderListSchema)).items,
+        ...relationshipStepReads(read, companyId),
         companyPreview: (id) =>
           read(
             `${COMPANIES_PATH}/${segment(id)}${COMPANY_NETWORK_PREVIEW_SEGMENT}`,
