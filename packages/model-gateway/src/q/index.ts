@@ -665,6 +665,7 @@ import {
   type QPublicPicturePort,
 } from "./result-blocks.js";
 import { companyMediaFor, withoutPitchFailureTalk } from "./company-media.js";
+import { isUnsupportedFact } from "./unsupported-facts.js";
 
 // The names a turn's words give, for the conversation core's first words.
 export { companyNameCandidates } from "./named-company-fact.js";
@@ -7060,7 +7061,8 @@ export function createModelGatewayQAnswer(
           id,
           suppliedStandings,
         );
-        if (block === null) return;
+        // Settled set-wide by the message (unsupported-facts.ts), never live.
+        if (block === null || isUnsupportedFact(block.finding)) return;
         liveFindingIds.set(key, id);
         stages.queue = stages.queue.then(() =>
           gate === null

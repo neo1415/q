@@ -280,6 +280,16 @@ export const CHECK_BEFORE_CANT_LINE =
 export const MESSY_WORDS_LINE =
   "THEIR WORDS MAY BE MESSY (typed fast, misheard by speech recognition, fragments, pidgin or mixed languages): answer what they most plausibly mean, using this conversation and their screen; a name that sounds like one in this conversation is that one. Ask one short question only when two readings would lead to different actions and nothing here decides; never ask them to rephrase or repeat. Answer in the language they used.";
 
+/**
+ * Live, production 32a829646: on Discover, with no feed records listed for
+ * the turn and no cards shown yet, Q stated as fact "the current Discover
+ * feed has no companies showing" while it held about twenty. Naming the
+ * page is not reading it; what Q has shown in this conversation is not what
+ * the page holds. Unknown stays unknown.
+ */
+export const SCREEN_CONTENTS_LINE =
+  "Where they are names the page, not what it holds. What is on it is only what ON THEIR SCREEN lists in the facts (a record that could not be read for them is left out), and what you have shown them is only what this conversation's record holds: neither is a reading of their feed, lists or pipeline. Never say a page, feed or list of theirs is empty or shows nothing unless something read this turn says so; when it matters, read it with the tool that lists it.";
+
 export function screenLines(
   screen: QScreenContext | undefined,
   now: Date = new Date(),
@@ -312,6 +322,7 @@ export function screenLines(
     `WHERE THEY ARE NOW (Capital Q, from their screen as they asked): ${
       name === null ? "a Capital Q screen without a name here" : `on ${name}`
     }${shown.length === 0 ? "" : `, showing ${shown.join(" and ")}`}. You know what screen they are on: when they ask where they are or what they are looking at, say it plainly (for example "You're on your profile."); never say you cannot see their screen.`,
+    SCREEN_CONTENTS_LINE,
     ...(shown.length === 0 ? [] : [POINTING_LINE]),
     // Q room R1: the whole page, read back for them, is a fact.
     ...(screen.manifest === undefined

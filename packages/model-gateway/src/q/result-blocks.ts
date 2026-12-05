@@ -1,6 +1,6 @@
 import { answerCardsBlock, type ModelAnswerCardsLike } from "./answer-cards.js";
 import { randomUUID } from "node:crypto";
-
+import { withoutUnsupportedFacts } from "./unsupported-facts.js";
 import { z } from "zod";
 
 import { asksForSummary } from "./artifact-preview.js";
@@ -936,7 +936,7 @@ export function analystResultBlocks(input: {
   // contract must not reach a client, and the answer is still good text
   // without it. E3 (audit E-07): block by block, so one bad block costs
   // only itself, and the drop is reported rather than silent.
-  const parsed = parseQResultBlocks(blocks);
+  const parsed = parseQResultBlocks(withoutUnsupportedFacts(blocks));
   if (parsed.dropped.length > 0) input.onDropped?.(parsed.dropped);
   return parsed.blocks.length === 0 ? undefined : parsed.blocks;
 }
