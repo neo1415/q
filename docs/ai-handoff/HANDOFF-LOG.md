@@ -2441,3 +2441,19 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - PASS "how can I bring a colleague onto Capital Q?": grounded Settings → Team steps plus the offer to prepare it.
   - PASS "add ada@fictional.capitalq.local to my team as an analyst": said Member/Admin only, then one approval card, nothing sent. The card was left unapproved, fictional address.
   - FAIL "put the companies I saved on a map": drew 12+ companies including passed ones (she has 5 saves). Sent to a worker on branch `fix-saved-map`.
+
+## 5 Dec 2026, 21:10 Lagos — integration lead (Claude)
+
+- Released `338648f87`: gate PASS; all four services SUCCESS 19:52 UTC; rollback `b329c0133`; no migration.
+  - The container was replaced during the deploy wait. The promote had already pushed, and Railway completed.
+- What `fix-saved-map` changed:
+  - TURN_READER v103: a map of companies is a question, never NAVIGATE.
+  - `mayDrawCompaniesMap` also draws for a TOOL_REQUEST that carries a map reading.
+  - A model-requested map places only the companies its answer names (`answer-map-read.ts`).
+  - `decided()` now returns the `saved` flag, so Q's saves match /discover/saved.
+  - The turn-read log records map and pipelineSummary.
+- Live (Savanna): "put the companies I saved on a map" placed exactly her 5 saves (Watchly, Portside, Ledgerfold, Brancheon Works, Basketari), and the sentence matches the map.
+- Open, owner decision:
+  - Portside is both saved and passed. Q follows the Saved page, which also lists it.
+  - Either the page should hide passed saves, or Q should exclude them. Not changed.
+- Scratchpad live helpers (public.json, emails.mjs …) were lost with the old container. `scripts/handoff/live/browser/q-turn.mjs` needs only CQ_SEED_ACCOUNT_PASSWORD.
