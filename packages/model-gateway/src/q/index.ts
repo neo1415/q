@@ -14,7 +14,7 @@ import {
   type DiligenceFollowUp,
 } from "@capital-q/q-tools";
 
-import { carriesScreenMove, withoutUnaskedMoves } from "./unasked-moves.js";
+import { createUnmovedRuns, withoutUnaskedMoves } from "./unasked-moves.js";
 import {
   asksForComparison,
   asksForPipelineSummary,
@@ -1446,14 +1446,7 @@ export function createModelGatewayQAnswer(
     }
     return outcome;
   };
-  const unmovedRuns = new Set<string>();
-  const markUnmoved = (runId: string): void => {
-    unmovedRuns.add(runId);
-    if (unmovedRuns.size > 256) {
-      const [oldest] = unmovedRuns;
-      if (oldest !== undefined) unmovedRuns.delete(oldest);
-    }
-  };
+  const unmovedRuns = createUnmovedRuns();
   /**
    * Live re-check 15 Nov 2026 (T7): the conditions a ranked list was
    * answered under, kept with Q's message that showed it (tenant, person,
@@ -1670,7 +1663,7 @@ export function createModelGatewayQAnswer(
       // what was offered would be a guess. Their approval of a change
       // already waiting is theirs, not an offer, and still goes through.
       if (
-        unmovedRuns.has(toolContext.runId) &&
+        unmovedRuns.offerUnrecorded(toolContext.runId) &&
         actingByRun.get(toolContext.runId)?.has(proposal.name) === true &&
         !PENDING_DECISION_TOOLS.has(proposal.name)
       ) {
@@ -1747,19 +1740,13 @@ export function createModelGatewayQAnswer(
             baseTools.execute(proposal, toolContext),
           ),
       );
-      if (
-        unmovedRuns.has(toolContext.runId) &&
-        outcome.result.ok &&
-        carriesScreenMove(outcome.result.data)
-      ) {
+      const unmoved = unmovedRuns.refusal(toolContext.runId, outcome.result);
+      if (unmoved !== null) {
         logger?.info(
           { qRunId: toolContext.runId, tool: proposal.name },
-          "q made no move: the offer taken was not recorded",
+          "q made no move: an unrecorded offer taken, or a set named",
         );
-        return notAsked(
-          proposal.callId,
-          "They said yes to something your last answer offered, but where it would take them was not recorded, so their screen does not move this turn. Answer here, in place, from what you hold; do not say you are opening or taking them anywhere.",
-        );
+        return notAsked(proposal.callId, unmoved);
       }
       runCompanies.note(toolContext.runId, outcome);
       runFits.note(toolContext.runId, outcome);
@@ -5258,7 +5245,7 @@ export function createModelGatewayQAnswer(
        * (early-lead.ts), said the moment the model is asked.
        */
       let leadLines: string | undefined = request.leadLines;
-      if (request.offerTakenUnrecorded === true) markUnmoved(request.runId);
+      unmovedRuns.mark(request);
       // Addendum 14 Nov 2026: a yes to an uncertainty offer carries what it
       // resolves onto its request (slice 5); a turn about a named company
       // or person not theirs says what was checked (slice 0).

@@ -119,7 +119,6 @@ import {
   actionClaims,
   askerSideOf,
   asksForOwnMandate,
-  canOpenFor,
   checkPromises,
   companyMediaAskOf,
   conversationContextOf,
@@ -327,6 +326,7 @@ import {
   DESTINATION_LINES,
   FOUNDER_OWN_PAGES,
   inWorkspace,
+  mayOpenOwn,
   moreThanTheMove,
   NAMES_Q_CARD,
   navigationOf,
@@ -339,6 +339,8 @@ import {
   onlyAMove,
   openedOfferLine,
   readerToolOf,
+  setMoveBlocks,
+  setPlaceOf,
   STAY_HERE_LINE,
   unknownScreenLine,
   VISIBILITY_EXPLANATIONS,
@@ -2297,10 +2299,8 @@ export function createSpecialistQAnswer(
   /**
    * C10 v84 (owner correction 13 Nov 2026): GO moves fast. In the Q
    * Workspace, a turn read GO whose reader tool names one of the person's
-   * own destinations is code's exact command when code may open it: not a
-   * founder asking for an investor's screen, not a founder's own page for
-   * an investor, a page the site map and this run's capabilities let them
-   * open (canOpenFor), and not one of their counterparts named with a page
+   * own destinations is code's exact command when code may open it
+   * (mayOpenOwn) and the words name none of their counterparts with a page
    * word (F5). Null: the page-move decision places the page as before.
    */
   const fastGoes = new Map<string, Promise<QNavigateDestination | null>>();
@@ -2317,20 +2317,10 @@ export function createSpecialistQAnswer(
     if (pinnedOf(request)) return null;
     const tool = readerToolOf(read, words, true);
     if (tool?.kind !== "NAVIGATE" || tool.destination === null) return null;
-    const destination = tool.destination;
-    const side = askerSideOf(request);
-    if (
-      (destination === "COMPANY_VISIBILITY" &&
-        !request.subjects.some((subject) => subject.kind === "COMPANY")) ||
-      (INVESTOR_SCREENS.has(destination) && side === "FOUNDER") ||
-      (FOUNDER_OWN_PAGES.has(destination) && side !== "FOUNDER") ||
-      !canOpenFor(request)(destination)
-    ) {
-      return null;
-    }
+    if (!mayOpenOwn(request, tool.destination)) return null;
     if (ownCounterpartWithin(words, await counterpartsOf(request)) !== null)
       return null;
-    return destination;
+    return tool.destination;
   }
 
   async function actOnTool(
@@ -6987,9 +6977,16 @@ export function createSpecialistQAnswer(
     const continuesByReading =
       read?.replyTo?.kind === "Q_QUESTION" &&
       !asksToGoRead(read, latest.content, inWorkspace(request));
+    // Live 5 Dec 2026 (run 1efbe6dc): a set the reading names: its page goes
+    // with the answer (N1), and no record of it opens (setPlace).
+    const setPlace = setPlaceOf(read);
+    const setMove = setMoveBlocks(request, read);
+    if (setMove !== null && !movesWithQuestion.has(request.runId))
+      queueMoveWithAnswer(request.runId, { blocks: setMove, conversationId });
     if (
       reference !== null &&
       reference.open !== null &&
+      setPlace === null &&
       !continuesByReading &&
       // A3: the record already goes with this turn's answer (opened by
       // name above, with more asked after it): never opened twice.
@@ -8108,6 +8105,7 @@ export function createSpecialistQAnswer(
     const plainRequest: QAnswerRequest = {
       ...request,
       executionClass,
+      ...(setPlace === null ? {} : { setPlace }),
       // Live 17 Nov 2026 (run 0f483277): a question that asks for no action
       // and takes up no offer is answered; no approval card is prepared.
       ...(asksNoActionOf(read) ? { asksNoAction: true } : {}),

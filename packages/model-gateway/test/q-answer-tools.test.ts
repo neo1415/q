@@ -818,6 +818,69 @@ describe("client actions and the screen reach the answer (R20/R21/R33)", () => {
     );
   });
 
+  it("live 5 Dec 2026 (run 1efbe6dc): a set the reading named opens no record from a tool; only code's own set move goes", async () => {
+    const OPEN_PAGE_OFFERED: QOfferedTool = {
+      ...SET_THEME_OFFERED,
+      toolName: "client.page.open",
+      definition: { ...SET_THEME_OFFERED.definition, name: "open_page" },
+    };
+    const WATCHLY = "b7b7b7b7-b7b7-4b7b-8b7b-b7b7b7b7b7b7";
+    const tools = toolPort([OPEN_PAGE_OFFERED], (p) => ({
+      ...succeeded(p, {
+        status: "SCREEN_WILL_DO_IT",
+        clientAction: {
+          kind: "OPEN_RECORD_PAGE",
+          page: "RELATIONSHIP",
+          id: WATCHLY,
+        },
+      }),
+      toolName: "client.page.open",
+      classification: "SIDE_EFFECT",
+    }));
+    const { seam, request, completed, alpha } = build({
+      said: "show me the companies I saved",
+      script: [
+        {
+          kind: "TOOL_CALLS",
+          calls: [
+            {
+              callId: "t1",
+              name: "open_page",
+              arguments: { page: "RELATIONSHIP", name: "Watchly" },
+            },
+          ],
+        },
+        {
+          kind: "TEXT",
+          text: JSON.stringify(
+            analystResult(
+              "Your saved companies are Watchly, Brancheon Works and Basketari.",
+            ),
+          ),
+        },
+      ],
+      tools,
+    });
+    const saved = {
+      kind: "UI_INTENT" as const,
+      intent: { kind: "NAVIGATE" as const, destination: "SAVED" as const },
+    };
+    expect(
+      (
+        await seam.answer({
+          ...request,
+          setPlace: "SAVED",
+          leadBlocks: [saved],
+        })
+      ).kind,
+    ).toBe("ANSWERED");
+    const last = completed.at(-1) as { message: { blocks?: unknown[] } };
+    expect(last.message.blocks ?? []).toEqual([saved]);
+    expect(JSON.stringify(alpha.calls.at(-1))).toContain(
+      "not one record: no record or page opens from a tool this turn",
+    );
+  });
+
   it("an empty closing answer after a screen action still delivers the action (founder live 2026-09-30)", async () => {
     const tools = toolPort([SET_THEME_OFFERED], (p) => ({
       ...succeeded(p, {
