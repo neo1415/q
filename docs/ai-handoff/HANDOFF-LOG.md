@@ -2423,3 +2423,12 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Seen, open: in that answer the text said Watchly is "saved, with no interest or relationship yet", while the finding and page say "in diligence". Q contradicted its own record; investigate the own-record line.
 - Open: `apps/web/app/(app)/discover/page.tsx:194` turns a failed feed load into total 0 (unknown → zero).
 - Next: C10 audit items 7–16; item 5 live check with an attached document.
+
+## 5 Dec 2026, 17:55 Lagos — integration lead (Claude)
+
+- Released `094fd8878` (all four services SUCCESS 16:45 UTC; rollback `9162323ad`; no migration). Three gate attempts failed first, none on code: prettier on the matrix table (my doc edit), ENOSPC in the web build (freed ~15 GB: merged workers' worktrees, `.turbo`, `apps/web/.next`, `/tmp/node-compile-cache`), and the stale mobile OpenAPI snapshot (manifest section `total` now optional).
+  - `fix-own-record-line`: own-standing lines word every v2 relationship state (IN_DILIGENCE etc.); a failed relationship read is `relationshipsRead: UNAVAILABLE` → "unknown", never "none". Discover: an unread slate is `total: null` with a "couldn't load / Try again" state; Q's manifest says unknown, not zero.
+  - `c10-platform-lookup`: TURN_READER v100 `capitalQ` and `factAspect` (audit items 7, 8). Live eval prepared, not run.
+- Live (Savanna, typed): "is anyone else looking at Watchly?" withheld others and now says her relationship is in diligence (was "no relationship"); "where is Ledgerfold based?" on Watchly's page answered Ledgerfold (Lagos).
+- Open: "how do I invite a colleague to Capital Q?" got "I can't invite a colleague from the tools available": Q has no product how-to for team invitations.
+- Next: audit items 9–16; the invitation how-to gap; item 5 live check with an attached document.
