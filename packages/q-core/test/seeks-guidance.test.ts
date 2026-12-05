@@ -9,7 +9,7 @@ import {
   TURN_READER_V96,
   TURN_SKIM_V12,
   TURN_SKIM_V13,
-  TurnReaderV99ResultSchema,
+  TurnReaderV100ResultSchema,
   TurnSkimV13ResultSchema,
   V13_SEEKS_GUIDANCE,
   V92_RULES_END_BEFORE,
@@ -27,7 +27,7 @@ describe("seeksGuidance (TURN_SKIM v13, TURN_READER v96)", () => {
 
   it("are active, add one rule each, with v12 and v95 deprecated", () => {
     expect(registry.getActive("TURN_SKIM").definition.version).toBe(13);
-    expect(registry.getActive("TURN_READER").definition.version).toBe(99);
+    expect(registry.getActive("TURN_READER").definition.version).toBe(100);
     expect(registry.get("TURN_SKIM", 12)?.definition.status).toBe("DEPRECATED");
     expect(registry.get("TURN_READER", 95)?.definition.status).toBe(
       "DEPRECATED",
@@ -57,7 +57,7 @@ describe("seeksGuidance (TURN_SKIM v13, TURN_READER v96)", () => {
         seeksGuidance: "yes",
       }).seeksGuidance,
     ).toBe(false);
-    const field = TurnReaderV99ResultSchema.shape.seeksGuidance;
+    const field = TurnReaderV100ResultSchema.shape.seeksGuidance;
     expect(field.parse(true)).toBe(true);
     expect(field.parse(undefined)).toBe(false);
     expect(field.parse("yes")).toBe(false);
