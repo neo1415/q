@@ -2432,3 +2432,12 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Live (Savanna, typed): "is anyone else looking at Watchly?" withheld others and now says her relationship is in diligence (was "no relationship"); "where is Ledgerfold based?" on Watchly's page answered Ledgerfold (Lagos).
 - Open: "how do I invite a colleague to Capital Q?" got "I can't invite a colleague from the tools available": Q has no product how-to for team invitations.
 - Next: audit items 9–16; the invitation how-to gap; item 5 live check with an attached document.
+
+## 5 Dec 2026, 20:00 Lagos — integration lead (Claude)
+
+- Released `b329c0133` (gate PASS first try; all four services SUCCESS 18:50 UTC; rollback `094fd8878`; no migration): TURN_READER v101 `map`/`pipelineSummary` (audit items 11, 12) and v102 `productHelp` (team invitations by reading; the first pass's pre-reader English word lane was rejected and replaced).
+- Live (Savanna, typed):
+  - PASS "how did my pipeline move this week?": 15 relationships by stage, none moved, 2 waiting on her reply.
+  - PASS "how can I bring a colleague onto Capital Q?": grounded Settings → Team steps plus the offer to prepare it.
+  - PASS "add ada@fictional.capitalq.local to my team as an analyst": said Member/Admin only, then one approval card, nothing sent. The card was left unapproved, fictional address.
+  - FAIL "put the companies I saved on a map": drew 12+ companies including passed ones (she has 5 saves). Sent to a worker on branch `fix-saved-map`.
