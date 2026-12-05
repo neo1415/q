@@ -210,12 +210,12 @@ import {
   asksToGo,
   ANSWERED_IN_PLACE,
   asksToGoExplicitly,
-  offerReplyOf,
   offeredFirst,
   ordinalOf,
   pageShortcutOf,
   wordsNamePage,
 } from "./page-request.js";
+import { teamInviteAnswer } from "./team-invite-help.js";
 import {
   pagesForTab,
   resolveNamedRecord,
@@ -336,12 +336,12 @@ import {
   notTheirSideMove,
   OFFER_NOT_AVAILABLE_LINE,
   OFFER_WORDS,
+  offerReplyAnswer,
   onlyAMove,
   openedOfferLine,
   readerToolOf,
   setMoveBlocks,
   setPlaceOf,
-  STAY_HERE_LINE,
   unknownScreenLine,
   VISIBILITY_EXPLANATIONS,
   whichRecordLine,
@@ -2767,34 +2767,6 @@ export function createSpecialistQAnswer(
           openLabel: words.openLabel,
         },
       ],
-    };
-  };
-
-  /**
-   * N1: their reply to Q's last offer to open a page. "Yes, open it" makes
-   * the offered move (the same registered intent, through the same follow
-   * path as any move); "stay here" keeps them where they are. Anything
-   * else is not a reply to the offer and goes the normal way. Never an
-   * approval: the offer is navigation, which is harmless and reversible.
-   */
-  const offerReplyAnswer = (
-    history: readonly QConversationMessage[],
-    text: string,
-  ): {
-    readonly said: string;
-    readonly blocks: readonly QResultBlock[];
-    readonly log: "OPEN" | "STAY";
-  } | null => {
-    const offer = navigationOfferOf(history);
-    if (offer === null) return null;
-    const reply = offerReplyOf(text);
-    if (reply === null) return null;
-    if (reply === "STAY")
-      return { said: STAY_HERE_LINE, blocks: [], log: reply };
-    return {
-      said: openedOfferLine(offer),
-      blocks: [{ kind: "UI_INTENT", intent: offer.intent }],
-      log: reply,
     };
   };
 
@@ -5230,6 +5202,14 @@ export function createSpecialistQAnswer(
         yieldsToMove: byName.log === "PART_UNAVAILABLE",
       });
     }
+    // Live 2026-12-05: inviting a colleague, from the product's own fact.
+    const invite = continuesQ
+      ? null
+      : await teamInviteAnswer(request, latest.content, dependencies, logger);
+    if (invite?.kind === "SAY")
+      return recordAnswer(request, conversationId, invite.said, invite.blocks);
+    if (invite?.kind === "RAN")
+      return saidByAction(request, conversationId, invite.action, invite.said);
     const paged =
       continuesQ || movesWithQuestion.has(request.runId)
         ? null

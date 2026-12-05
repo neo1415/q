@@ -46,6 +46,7 @@ import {
 } from "../define.js";
 import type { AppActionPorts } from "../ports.js";
 import type { OwnReadItem } from "../reads.js";
+import { notAnInviterLine } from "./team-guide.js";
 
 /**
  * G1/G2 (ADR 0040): the team actions, each declared once, so its route and
@@ -222,6 +223,14 @@ const INVITE = defineAppAction<
         "Invite tunde@korahealth.example to my company as an admin.",
         "Add my colleague nina@northbound.example to the team.",
       ],
+    },
+    // A member who may not invite is told who can, never shown a card the
+    // team service would refuse at approval (live 2026-12-05).
+    refuse: async (_input, ports, context) => {
+      const current = await team(ports).team(context.actor);
+      return !current.ok || current.value.you.can.invite
+        ? null
+        : notAnInviterLine(current.value);
     },
     toCanonical: (tool, context) => {
       if (context.actor.organisationId === undefined) {

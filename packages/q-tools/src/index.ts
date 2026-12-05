@@ -670,6 +670,14 @@ export {
   type AppApprovalPort,
   type AppToolOutput,
 } from "./tools/app-actions.js";
+// Live 2026-12-05: how a colleague is invited, as the product's own fact.
+export {
+  TEAM_INVITATION_GUIDE,
+  invitationSteps,
+  invitersWords,
+  mayInvite,
+  type TeamInvitationGuide,
+} from "@capital-q/app-actions";
 // Action parity (2026-10-02): Settings switches, by asking.
 export {
   createOwnSettingsTools,

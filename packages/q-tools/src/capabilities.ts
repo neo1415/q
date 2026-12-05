@@ -437,7 +437,7 @@ const OFFERS: readonly QCapability[] = [
   offer(
     "team_manage",
     "SETTINGS",
-    "Resend or cancel an invitation, remove a teammate, leave their company or firm, make someone an owner or answer that request, or let in someone who asked to join (Settings → Team)",
+    "Invite a colleague (owners and admins: work email, Member or Admin, Send invitation); resend or cancel an invitation, remove a teammate, leave, make someone an owner or answer that, or let in who asked to join (Settings → Team)",
     "SETTINGS",
     "Who works for a company or firm, and who owns it, is decided by its people themselves on the Team page; Q never removes, hands over or lets anyone in on its own reading.",
   ),

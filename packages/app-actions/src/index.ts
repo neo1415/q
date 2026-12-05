@@ -137,6 +137,14 @@ export {
   type TeamPort,
 } from "./actions/team.js";
 export {
+  TEAM_INVITATION_GUIDE,
+  invitationSteps,
+  invitersWords,
+  mayInvite,
+  notAnInviterLine,
+  type TeamInvitationGuide,
+} from "./actions/team-guide.js";
+export {
   NEEDS_YOU_READ_LIMIT,
   createNeedsYouCurrency,
   needsYouChecks,
