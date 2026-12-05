@@ -30,6 +30,11 @@ export type CompanyFactAsk = {
   readonly aspect: CompanyFactAspect;
   /** The company as named, trimmed. */
   readonly name: string;
+  /**
+   * The record the reading bound the words to (subject-reading.ts): the
+   * exact match must be this one, or nothing is answered by code.
+   */
+  readonly companyId?: string | undefined;
 };
 
 const NAME = "([\\p{L}\\p{N}][\\p{L}\\p{N}&.' -]{0,48}?[\\p{L}\\p{N}])";
@@ -80,7 +85,11 @@ const JOINED =
 /** "what does my mandate do", "what does their CEO do": not a company. */
 const OWNED = /^(?:my|our|your|their|his|her|its)\b/iu;
 
-/** The fact asked about and the company named; null when not exactly that. */
+/**
+ * The fact asked about and the company named; null when not exactly that.
+ * Audit 2026-11-13 item 8: the no-reading fallback only. A read turn is
+ * decided by its reading (subject-reading.ts `companyFactAskOfReading`).
+ */
 export function companyFactAskOf(text: string): CompanyFactAsk | null {
   const said = text
     .trim()
@@ -295,6 +304,7 @@ export async function runNamedCompanyFact(input: {
   if (exact.size !== 1) return null;
   const [companyId] = [...exact];
   if (companyId === undefined) return null;
+  if (ask.companyId !== undefined && ask.companyId !== companyId) return null;
   const profile = profileOf(
     await execute(GET_TOOL, { companyId }, "q-named-company-fact-get"),
   );
@@ -940,6 +950,7 @@ export async function readVisibleCompanyById(input: {
  * company and no comparison words; a different named target keeps the
  * search-and-read rule. A name typed in lower case is not seen here.
  */
+// Audit 2026-11-13 item 7: no-reading fallback only (subject-reading.ts).
 export function namesOnlyCompany(
   text: string,
   selected: string | null,
@@ -984,6 +995,8 @@ const PLATFORM_USE =
  * keep the platform reading. This decides only whether to look the
  * company up: admission is still get_company's, through the same plan.
  */
+// Audit 2026-11-13 item 7: no-reading fallback only; a read turn is
+// decided by TURN_READER v100 `capitalQ` (subject-reading.ts).
 export function capitalQAsCompanyAsked(input: {
   readonly text: string;
   readonly investorSide: boolean;

@@ -134,7 +134,12 @@ const NOT_PLACES = new Set([
   "Them",
 ]);
 
-/** A profile explanation is not a request for a candidate list. */
+/**
+ * A profile explanation is not a request for a candidate list. Audit
+ * 2026-11-13 item 7: where a reading exists the on-screen subject is the
+ * reading's (subject-reading.ts); these words are its no-reading fallback,
+ * and a narrowing veto on the warmed sweep.
+ */
 export function isSingleCompanyQuestion(text: string): boolean {
   return (
     /\b(?:this|that|the selected|the current|the on-screen)\s+(?:company|startup|business)\b/iu.test(

@@ -390,6 +390,23 @@ export type QAnswerRequest = QOrchestrationSubjectContext & {
    */
   readonly documentAsk?: "SUMMARY" | "CRITIQUE" | "QUESTION" | undefined;
   /**
+   * TURN_READER v100 (audit 2026-11-13 item 7): the turn is about Capital Q
+   * itself, read by meaning -- the product they use (PLATFORM) or Capital Q
+   * as a company to assess (COMPANY). Decides whether Capital Q's company
+   * record is looked up, and that a platform question is about no company
+   * on screen. Absent: not stated (the words are then the fallback only
+   * when the turn was not read at all). Grants nothing.
+   */
+  readonly capitalQAsked?: "PLATFORM" | "COMPANY" | undefined;
+  /**
+   * TURN_READER v100 (audit 2026-11-13 item 8): the one basic fact about a
+   * company the turn asks for, read by meaning. With answerKind LOOKUP and
+   * the company as namedOther or a bound reference, code answers it from the
+   * declared profile; OTHER goes to the full path. Grants nothing.
+   */
+  readonly companyFactAspect?:
+    "STAGE" | "HEADQUARTERS" | "FOUNDED" | "WHAT" | "OTHER" | undefined;
+  /**
    * TURN_READER v94 (live 18 Nov 2026, run cce59657): the reader read the
    * turn as asking whether the person is in contact or has a relationship
    * with particular companies -- named, shown or referred to. The answer
