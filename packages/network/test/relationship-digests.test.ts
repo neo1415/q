@@ -179,6 +179,8 @@ function reads(
       ]),
     briefs: vi.fn(() => Promise.resolve([brief()])),
     reminders: () => Promise.resolve([]),
+    unread: () => Promise.resolve(new Map()),
+    commitments: () => Promise.resolve({}),
     companyPreview: () =>
       Promise.resolve({
         shortDescription: "Inference chips",
@@ -241,6 +243,8 @@ describe("readRelationshipDigests", () => {
         briefs: () => Promise.reject(new Error("down")),
         reminders: () => Promise.reject(new Error("down")),
         companyPreview: () => Promise.reject(new Error("not visible")),
+        unread: () => Promise.reject(new Error("down")),
+        commitments: () => Promise.reject(new Error("down")),
       }),
       { side: "INVESTOR", relationshipIds: [REL_A], now: NOW },
     );
@@ -254,7 +258,31 @@ describe("readRelationshipDigests", () => {
         diligence: null,
         nextReminder: null,
         followUpDue: false,
+        nextStep: { kind: "NONE", urgent: false },
       },
+    ]);
+  });
+
+  it("decides each row's next step as the list does: money, then unread", async () => {
+    const items = await readRelationshipDigests(
+      reads({
+        unread: () => Promise.resolve(new Map([[REL_A, 2]])),
+        commitments: () =>
+          Promise.resolve({
+            [REL_B]: { next: "MARK_SENT", amount: "1000", currencyCode: "USD" },
+          }),
+      }),
+      { side: "INVESTOR", relationshipIds: [REL_A, REL_B], now: NOW },
+    );
+    expect(items.map((item) => item.nextStep)).toEqual([
+      {
+        kind: "COMMITMENT",
+        urgent: true,
+        next: "MARK_SENT",
+        amount: "1000",
+        currencyCode: "USD",
+      },
+      { kind: "REPLY", urgent: true, unread: 2 },
     ]);
   });
 

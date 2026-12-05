@@ -80,6 +80,7 @@ import type { DiligenceService } from "@capital-q/permissions";
 import type { ActorContext } from "@capital-q/security";
 
 import { photoLookup, type NamedPhotos } from "./named-photos.js";
+import { replyOwnRefusal } from "./own-reads.js";
 import { readRankedPipeline } from "./pipeline-ranked.js";
 import {
   createQFitScores,
@@ -513,14 +514,20 @@ export function registerNetworkInterestRoutes(
       );
       if (isRankedPipelineSort(ranked.sort)) {
         void reply.header("Cache-Control", "no-store");
-        return RelationshipPipelineDtoSchema.parse(
-          await readRankedPipeline(
-            app,
-            request,
-            { ...ranked, sort: ranked.sort },
-            dependencies.fitScores ?? createQFitScores({ baseUrl: undefined }),
-          ),
-        );
+        try {
+          return RelationshipPipelineDtoSchema.parse(
+            await readRankedPipeline(
+              app,
+              request,
+              { ...ranked, sort: ranked.sort },
+              dependencies.fitScores ??
+                createQFitScores({ baseUrl: undefined }),
+            ),
+          );
+        } catch (error: unknown) {
+          // A page refused as the caller is answered as that read gave it.
+          return replyOwnRefusal(reply, error);
+        }
       }
       const query = parseContract(
         RelationshipPipelineQuerySchema,
