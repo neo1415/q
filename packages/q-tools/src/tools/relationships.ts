@@ -1308,9 +1308,18 @@ function createListMyRelationshipsTool(
             : await feed
                 .decisions(context.actor, MY_DECISIONS_MAX * 2)
                 .catch(() => []);
+        // Live 2026-12-05: their saves are their Saved section, by the
+        // same flag /v1/discovery/saved reads, so Q and the page agree.
+        const inSection = (
+          entry: (typeof decisions)[number],
+          decision: "SAVED" | "PASSED",
+        ): boolean =>
+          decision === "SAVED"
+            ? (entry.saved ?? entry.decision === "SAVED")
+            : entry.decision === "PASSED";
         const pick = (decision: "SAVED" | "PASSED") =>
           decisions
-            .filter((entry) => entry.decision === decision)
+            .filter((entry) => inSection(entry, decision))
             .slice(0, MY_DECISIONS_MAX)
             .map((entry) => ({
               companyId: entry.companyId,

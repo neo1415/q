@@ -86,6 +86,7 @@ export function createInvestorFeedPort(dependencies: {
             stageCode: card.currentStageCode,
             headquartersCountry: card.headquartersCountry,
             decision: entry.decision,
+            saved: entry.saved,
           },
         ];
       });

@@ -336,6 +336,25 @@ const investorFeed: InvestorFeedPort = {
               stageCode: "seed",
               headquartersCountry: "GB",
               decision: "SAVED" as const,
+              saved: true,
+            },
+            // Live 2026-12-05: saved, then passed. Still in their Saved
+            // section (/v1/discovery/saved reads the saved flag).
+            {
+              companyId: "33333333-0000-4000-8000-0000000000a1",
+              name: "Saved Then Passed",
+              stageCode: "seed",
+              headquartersCountry: "GB",
+              decision: "PASSED" as const,
+              saved: true,
+            },
+            {
+              companyId: "33333333-0000-4000-8000-0000000000a2",
+              name: "Passed Only",
+              stageCode: "seed",
+              headquartersCountry: "GB",
+              decision: "PASSED" as const,
+              saved: false,
             },
           ]
         : [],
@@ -464,7 +483,16 @@ describe("R35: the relationship and capital part of the product is Q's to read",
       { state: "CONNECTED", at: at(14) },
     ]);
     // A save is theirs to know, and is not an interest.
-    expect(listed.saved.map((s) => s.name)).toEqual(["Saved Co"]);
+    // Live 2026-12-05: their saves are their Saved section -- a later pass
+    // leaves a save there, and a company only passed on is never a save.
+    expect(listed.saved.map((s) => s.name)).toEqual([
+      "Saved Co",
+      "Saved Then Passed",
+    ]);
+    expect((listed.passed as { name: string }[]).map((p) => p.name)).toEqual([
+      "Saved Then Passed",
+      "Passed Only",
+    ]);
   });
 
   it("(b) 'compare the companies I'm interested in': the set comes from their records, and only what they may see is compared", async () => {
@@ -960,7 +988,10 @@ describe("a relationship list that was not read is unknown, never none (live 202
         yourSide: "INVESTOR",
         relationshipsRead: "UNAVAILABLE",
         relationships: [],
-        saved: [{ companyId: SAVED_CO }],
+        saved: [
+          { companyId: SAVED_CO },
+          { companyId: "33333333-0000-4000-8000-0000000000a1" },
+        ],
       },
     });
   });

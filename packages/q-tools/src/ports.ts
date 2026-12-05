@@ -128,9 +128,8 @@ export type InvestorFeedCompany = {
 };
 
 /**
- * A Save or Pass the investor recorded, by company identity. Two companies
- * may share a name; the id is what the decision was about, and the stage
- * and country are what tell them apart when Q has to say which.
+ * A Save or Pass, by company id (namesakes: stage, country). `saved`: in the
+ * Saved section /v1/discovery/saved reads, even when later PASSED.
  */
 export type InvestorFeedDecision = {
   readonly companyId: string;
@@ -138,6 +137,7 @@ export type InvestorFeedDecision = {
   readonly stageCode: string | null;
   readonly headquartersCountry: string | null;
   readonly decision: "SAVED" | "PASSED";
+  readonly saved?: boolean | undefined;
 };
 
 /**
