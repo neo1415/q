@@ -1210,3 +1210,15 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - fit/top: 200 `READY`; 401 without a token;
     - pages load at 200: `/home` (renders the greeting and starters), `/welcome` (goes to `/home`), `/discover`, `/discover/saved`, `/discover/passed`, `/discover/saved/compare` and `/relationships`.
   - **Not exercised live:** a real sign-up-name copy (no account with an empty name).
+- **0be8d0986 deployed 23:56 UTC on 4 Dec** (gate PASS 23:56:21Z, first run; rollback point `82d242d23`; no migrations).
+  - **Shipped (page loaders P1 item 2, P2 items 6–7):**
+    - `GET /v1/companies/:companyId/profile/viewer` (viewer, interest, relationship, connected, met, questions route, diligence, meetings, sector labels, arrival) and `GET /v1/companies/:companyId/founders` (two batched reads, was one read per founder);
+    - `GET /v1/network/companies/:companyId/relationship/record` (investor side) and `GET /v1/network/investors/:investorOrganisationId/relationship/record?companyId=` (company side);
+    - q-api `GET /v1/q/work?counterpartId=`.
+  - **Live, using Savanna and the fictional Wardora founder (nothing written):**
+    - viewer: Savanna on Wardora 200 `INVESTOR`, `NOT_CONNECTED`; the founder 200 `OWNER`; unknown company 404; no token 401;
+    - founders: 200, one founder;
+    - investor-side record: Savanna 200 (Wardora GmbH); the founder 404;
+    - company-side record: the founder on Savanna 200; Savanna asking about another investor for Wardora 404; without `companyId` 422;
+    - work counterpart: 200; a malformed id 422;
+    - pages at 200 in the browser: `/company/:id`, `/relationships/company/:id` (+ messages, deal) as Savanna; `/relationships/investor/:id` as the founder (calls and diligence redirect to the record because the two are not matched, as designed).

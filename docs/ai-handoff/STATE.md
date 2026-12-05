@@ -1,13 +1,19 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 4 December 2026, 22:55 UTC (integration lead, Claude)
+## CURRENT — 5 December 2026, 00:10 UTC (integration lead, Claude)
+
+- Production = `0be8d0986` (23:56 UTC on 4 Dec); rollback point `82d242d23`. Hosted migrations 322, none pending.
+- Page loaders: P1 items 1–5 and P2 items 6–7 are live. The company page viewer block, the founders list, both sides of a relationship record and the work counterpart filter now come from the APIs.
+- Next: P2 items 8–13 (`/relationships` sort and needs-you, connection requests, `/profile`, the verification nudge, explore search, the `join/[token]` invitation).
+
+## PREVIOUS — 4 December 2026, 22:55 UTC (integration lead, Claude)
 
 - Production = `82d242d23` (22:40 UTC); rollback point `439d1499f`. Hosted migrations 322, none pending.
 - Page-loader audit done (`audits/2026-12-04-web-logic-to-api.md`, 16 LOGIC items). P1 items 1, 3, 4 and 5 are live: Home, Welcome, a founder's investor reads and the shortlists.
 - Gate fix: the app build and typecheck run with `--force`. Under `--only`, turbo replayed stale app builds when only packages changed.
 - Next: P1 item 2 (company page viewer block), then the P2 relationship records.
 
-## PREVIOUS — 4 December 2026, 20:40 UTC (integration lead, Claude)
+## EARLIER — 4 December 2026, 20:40 UTC (integration lead, Claude)
 
 - Production = `439d1499f` (20:27 UTC); rollback point `669e1b979`. Hosted migrations 322, none pending.
 - All 14 web LOGIC items from the audit are now behind the APIs. Also added: FCM/APNs senders (off until their credentials are set), the voice relay fixes, and GateQ not-found now answering 404 instead of 500. Live checks are in BASELINE-LEDGER.

@@ -2362,3 +2362,9 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Page-loader audit merged. Released `82d242d23`: Home, Welcome, a founder's investor reads and the shortlists now come from the APIs. Live-checked with no writes; the evidence is in BASELINE-LEDGER.
 - Fixed in the gate: `turbo run build --only` replayed stale app builds when only packages changed, so the app build and typecheck now run with `--force`. Moved Discover's filter helpers out of `discovery.ts` so pages stay within the bundle budget.
 - Next: P1 item 2 (company page), then the P2 relationship records.
+
+## 5 Dec 2026, 01:10 Lagos — integration lead (Claude)
+
+- Released `0be8d0986`: the company page's viewer block and founders list (worker E), and both sides of the relationship record plus q-api's work counterpart filter (worker F). Gate PASS first time; deployed and live-checked with Savanna and the fictional Wardora founder, with nothing written. The evidence is in BASELINE-LEDGER.
+- Note: shells carrying `--use-openssl-ca` in `NODE_OPTIONS` break `next build` workers (`ERR_WORKER_INVALID_EXEC_ARGV`); the gate is unaffected.
+- Next: page-loader P2 items 8–13.
