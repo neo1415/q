@@ -33,9 +33,11 @@ const fit = (extra: Record<string, unknown>) => ({
 describe("TURN_READER v98 (audit item 3)", () => {
   const registry = createDefaultPromptRegistry();
 
-  it("is active, v97 deprecated and kept, v97's words plus one paragraph", () => {
-    const active = registry.getActive("TURN_READER").definition;
+  it("was active (v99 now), v97 deprecated and kept, v97's words plus one paragraph", () => {
+    const active = registry.get("TURN_READER", 98)?.definition;
+    if (active === undefined) throw new Error("TURN_READER v98 is kept");
     expect(active.version).toBe(98);
+    expect(active.status).toBe("DEPRECATED");
     expect(registry.get("TURN_READER", 97)?.definition.status).toBe(
       "DEPRECATED",
     );
@@ -68,6 +70,8 @@ describe("TURN_READER v98 (audit item 3)", () => {
     // anything of the person.
     const rendered = renderPrompt(registry, {
       task: "TURN_READER",
+      // v99 is active; this pins v98's own layout.
+      taskVersion: 98,
       charter: "Q_SYSTEM",
       operatingMode: "ASSESSMENT",
       communicationProfile: DEFAULT_COMMUNICATION_PROFILE,

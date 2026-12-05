@@ -9,7 +9,7 @@ import {
   TurnReaderV76VariablesSchema,
   V75_INVESTMENT_MEMO,
   V76_CONVERSATION_STATE,
-  TurnReaderV98ResultSchema,
+  TurnReaderV99ResultSchema,
 } from "../src/index.js";
 
 /**
@@ -22,9 +22,9 @@ describe("TURN_READER v76", () => {
   it("is the active reader: v75 kept whole plus one CONVERSATION STATE rule and the state before RECENT TURNS", () => {
     const active =
       createDefaultPromptRegistry().getActive("TURN_READER").definition;
-    expect(active.version).toBe(98);
+    expect(active.version).toBe(99);
     expect(active.output.kind === "STRUCTURED" && active.output.schema).toBe(
-      TurnReaderV98ResultSchema,
+      TurnReaderV99ResultSchema,
     );
     expect(
       TURN_READER_V76.template
@@ -87,7 +87,7 @@ describe("TURN_READER v76", () => {
       },
     });
     const text = rendered.messages.map((m) => m.content).join("\n");
-    expect(rendered.bundle.task).toMatch(/\/v98$/u);
+    expect(rendered.bundle.task).toMatch(/\/v99$/u);
     const state = text.indexOf("Ngozi Eze");
     expect(state).toBeGreaterThan(0);
     expect(state).toBeLessThan(text.indexOf("Who is Silo Credit's CFO?"));
