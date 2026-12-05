@@ -213,6 +213,7 @@ import { TURN_READER_V101 } from "./tasks/turn-reader.v101.js";
 import { TURN_READER_V102 } from "./tasks/turn-reader.v102.js";
 import { TURN_READER_V103 } from "./tasks/turn-reader.v103.js";
 import { TURN_READER_V104 } from "./tasks/turn-reader.v104.js";
+import { TURN_READER_V105 } from "./tasks/turn-reader.v105.js";
 import { MEMORY_EXTRACTOR_V1 } from "./tasks/memory-extractor.v1.js";
 import { MEMORY_EXTRACTOR_V2 } from "./tasks/memory-extractor.v2.js";
 import { MEETING_NOTES_V1 } from "./tasks/meeting-notes.v1.js";
@@ -871,7 +872,8 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition<unknown, unknown>[] =
     { ...TURN_READER_V101, status: "DEPRECATED" },
     { ...TURN_READER_V102, status: "DEPRECATED" },
     { ...TURN_READER_V103, status: "DEPRECATED" },
-    TURN_READER_V104,
+    { ...TURN_READER_V104, status: "DEPRECATED" },
+    TURN_READER_V105,
     MEMORY_EXTRACTOR_V1,
     { ...MEMORY_EXTRACTOR_V2, status: "DEPRECATED" },
     // Decision 97: extraction lists with no count ceiling.

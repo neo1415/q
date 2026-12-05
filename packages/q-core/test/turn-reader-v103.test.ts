@@ -26,7 +26,7 @@ describe("TURN_READER v103 (live 2026-12-05: a map of their saves)", () => {
   const registry = createDefaultPromptRegistry();
 
   it("was active (v104 now), v102 deprecated and kept, v102's words plus one sentence, v102's schema", () => {
-    expect(registry.getActive("TURN_READER").definition.version).toBe(104);
+    expect(registry.getActive("TURN_READER").definition.version).toBe(105);
     const active = registry.get("TURN_READER", 103)?.definition;
     if (active === undefined) throw new Error("TURN_READER v103 is kept");
     expect(active.status).toBe("DEPRECATED");
@@ -74,7 +74,7 @@ describe("TURN_READER v103 (live 2026-12-05: a map of their saves)", () => {
         actionGroups: "Records: open_page (open a page)",
       },
     });
-    expect(rendered.bundle.task).toMatch(/\/v104$/u);
+    expect(rendered.bundle.task).toMatch(/\/v105$/u);
     const said = rendered.messages
       .filter((m) => m.role === "SYSTEM" && "shared" in m && m.shared === true)
       .map((m) => m.content)
