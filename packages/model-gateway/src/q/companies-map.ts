@@ -47,12 +47,36 @@ const OWN_SET =
 const PLACE_CAP = 10;
 
 export type CompaniesMapAsk = {
-  readonly scope: "NAMED" | "PREVIOUS" | "OWN";
+  /**
+   * OWN is the words' own set (their best fits when the sweep ran, else
+   * their relationships and saves); the reading names PIPELINE, SAVED or
+   * BEST_FITS itself (map-and-pipeline-reading.ts).
+   */
+  readonly scope:
+    "NAMED" | "PREVIOUS" | "OWN" | "PIPELINE" | "SAVED" | "BEST_FITS";
   /** Names as written, for NAMED. */
   readonly names: readonly string[];
+  /**
+   * NAMED only: when no name finds a visible company, place what was just
+   * shown instead. The words' guess ("Now show me the map" capitalised);
+   * never for a reading, which names companies by meaning. Default true.
+   */
+  readonly orShown?: boolean;
 };
 
-/** A map of companies asked for; null when the words ask for anything else. */
+/**
+ * They asked for public information. The no-reading fallback only: with a
+ * reading, asksForWeb decides (map-and-pipeline-reading.ts).
+ */
+export function publicInformationAsked(text: string): boolean {
+  return PUBLIC_ASKED.test(text);
+}
+
+/**
+ * A map of companies asked for; null when the words ask for anything else.
+ * The no-reading fallback only: with a reading, v101's `map` decides
+ * (companiesMapAskOfReading).
+ */
 export function companiesMapAskOf(
   text: string,
   shownBefore: readonly string[],
@@ -147,7 +171,8 @@ export function companiesMapLine(profiles: readonly DeclaredProfile[]): string {
  */
 export async function runCompaniesMap(input: {
   readonly ask: CompaniesMapAsk;
-  readonly asked: string;
+  /** They asked for public information (publicAskedOfReading). */
+  readonly publicAsked: boolean;
   readonly shownBefore: readonly string[];
   /** The fit sweep this turn already started, when it applies. */
   readonly sweep: Promise<FitSweepResult | null>;
@@ -196,21 +221,37 @@ export async function runCompaniesMap(input: {
   }
   // A capitalised word that names no visible company ("Now show me the
   // map") falls back to what was just shown.
-  if (ask.scope === "PREVIOUS" || (ask.scope === "NAMED" && ids.length === 0)) {
+  if (
+    ask.scope === "PREVIOUS" ||
+    (ask.scope === "NAMED" && ids.length === 0 && ask.orShown !== false)
+  ) {
     ids = [...input.shownBefore];
-  } else if (ask.scope === "OWN") {
+  } else if (ask.scope === "OWN" || ask.scope === "BEST_FITS") {
     const sweep = await input.sweep.catch(() => null);
     if (sweep !== null && sweep.fits.length > 0) {
       const count = sweep.ask.count ?? sweep.fits.length;
       ids = sweep.fits.slice(0, count).map((fit) => fit.companyId);
-    } else if (available.has("list_my_relationships")) {
+    }
+  }
+  if (
+    (ask.scope === "OWN" && ids.length === 0) ||
+    ask.scope === "PIPELINE" ||
+    ask.scope === "SAVED"
+  ) {
+    if (available.has("list_my_relationships")) {
       const own = await execute(
         "list_my_relationships",
         {},
         "q-companies-map-own",
       );
       const set = ownSetOf(own?.result.ok === true ? own.result.data : null);
-      ids = [...set.relationships, ...set.saved].map((row) => row.id);
+      ids = (
+        ask.scope === "PIPELINE"
+          ? set.relationships
+          : ask.scope === "SAVED"
+            ? set.saved
+            : [...set.relationships, ...set.saved]
+      ).map((row) => row.id);
     }
   }
   ids = [...new Set(ids.map((id) => id.toLowerCase()))].slice(0, PLACE_CAP);
@@ -237,7 +278,7 @@ export async function runCompaniesMap(input: {
   });
   if (ordered.length === 0) return null;
   const located = ordered.some((one) => one.headquartersCountry !== null);
-  if (!located && PUBLIC_ASKED.test(input.asked)) return null;
+  if (!located && input.publicAsked) return null;
   const run = new RunRead();
   for (const profile of ordered) {
     run.companyNames.set(profile.companyId, profile.canonicalName);

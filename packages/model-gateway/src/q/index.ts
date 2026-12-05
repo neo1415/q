@@ -17,7 +17,6 @@ import {
 import { createUnmovedRuns, withoutUnaskedMoves } from "./unasked-moves.js";
 import {
   asksForComparison,
-  asksForPipelineSummary,
   comparisonLead,
   researchLead,
   pipelineLead,
@@ -28,7 +27,11 @@ import {
   dataRoomAccessStatement,
 } from "./data-room-access.js";
 import {
-  companiesMapAskOf,
+  companiesMapAskOfReading,
+  pipelineSummaryOfReading,
+  publicAskedOfReading,
+} from "./map-and-pipeline-reading.js";
+import {
   mayDrawCompaniesMap,
   runCompaniesMap,
   type CompaniesMapAnswer,
@@ -590,6 +593,9 @@ export {
   capitalQAsCompanyAsked,
   companyFactAskOf,
 } from "./named-company-fact.js";
+// Items 11, 12: the no-reading fallbacks, for the map-and-pipeline eval.
+export { companiesMapAskOf } from "./companies-map.js";
+export { asksForPipelineSummary } from "./early-lead.js";
 import {
   asksToCompare,
   comparisonFactStatement,
@@ -3298,10 +3304,13 @@ export function createModelGatewayQAnswer(
       }).catch(() => null);
     // Lead 2026-10-16: a map of companies, drawn by code from their declared
     // locations (companies-map.ts); "my top companies" is the fit ranking.
-    const mapFor = (ask: CompaniesMapAsk): Promise<CompaniesMapAnswer | null> =>
+    const mapFor = (
+      ask: CompaniesMapAsk,
+      publicAsked: boolean,
+    ): Promise<CompaniesMapAnswer | null> =>
       runCompaniesMap({
         ask,
-        asked: latest.content,
+        publicAsked,
         shownBefore,
         sweep:
           sweepAsk !== null
@@ -6361,10 +6370,12 @@ export function createModelGatewayQAnswer(
         if (compareTable !== null && compareVerdict !== null) {
           return verdictSentence(compareVerdict);
         }
-        if (asksForPipelineSummary(latest.content)) {
+        // Audit item 12: by the reading (v101), words only when unread.
+        const pipelineAsk = pipelineSummaryOfReading(request, latest.content);
+        if (pipelineAsk !== null) {
           const outcome = await (standingOf() ?? Promise.resolve(null));
           return outcome !== null && outcome.result.ok
-            ? pipelineLead(outcome.result.data, latest.content)
+            ? pipelineLead(outcome.result.data, pipelineAsk.period)
             : null;
         }
         // F-45 (QA 2026-10-23): a question about one company is not opened
@@ -6792,7 +6803,7 @@ export function createModelGatewayQAnswer(
             turn: [
               noteParts.turn,
               `This answer already opens with this line, said to them by code from their records: "${earlyLead}" Continue after it with the analysis; do not repeat it or restate its counts.`,
-              ...(asksForPipelineSummary(latest.content)
+              ...(pipelineSummaryOfReading(request, latest.content) !== null
                 ? [PIPELINE_NOTE]
                 : []),
             ].join(" "),
@@ -8073,12 +8084,16 @@ export function createModelGatewayQAnswer(
       // Lead 2026-10-16 (live: a map of known companies took 22 s through a
       // public web search, or came back as cards with no map): drawn by
       // code from what the companies declare, before any model is asked.
+      // Audit item 11: by the reading (v101), words only when unread.
       const companiesMapAsk = mayDrawCompaniesMap(request)
-        ? companiesMapAskOf(latest.content, shownBefore)
+        ? companiesMapAskOfReading(request, latest.content, shownBefore)
         : null;
       if (companiesMapAsk !== null) {
         const mapStarted = Date.now();
-        const drawn = await mapFor(companiesMapAsk);
+        const drawn = await mapFor(
+          companiesMapAsk,
+          publicAskedOfReading(request, latest.content),
+        );
         if (drawn !== null) {
           const message = await persistCodeAnswer(drawn.text, [
             ...drawn.blocks,

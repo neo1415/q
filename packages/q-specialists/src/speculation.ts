@@ -239,6 +239,12 @@ export function speculationMisfit(input: {
     // fields, which the speculation wrote without.
     final.capitalQAsked !== speculative.capitalQAsked ||
     final.companyFactAspect !== speculative.companyFactAspect ||
+    // v101: a map drawn by code and the pipeline lead follow the reading's
+    // fields, which the speculation wrote without.
+    JSON.stringify(final.companiesMap) !==
+      JSON.stringify(speculative.companiesMap) ||
+    JSON.stringify(final.pipelineSummary) !==
+      JSON.stringify(speculative.pipelineSummary) ||
     // Their contact with the companies meant is answered by code (v94).
     final.contactStatusAsked === true ||
     final.questionSequence !== undefined ||

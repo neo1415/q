@@ -1,3 +1,5 @@
+import type { PipelinePeriod } from "@capital-q/q-core";
+
 import {
   countryWords,
   stageWords,
@@ -54,7 +56,11 @@ type Row = {
   readonly state?: unknown;
   readonly stateSince?: unknown;
   readonly lastMessage?: { readonly from?: unknown } | null;
+  readonly messagesRead?: unknown;
 };
+
+/** list_my_relationships returns at most this many (q-tools). */
+const RELATIONSHIPS_LISTED_MAX = 100;
 
 /**
  * QA F-25 (23 Oct 2026): "Show me my fundraising pipeline" showed three
@@ -75,11 +81,26 @@ const OWN_PIPELINE =
 const PIPELINE_MEMBERSHIP =
   /^\s*(?:(?:so|and|ok(?:ay)?|q)[,\s]+)*(?:is|are|was|were|do|does|did|have|has|am)\b[^.?!]*\b(?:in|on|part\s+of)\s+(?:my|our)\s+(?:(?:fundraising|fund-raising|investor|deal|raise|current)\s+)?pipeline\b/iu;
 
-/** The ask is for a summary of their own pipeline or relationships. */
+export type { PipelinePeriod };
+
+/**
+ * The ask is for a summary of their own pipeline or relationships. The
+ * no-reading fallback only: with a reading, v101's `pipelineSummary`
+ * decides (map-and-pipeline-reading.ts). Never widened.
+ */
 export function asksForPipelineSummary(text: string): boolean {
   const plain = text.replace(/[’]/gu, "'");
   if (PIPELINE_MEMBERSHIP.test(plain)) return false;
   return PIPELINE_ASK.test(plain) || OWN_PIPELINE.test(plain);
+}
+
+/** The period the words limit it to; the no-reading fallback only. */
+export function pipelinePeriodOfWords(text: string): PipelinePeriod | null {
+  return THIS_WEEK.test(text)
+    ? "THIS_WEEK"
+    : THIS_MONTH.test(text)
+      ? "THIS_MONTH"
+      : null;
 }
 
 /**
@@ -100,15 +121,26 @@ const plural = (n: number, one: string, many: string): string =>
 /**
  * "You have 7 relationships on Capital Q: 2 in diligence, 3 connected and
  * 2 interest expressed. 2 changed stage this month, and 1 is waiting on
- * your reply." From `list_my_relationships`' own result.
+ * your reply." From `list_my_relationships`' own result, for the period
+ * the reading (or, unread, the words) limits it to.
+ *
+ * Said before the model answers, so it states only what the final answer
+ * cannot contradict (audit item 12): a read that failed says nothing (never
+ * "none yet"); a full page is "at least"; who is waiting on them is said
+ * only when every chat was read.
  */
 export function pipelineLead(
   data: unknown,
-  asked: string,
+  period: PipelinePeriod | null,
   now: Date = new Date(),
 ): string | null {
   if (typeof data !== "object" || data === null) return null;
-  const rows = (data as { readonly relationships?: unknown }).relationships;
+  const record = data as {
+    readonly relationships?: unknown;
+    readonly relationshipsRead?: unknown;
+  };
+  if (record.relationshipsRead === "UNAVAILABLE") return null;
+  const rows = record.relationships;
   if (!Array.isArray(rows)) return null;
   const typed = rows.filter(
     (row): row is Row => typeof row === "object" && row !== null,
@@ -116,6 +148,7 @@ export function pipelineLead(
   if (typed.length === 0) {
     return "You don't have any relationships on Capital Q yet.";
   }
+  const full = typed.length >= RELATIONSHIPS_LISTED_MAX;
   const counts = new Map<string, number>();
   for (const row of typed) {
     const state = typeof row.state === "string" ? row.state : "";
@@ -130,14 +163,17 @@ export function pipelineLead(
     parts.length <= 1
       ? parts.join("")
       : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1) ?? ""}`;
-  const since = THIS_WEEK.test(asked)
-    ? { from: new Date(now.getTime() - 7 * 86_400_000), words: "this week" }
-    : THIS_MONTH.test(asked)
-      ? {
-          from: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)),
-          words: "this month",
-        }
-      : null;
+  const since =
+    period === "THIS_WEEK"
+      ? { from: new Date(now.getTime() - 7 * 86_400_000), words: "this week" }
+      : period === "THIS_MONTH"
+        ? {
+            from: new Date(
+              Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1),
+            ),
+            words: "this month",
+          }
+        : null;
   const moved =
     since === null
       ? null
@@ -148,18 +184,25 @@ export function pipelineLead(
               : Number.NaN;
           return Number.isFinite(at) && at >= since.from.getTime();
         }).length;
+  // A chat that was not read is unknown: no count of who waits is said
+  // then, as it could be fewer than the answer finds.
+  const chatsRead = typed.every(
+    (row) => row.messagesRead === undefined || row.messagesRead === "OK",
+  );
   const waiting = typed.filter(
     (row) => row.lastMessage?.from === "THEM",
   ).length;
   const tail = [
-    moved === null || since === null
+    moved === null || since === null || full
       ? null
       : `${moved === 0 ? "None" : String(moved)} changed stage ${since.words}`,
-    waiting === 0
+    waiting === 0 || !chatsRead || full
       ? null
       : `${String(waiting)} ${waiting === 1 ? "is" : "are"} waiting on your reply`,
   ].filter((part): part is string => part !== null);
-  const head = `You have ${plural(typed.length, "relationship", "relationships")} on Capital Q${listed.length === 0 ? "" : `: ${listed}`}.`;
+  const head = full
+    ? `You have at least ${String(typed.length)} relationships on Capital Q.`
+    : `You have ${plural(typed.length, "relationship", "relationships")} on Capital Q${listed.length === 0 ? "" : `: ${listed}`}.`;
   return tail.length === 0 ? head : `${head} ${tail.join(", and ")}.`;
 }
 

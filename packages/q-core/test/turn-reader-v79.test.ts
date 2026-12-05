@@ -7,7 +7,7 @@ import {
   TurnReaderV79ResultSchema,
   V78_WHAT_WAS_ASKED,
   V79_REFERENCE_NAMES,
-  TurnReaderV100ResultSchema,
+  TurnReaderV101ResultSchema,
 } from "../src/index.js";
 
 /**
@@ -25,9 +25,9 @@ describe("TURN_READER v79", () => {
   it("is the active reader: v78 kept whole plus one REFERENCES BY NAME rule", () => {
     const active =
       createDefaultPromptRegistry().getActive("TURN_READER").definition;
-    expect(active.version).toBe(100);
+    expect(active.version).toBe(101);
     expect(active.output.kind === "STRUCTURED" && active.output.schema).toBe(
-      TurnReaderV100ResultSchema,
+      TurnReaderV101ResultSchema,
     );
     expect(
       TURN_READER_V79.template.replace(
