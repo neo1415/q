@@ -2457,3 +2457,19 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - Portside is both saved and passed. Q follows the Saved page, which also lists it.
   - Either the page should hide passed saves, or Q should exclude them. Not changed.
 - Scratchpad live helpers (public.json, emails.mjs …) were lost with the old container. `scripts/handoff/live/browser/q-turn.mjs` needs only CQ_SEED_ACCOUNT_PASSWORD.
+
+## 5 Dec 2026, 22:55 Lagos — integration lead (Claude)
+
+- Released `9c747be44`: gate PASS; all four services SUCCESS 21:44 UTC; rollback `338648f87`; no migration.
+  - Audit item 13: reference binding comes from the reading (`reference-reading.ts`).
+  - Audit item 14: TURN_READER v104 `wantsFresh`; the follow-up subject comes from `references`.
+  - Live eval prepared, not run.
+- Live (Savanna, typed):
+  - "tell me about Watchly and Ledgerfold", then "which of them is further along?": "them" bound to exactly those two.
+  - Defect: the answer was a mandate-fit ranking (Ledgerfold 9.2 first), not stage or traction. "Further along" was read as a fit question. Open.
+  - "open that one" was not sent: the runner aborted because the input was not ready. Re-test.
+  - `wantsFresh` was not exercised live; it triggers paid public research.
+- Next:
+  - The "further along" reading.
+  - Ordinal pre-reader shortcuts.
+  - Audit items 9, 15 and 16.
