@@ -174,6 +174,7 @@ import {
   type QSpecialistProbe,
   type QSpecialistTurnReading,
 } from "./contracts.js";
+import { fitQuestionOf } from "./fit-question.js";
 import { actOnHandOver } from "./hand-over.js";
 import {
   actOnDelegation,
@@ -8362,28 +8363,7 @@ export function createSpecialistQAnswer(
             },
           }),
       ...(read?.kind === "QUESTION_TO_Q" && read.question?.kind === "FIT"
-        ? {
-            fitQuestion: {
-              text: read.question.text,
-              count: read.question.count ?? null,
-              previous: read.question.discover?.previous ?? false,
-              // v56: past the companies already shown ("three new ones").
-              excludeShown: read.question.excludeShown === true,
-              // Ranked against their mandate, as the reader understood it.
-              mandateRelevant: read.question.discover?.mandateRelevant === true,
-              // v90: they asked why these fit, not for the list again.
-              ...(read.question.fitReasons === true ? { reasons: true } : {}),
-              // v98 (audit item 3): the set and the place, as read.
-              ...(read.question.fitScope === null ||
-              read.question.fitScope === undefined
-                ? {}
-                : { scope: read.question.fitScope }),
-              ...(read.question.place === null ||
-              read.question.place === undefined
-                ? {}
-                : { place: read.question.place }),
-            },
-          }
+        ? { fitQuestion: fitQuestionOf(read.question) }
         : {}),
       // v58: which investors their own company should approach.
       ...(read?.kind === "QUESTION_TO_Q" &&

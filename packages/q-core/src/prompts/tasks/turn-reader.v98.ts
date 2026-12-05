@@ -1,12 +1,14 @@
 import type { PromptDefinition } from "../definition.js";
 import {
+  TURN_READER_V98_SCHEMA_VERSION,
+  TurnReaderV98ResultSchema,
+  type TurnReaderV98Result,
+} from "../schemas/turn-reader-v98.js";
+import {
   TURN_READER_SCHEMA_NAME,
   TURN_READER_V76_UNTRUSTED,
-  TURN_READER_V98_SCHEMA_VERSION,
   TurnReaderV76VariablesSchema,
-  TurnReaderV98ResultSchema,
   type TurnReaderV76Variables,
-  type TurnReaderV98Result,
 } from "../schemas/turn-reader.js";
 import { V91_REFINES_SHOWN_LIST } from "./turn-reader.v91.js";
 import { TURN_READER_V97 } from "./turn-reader.v97.js";

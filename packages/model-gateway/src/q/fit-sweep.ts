@@ -344,6 +344,66 @@ export function fitSweepAskOfReading(
   return { scope: "CANDIDATES", place, fitAsked: true, count };
 }
 
+/** A fit question as the reading gives it to the sweep. */
+export type ReadFitQuestion = Parameters<typeof fitSweepAskOfReading>[0];
+
+/**
+ * The sweep a prepare starts (audit 2026-11-13 item 3, TURN_READER v98). A
+ * read fit question decides it -- set, place and count are the reading's,
+ * and the words never override it (v56 excludeShown, v88
+ * excludeRelationships and v90 reasons included). v88: "leaving out
+ * companies I'm already in contact with" read on a DISCOVER question is
+ * their candidates without them, placed by that reading's own country.
+ *
+ * Bounded fallback, the words' cues (`fitSweepAsk`): with no reading yet
+ * (a warm-up, replaced by the reading's sweep when the asks differ:
+ * `sameSweepAsk`) or none at all, their set and place; on a turn read as
+ * another kind, only their set, for cards beside an answer they never
+ * decide (a code answer needs a FIT reading), and no place by capitals: a
+ * DISCOVER reading's own country, or none.
+ */
+export function preparedSweepAsk(input: {
+  readonly words: string;
+  /** The turn was read (any kind). */
+  readonly read: boolean;
+  readonly fitQuestion: ReadFitQuestion | undefined;
+  readonly excludeRelationships: boolean;
+  /** A DISCOVER reading's countries (ISO codes), when it read some. */
+  readonly discoverCountries: readonly string[] | undefined;
+  readonly sets: {
+    readonly shownBefore: readonly string[];
+    readonly namedComparison: readonly string[];
+    readonly shownInConversation: readonly string[];
+  };
+}): FitSweepAsk | null {
+  const { shownBefore, namedComparison, shownInConversation } = input.sets;
+  const question: ReadFitQuestion | undefined =
+    input.fitQuestion !== undefined
+      ? input.excludeRelationships
+        ? { ...input.fitQuestion, excludeRelationships: true }
+        : input.fitQuestion
+      : input.excludeRelationships
+        ? {
+            text: input.words,
+            count: null,
+            excludeRelationships: true,
+            place: placeOfCountries(input.discoverCountries),
+          }
+        : undefined;
+  if (question !== undefined) {
+    return fitSweepAskOfReading(
+      question,
+      shownBefore,
+      namedComparison,
+      shownInConversation,
+    );
+  }
+  const ask = fitSweepAsk(input.words, shownBefore, namedComparison);
+  return ask === null || !input.read || ask.scope === "PREVIOUS"
+    ? ask
+    : { ...ask, place: placeOfCountries(input.discoverCountries) };
+}
+
 /** Companies computed at once, at most: the cards hold ten. */
 export const FIT_SWEEP_MAX = 24;
 export const FIT_SWEEP_CARDS_MAX = 10;

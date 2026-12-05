@@ -636,13 +636,6 @@ export {
   TURN_READER_V96_SCHEMA_VERSION,
   TurnReaderV96ResultSchema,
   type TurnReaderV96Result,
-  TURN_READER_V98_SCHEMA_VERSION,
-  FIT_SCOPES,
-  type FitScope,
-  TurnQuestionV98Schema,
-  type TurnQuestionV98,
-  TurnReaderV98ResultSchema,
-  type TurnReaderV98Result,
   TURN_READER_V89_SCHEMA_VERSION,
   TurnListConditionsV89Schema,
   type TurnListConditionsV89,
@@ -2408,15 +2401,10 @@ export {
   TURN_READER_V95,
   V95_ANSWER_PLAN,
 } from "./prompts/tasks/turn-reader.v95.js";
-export {
-  TURN_READER_V96,
-  V96_SEEKS_GUIDANCE,
-} from "./prompts/tasks/turn-reader.v96.js";
+export * from "./prompts/tasks/turn-reader.v96.js";
 export { TURN_READER_V97 } from "./prompts/tasks/turn-reader.v97.js";
-export {
-  TURN_READER_V98,
-  V98_FIT_SET_AND_PLACE,
-} from "./prompts/tasks/turn-reader.v98.js";
+export * from "./prompts/tasks/turn-reader.v98.js";
+export * from "./prompts/schemas/turn-reader-v98.js";
 // Situation-first planning (design 2026-10-28, S3).
 export * from "./prompts/schemas/plan.js";
 export {
