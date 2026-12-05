@@ -1,4 +1,5 @@
 import { fitScoreOutOf10, type FitCandidateSource } from "@capital-q/contracts";
+import { countryOfIso, countryOfName } from "@capital-q/taxonomy/countries";
 import type {
   QToolCallOutcome,
   QToolExecutionContext,
@@ -22,8 +23,14 @@ import { asInContact, type InContact } from "./in-contact.js";
  * platform's own deterministic fit (`fit.profile` / `fit.top_candidates`,
  * ranking-config, ADR 0052/0059), read through the same tool port the
  * model would use: the same registry, authorize step and Context Firewall
- * as Discover. Code reads which set and which place from the words; it
- * never decides a fit.
+ * as Discover. It never decides a fit.
+ *
+ * Which set, which place and how many (audit 2026-11-13 item 3, TURN_READER
+ * v98): the reading decides (`fitSweepAskOfReading`, from
+ * `fitQuestion.scope`, `.place` and `.count`); words never override it. The
+ * word cues below (`fitSweepAsk`) are a bounded fallback only: the warm-up
+ * before the reading arrives, whose sweep is replaced by the reading's when
+ * they differ (`sameSweepAsk`), and a turn that was not read at all.
  */
 
 export type FitSweepScope =
@@ -140,7 +147,10 @@ export function isSingleCompanyQuestion(text: string): boolean {
 }
 
 /**
- * What set and place a fit question is about; null when it is not one.
+ * What set and place a fit question is about, from the words alone; null
+ * when it is not one. Bounded fallback (audit 2026-11-13 item 3): used only
+ * to warm the sweep before the turn is read, or for a turn with no reading;
+ * a reading's fit question decides instead (`fitSweepAskOfReading`).
  * `previous`: the companies the last answer showed, so "rank them" is
  * those and only those (INC-1, live: it came back with ten).
  */
@@ -187,6 +197,7 @@ export function fitSweepAsk(
   };
 }
 
+/** Fallback only: a capitalised place in the words (no reading). */
 function placeOf(words: string): string | null {
   const found = PLACE.exec(words)?.[1]?.trim() ?? null;
   return found === null || NOT_PLACES.has(found.split(/\s+/u)[0] ?? "")
@@ -195,11 +206,45 @@ function placeOf(words: string): string | null {
 }
 
 /**
+ * The place a reading named, resolved against the geography reference
+ * data (@capital-q/taxonomy/countries): a country's name, in any case or
+ * accents, becomes its reference name, which is how a fit profile names a
+ * company's head-office country ("Based in Kenya"). Anything else (a city,
+ * a region) is kept as they named it, the filter's contract before v98: it
+ * is matched against the fit's own words, so an unknown place matches
+ * nothing rather than being guessed. Never invents a place.
+ */
+export function resolvedPlace(place: string | null | undefined): string | null {
+  const named = place?.trim() ?? "";
+  if (named.length === 0) return null;
+  return countryOfName(named)?.name ?? named;
+}
+
+/**
+ * The one country a DISCOVER reading narrowed to (ISO codes, read by the
+ * reader), as its reference name; null for none or more than one.
+ */
+export function placeOfCountries(
+  countries: readonly string[] | undefined,
+): string | null {
+  const unique = [
+    ...new Set((countries ?? []).map((code) => code.toUpperCase())),
+  ];
+  return unique.length === 1 ? (countryOfIso(unique[0])?.name ?? null) : null;
+}
+
+/**
  * A fit question as the turn reader read it (FIT, live 2026-10-09):
  * "give me three good examples of companies I can invest in" and "best
  * companies for me" are fit questions in any words, so the reading, not a
  * list of phrasings, decides that the computed fit answers. The count is
- * the reader's; the place and "those" are read from the words as above.
+ * the reader's.
+ *
+ * v98 (audit 2026-11-13 item 3): the set and the place are the reader's
+ * too (`scope`, `place`); the words never override them and a place is
+ * never read from capitals here. A reading from before v98 has no scope:
+ * its own `previous` and `reasons` decide, and "those" in its words is
+ * kept for it only (compatibility); it has no place.
  */
 export function fitSweepAskOfReading(
   question: {
@@ -212,6 +257,10 @@ export function fitSweepAskOfReading(
     readonly excludeRelationships?: boolean | undefined;
     /** v90: they ask why the companies just shown fit: those companies. */
     readonly reasons?: boolean | undefined;
+    /** v98: the set it ranks, as read; absent on an older reading. */
+    readonly scope?: FitSweepScope | undefined;
+    /** v98: the place they narrow to, as read; absent for none. */
+    readonly place?: string | null | undefined;
   },
   previous: readonly string[] = [],
   named: readonly string[] = [],
@@ -228,6 +277,8 @@ export function fitSweepAskOfReading(
       within: [...named],
     };
   }
+  // v98: the place is the reading's, resolved against reference data.
+  const place = resolvedPlace(question.place);
   const count =
     question.count === null
       ? null
@@ -239,7 +290,7 @@ export function fitSweepAskOfReading(
     const pastShown = question.excludeShown === true && shown.length > 0;
     return {
       scope: "CANDIDATES",
-      place: placeOf(words),
+      place,
       fitAsked: true,
       count,
       ...(pastShown ? { exclude: [...new Set(shown)] } : {}),
@@ -257,28 +308,40 @@ export function fitSweepAskOfReading(
         : null;
     return {
       scope: "CANDIDATES",
-      place: placeOf(words),
+      place,
       fitAsked: true,
       count: count ?? again,
       exclude: [...new Set(shown)],
     };
   }
+  const shownSet = (): FitSweepAsk => ({
+    scope: "PREVIOUS",
+    // v98: "which of those are in Kenya?" narrows the shown set itself.
+    place,
+    fitAsked: true,
+    count: count === null ? previous.length : Math.min(count, previous.length),
+    within: [...previous],
+  });
+  // v90: "why do they fit?" is about the companies just shown.
+  if (previous.length > 0 && question.reasons === true) return shownSet();
+  if (question.scope !== undefined) {
+    // v98: the reading's set. "Those" with nothing shown has no set of its
+    // own: their candidates answer, never a guess at what "those" were.
+    if (question.scope === "PREVIOUS")
+      return previous.length > 0
+        ? shownSet()
+        : { scope: "CANDIDATES", place, fitAsked: true, count };
+    return { scope: question.scope, place, fitAsked: true, count };
+  }
+  // Before v98 (no scope read): the reading's own `previous`, and "those"
+  // in its words, kept for those readings only.
   if (
     previous.length > 0 &&
-    (question.previous === true ||
-      question.reasons === true ||
-      refersToShown(words))
+    (question.previous === true || refersToShown(words))
   ) {
-    return {
-      scope: "PREVIOUS",
-      place: null,
-      fitAsked: true,
-      count:
-        count === null ? previous.length : Math.min(count, previous.length),
-      within: [...previous],
-    };
+    return shownSet();
   }
-  return { scope: "CANDIDATES", place: placeOf(words), fitAsked: true, count };
+  return { scope: "CANDIDATES", place, fitAsked: true, count };
 }
 
 /** Companies computed at once, at most: the cards hold ten. */
@@ -305,6 +368,32 @@ export function withReadCount(
     count:
       ask.within === undefined ? bounded : Math.min(bounded, ask.within.length),
   };
+}
+
+/**
+ * Whether two asks sweep the same thing (set, place, count, ids, the
+ * companies left out). A sweep warmed on the words before the reading
+ * arrived is kept only when it is the same as the reading's own; otherwise
+ * the reading's replaces it (audit 2026-11-13 item 3).
+ */
+export function sameSweepAsk(a: FitSweepAsk, b: FitSweepAsk): boolean {
+  const sameIds = (
+    x: readonly string[] | undefined,
+    y: readonly string[] | undefined,
+  ) => (x ?? []).join(",") === (y ?? []).join(",");
+  const sameSet = (
+    x: readonly string[] | undefined,
+    y: readonly string[] | undefined,
+  ) => sameIds([...new Set(x ?? [])].sort(), [...new Set(y ?? [])].sort());
+  return (
+    a.scope === b.scope &&
+    (a.place?.toLowerCase() ?? null) === (b.place?.toLowerCase() ?? null) &&
+    a.fitAsked === b.fitAsked &&
+    a.count === b.count &&
+    sameIds(a.within, b.within) &&
+    sameSet(a.exclude, b.exclude) &&
+    (a.excludeRelationships === true) === (b.excludeRelationships === true)
+  );
 }
 
 export type FitSweepResult = {
@@ -354,15 +443,50 @@ export function ownSetOf(data: unknown): OwnSet {
   return { relationships, saved };
 }
 
+const foldPlace = (words: string): string =>
+  words
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/’/gu, "'")
+    .toLowerCase();
+
+let englishRegionNames: Intl.DisplayNames | null | undefined;
+/** The platform's English name for a country (ICU), as fit profiles say it. */
+function icuEnglishName(iso: string): string | null {
+  if (englishRegionNames === undefined) {
+    try {
+      englishRegionNames = new Intl.DisplayNames(["en"], {
+        type: "region",
+        fallback: "none",
+      });
+    } catch {
+      englishRegionNames = null;
+    }
+  }
+  try {
+    return englishRegionNames?.of(iso) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 function inPlace(fit: RunFit, place: string): boolean {
-  const key = place.toLowerCase();
+  // A country is matched by its reference name and the platform's English
+  // name for it: discovery names a head office through ICU.
+  const country = countryOfName(place);
+  const keys = [
+    place,
+    ...(country === null
+      ? []
+      : [country.name, icuEnglishName(country.iso) ?? country.name]),
+  ].map(foldPlace);
   const geography = fit.profile.parameters.find(
     (parameter) => parameter.parameter === "GEOGRAPHY",
   );
-  return (
-    (geography?.reason.toLowerCase().includes(key) ?? false) ||
-    (fit.line?.toLowerCase().includes(key) ?? false)
+  const texts = [geography?.reason, fit.line].flatMap((text) =>
+    typeof text === "string" ? [foldPlace(text)] : [],
   );
+  return keys.some((key) => texts.some((text) => text.includes(key)));
 }
 
 /** The score shown out of 10 (ADR 0059), or -1 when none is shown. */

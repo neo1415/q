@@ -269,19 +269,24 @@ function tools(options: {
         );
       }
       if (proposal.name === "discover_companies") {
-        // K1: the catalog's fintech companies, in name order.
+        // K1: the catalog's fintech companies, in name order. All three
+        // are in Nigeria; a country filter is honoured, as the tool does.
+        const countries =
+          (proposal.arguments as { countries?: string[] }).countries ?? [];
+        const inCountry = countries.length === 0 || countries.includes("NG");
         return Promise.resolve(
           ok("discovery.companies", {
-            companies: (["Portside", "Souqsheet", "Termly"] as const).map(
-              (name) => ({
-                companyId: C[name],
-                name,
-                stageCode: "seed",
-                headquartersCountry: "NG",
-                shortDescription: null,
-                sectors: ["Fintech"],
-              }),
-            ),
+            companies: (inCountry
+              ? (["Portside", "Souqsheet", "Termly"] as const)
+              : []
+            ).map((name) => ({
+              companyId: C[name],
+              name,
+              stageCode: "seed",
+              headquartersCountry: "NG",
+              shortDescription: null,
+              sectors: ["Fintech"],
+            })),
             order: "NAME",
             sectors: [{ code: "fintech", name: "Fintech" }],
             unknownSectors: [],
@@ -394,6 +399,11 @@ async function replay(input: {
     QConversationMessage,
     "role" | "content" | "blocks"
   >[];
+  /**
+   * Audit item 3: warm the prepare on the words before the reading
+   * arrives, as the voice and stream paths do.
+   */
+  readonly warmFirst?: boolean | undefined;
   /** What the turn reader read, as the answer seam passes it on. */
   readonly reading?: Pick<
     QAnswerRequest,
@@ -525,6 +535,17 @@ async function replay(input: {
     ...(input.spoken === true ? { spoken: true } : {}),
     ...input.reading,
   };
+  if (input.warmFirst === true) {
+    if (seam.warm === undefined) throw new Error("no warm");
+    // Before the reading: no turn kind, no fit question.
+    const {
+      turnKind: _turnKind,
+      questionKind: _questionKind,
+      fitQuestion: _fitQuestion,
+      ...unread
+    } = request;
+    seam.warm(unread);
+  }
   const outcome = await seam.answer(request);
   expect(outcome.kind).toBe("ANSWERED");
   return {
@@ -628,7 +649,16 @@ describe("natural conversation: Zino's questions, live replay fixtures (2026-10-
   it("Q3 'Which specific companies in Kenya closely match the criteria?' -- the Kenya set only, cards, no disclaimers", async () => {
     const { text, blocks, modelCalls } = await replay({
       question: "Which specific companies in Kenya closely match the criteria?",
-      reading: { questionKind: "FIT" },
+      // v98 (audit item 3): the reading carries the set and the place.
+      reading: {
+        questionKind: "FIT",
+        fitQuestion: {
+          text: "Which specific companies in Kenya closely match the criteria?",
+          count: null,
+          scope: "CANDIDATES",
+          place: "Kenya",
+        },
+      },
       script: [answer(LIVE_Q3)],
     });
     expect(modelCalls).toBe(0);
@@ -659,7 +689,16 @@ describe("natural conversation: Zino's questions, live replay fixtures (2026-10-
 
     const q3 = await replay({
       question: "Which specific companies in Kenya closely match the criteria?",
-      reading: { questionKind: "FIT" },
+      // v98 (audit item 3): the reading carries the set and the place.
+      reading: {
+        questionKind: "FIT",
+        fitQuestion: {
+          text: "Which specific companies in Kenya closely match the criteria?",
+          count: null,
+          scope: "CANDIDATES",
+          place: "Kenya",
+        },
+      },
       script: [answer(LIVE_Q3)],
       fit: false,
     });
@@ -683,6 +722,106 @@ describe("natural conversation: Zino's questions, live replay fixtures (2026-10-
     expect(text).toBe(
       "You've expressed interest in Baridi, Portside, Souqsheet and Maji Loop. Baridi is in Kenya. Portside is in Egypt. The details are on screen.",
     );
+  });
+});
+
+describe("audit 2026-11-13 item 3: the reading decides the fit set and place (v98)", () => {
+  const read = (
+    text: string,
+    scope: "CANDIDATES" | "RELATIONSHIPS" | "SAVED" | "PREVIOUS",
+    place: string | null,
+    count: number | null = null,
+  ) => ({
+    questionKind: "FIT",
+    fitQuestion: {
+      text,
+      count,
+      scope,
+      ...(place === null ? {} : { place }),
+    },
+  });
+  const KENYA = ["Maji Loop", "Baridi"];
+
+  for (const [said, place] of [
+    // No fit word, a lowercase place: the words' cues find nothing.
+    ["who should I back in kenya", "kenya"],
+    ["here in nairobi... sorry, I mean kenya: who's worth backing?", "Kenya"],
+    ["Quelles entreprises au Kenya devrais-je soutenir ?", "Kenya"],
+    ["¿A quién debería apoyar en Kenia?", "Kenya"],
+  ] as const) {
+    it(`"${said}" ranks the Kenya set by code, as read`, async () => {
+      const { blocks, modelCalls } = await replay({
+        question: said,
+        reading: read(said, "CANDIDATES", place),
+        script: [answer("unused")],
+      });
+      expect(modelCalls).toBe(0);
+      expect(cardsOf(blocks).map((card) => card.name)).toEqual(KENYA);
+    });
+  }
+
+  it("the reading's place overrides a conflicting place in the words", async () => {
+    const said = "Which companies in Nigeria closely match? No, Kenya.";
+    const { blocks } = await replay({
+      question: said,
+      reading: read(said, "CANDIDATES", "Kenya"),
+      script: [answer("unused")],
+    });
+    expect(cardsOf(blocks).map((card) => card.name)).toEqual(KENYA);
+  });
+
+  it("the people I'm talking to: the reading's set, with no relationship words", async () => {
+    const said = "how do the people I've been chatting with stack up?";
+    const { blocks, modelCalls, executed } = await replay({
+      question: said,
+      reading: read(said, "RELATIONSHIPS", null),
+      script: [answer("unused")],
+    });
+    expect(modelCalls).toBe(0);
+    // Their five relationships, ranked; never the catalog.
+    expect(executed).not.toContain("discover_companies");
+    expect(cardsOf(blocks).length).toBe(5);
+  });
+
+  it("my saves, read as SAVED, is never their relationships", async () => {
+    // Words that name their pipeline; the reading says saves (none here).
+    const said = "rank my saves, not the ones I reached out to";
+    const { blocks, executed } = await replay({
+      question: said,
+      reading: read(said, "SAVED", null),
+      script: [answer("You have no saved companies yet.")],
+    });
+    expect(executed).not.toContain("discover_companies");
+    expect(cardsOf(blocks)).toEqual([]);
+  });
+
+  it("a prepare warmed on the words is replaced by the reading's sweep", async () => {
+    // The words alone sweep Nigeria; the reading says Kenya.
+    const said = "Which companies in Nigeria closely match? Actually Kenya.";
+    const { blocks, modelCalls } = await replay({
+      question: said,
+      warmFirst: true,
+      reading: read(said, "CANDIDATES", "Kenya"),
+      script: [answer("unused")],
+    });
+    expect(modelCalls).toBe(0);
+    expect(cardsOf(blocks).map((card) => card.name)).toEqual(KENYA);
+  });
+
+  it("a prepare warmed on the same ask is reused, not swept twice", async () => {
+    const said =
+      "Which specific companies in Kenya closely match the criteria?";
+    const { blocks, executed } = await replay({
+      question: said,
+      warmFirst: true,
+      reading: read(said, "CANDIDATES", "Kenya"),
+      script: [answer("unused")],
+    });
+    expect(cardsOf(blocks).map((card) => card.name)).toEqual(KENYA);
+    // One relationships read, one candidate ranking: the warm sweep's.
+    expect(
+      executed.filter((name) => name === "fit_top_candidates").length,
+    ).toBe(1);
   });
 });
 

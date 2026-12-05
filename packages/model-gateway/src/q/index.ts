@@ -154,7 +154,8 @@ import {
 import {
   fitSweepAsk,
   fitSweepAskOfReading,
-  withReadCount,
+  placeOfCountries,
+  sameSweepAsk,
   isSingleCompanyQuestion,
   runFitSweep,
   type FitSweepAsk,
@@ -3249,50 +3250,69 @@ export function createModelGatewayQAnswer(
         // in-contact.ts is the one rule (GateQ applicants included).
         inTouch: accountDigest.then((digest) => inContactOf(digest)),
       }).catch(() => null);
-    // v56: when the reader read "companies other than those shown", its
-    // reading decides over the words' sweep, which would rank the same
-    // companies again (production 2026-10-17, conversation 4f07dae7).
+    // Audit 2026-11-13 item 3 (TURN_READER v98): a read fit question
+    // decides the sweep -- set, place and count are the reading's, and the
+    // words never override it. Earlier slices made the reading decide one
+    // case at a time (v56 excludeShown, v88 excludeRelationships, v90
+    // reasons); with v98 it decides every case.
+    // v88 (D1): "leaving out companies I'm already in contact with" is
+    // decided by the reading, on a FIT or a DISCOVER question alike.
+    const readSweepQuestion =
+      request.fitQuestion !== undefined
+        ? {
+            ...request.fitQuestion,
+            ...(request.excludeRelationships === true
+              ? { excludeRelationships: true }
+              : {}),
+          }
+        : request.excludeRelationships === true
+          ? {
+              text: latest.content,
+              count: null,
+              excludeRelationships: true,
+              // A DISCOVER reading's own place, never one read from words.
+              place: placeOfCountries(request.discoverCompanies?.countries),
+            }
+          : undefined;
+    const readingSweepAsk = (question: {
+      readonly text: string;
+      readonly count: number | null;
+      readonly previous?: boolean | undefined;
+      readonly excludeShown?: boolean | undefined;
+      readonly excludeRelationships?: boolean | undefined;
+      readonly reasons?: boolean | undefined;
+      readonly scope?: FitSweepAsk["scope"] | undefined;
+      readonly place?: string | null | undefined;
+    }): FitSweepAsk =>
+      fitSweepAskOfReading(
+        question,
+        shownBefore,
+        namedComparison,
+        shownInConversation,
+      );
+    // Bounded fallback, the words' cues: with no reading yet (a warm-up
+    // before the turn is read, replaced by the reading's sweep when they
+    // differ: sweepForReading) or none at all, their set and place; on a
+    // turn read as something other than a fit question, only their set,
+    // for cards beside an answer they never decide (a code answer needs a
+    // FIT reading), and no place by capitals: a DISCOVER reading's own
+    // country, or none.
+    const wordsSweepAsk = (): FitSweepAsk | null => {
+      const ask = fitSweepAsk(latest.content, shownBefore, namedComparison);
+      return ask === null ||
+        request.turnKind === undefined ||
+        ask.scope === "PREVIOUS"
+        ? ask
+        : {
+            ...ask,
+            place: placeOfCountries(request.discoverCompanies?.countries),
+          };
+    };
     const sweepAsk = !sweepable
       ? null
-      : withReadCount(
-          // v88 (D1): "leaving out companies I'm already in contact with"
-          // is decided by the reading; the words' cue would pick exactly
-          // those relationships.
-          request.excludeRelationships === true
-            ? fitSweepAskOfReading(
-                {
-                  text: request.fitQuestion?.text ?? latest.content,
-                  count: request.fitQuestion?.count ?? null,
-                  excludeShown: request.fitQuestion?.excludeShown === true,
-                  excludeRelationships: true,
-                },
-                shownBefore,
-                namedComparison,
-                shownInConversation,
-              )
-            : // v90: "why do they fit?" is about the companies just shown,
-              // as the reading read it, whatever the words' cue would pick.
-              (request.fitQuestion?.excludeShown === true &&
-                  shownInConversation.length > 0) ||
-                (request.fitQuestion?.reasons === true &&
-                  shownBefore.length > 0)
-              ? fitSweepAskOfReading(
-                  request.fitQuestion,
-                  shownBefore,
-                  namedComparison,
-                  shownInConversation,
-                )
-              : (fitSweepAsk(latest.content, shownBefore, namedComparison) ??
-                (request.fitQuestion === undefined
-                  ? null
-                  : fitSweepAskOfReading(
-                      request.fitQuestion,
-                      shownBefore,
-                      namedComparison,
-                      shownInConversation,
-                    ))),
-          request.fitQuestion?.count ?? null,
-        );
+      : readSweepQuestion !== undefined
+        ? readingSweepAsk(readSweepQuestion)
+        : wordsSweepAsk();
     const fitSweep: Promise<FitSweepResult | null> =
       sweepAsk === null ? Promise.resolve(null) : sweepFor(sweepAsk);
     // Live 2026-10-09: a FIT reading arrives after a warmed prepare, which
@@ -3309,23 +3329,23 @@ export function createModelGatewayQAnswer(
       readonly excludeShown?: boolean | undefined;
       readonly excludeRelationships?: boolean | undefined;
       readonly reasons?: boolean | undefined;
-    }): Promise<FitSweepResult | null> =>
-      sweepable
-        ? sweepFor(
-            fitSweepAskOfReading(
-              {
-                ...fitQuestion,
-                ...(request.excludeRelationships === true ||
-                fitQuestion.excludeRelationships === true
-                  ? { excludeRelationships: true }
-                  : {}),
-              },
-              shownBefore,
-              namedComparison,
-              shownInConversation,
-            ),
-          )
-        : Promise.resolve(null);
+      readonly scope?: FitSweepAsk["scope"] | undefined;
+      readonly place?: string | null | undefined;
+    }): Promise<FitSweepResult | null> => {
+      if (!sweepable) return Promise.resolve(null);
+      const ask = readingSweepAsk({
+        ...fitQuestion,
+        ...(request.excludeRelationships === true ||
+        fitQuestion.excludeRelationships === true
+          ? { excludeRelationships: true }
+          : {}),
+      });
+      // Audit item 3: a sweep warmed on the words is kept only when it is
+      // the reading's own; otherwise the reading's replaces it.
+      return sweepAsk !== null && sameSweepAsk(sweepAsk, ask)
+        ? fitSweep
+        : sweepFor(ask);
+    };
     // S2b: one declared profile fact about a company named outright, read
     // by code through the same tools and plan (search, then get).
     const factFor = (ask: CompanyFactAsk): Promise<CompanyFactAnswer | null> =>
@@ -8501,6 +8521,13 @@ export function createModelGatewayQAnswer(
         request.fitQuestion !== undefined &&
         request.fitQuestion.previous !== true &&
         request.fitQuestion.excludeShown !== true &&
+        // v98 (audit item 3): only an unplaced ask over their candidates
+        // is the catalog's to rank. A read set of their own (relationships,
+        // saves, those shown) or a read place is the sweep's, whose place
+        // filter is the one contract for "in Kenya" (fit-sweep.ts).
+        (request.fitQuestion.scope === undefined ||
+          request.fitQuestion.scope === "CANDIDATES") &&
+        request.fitQuestion.place === undefined &&
         // v88: the sweep leaves their relationships out; the catalog's
         // ranking does not know them.
         request.excludeRelationships !== true &&
@@ -8640,6 +8667,7 @@ export function createModelGatewayQAnswer(
               ...(readFit ?? {
                 text: latest.content,
                 count: request.discoverCompanies?.count ?? null,
+                place: placeOfCountries(request.discoverCompanies?.countries),
               }),
               excludeRelationships: true,
             }
@@ -8652,7 +8680,12 @@ export function createModelGatewayQAnswer(
         (await fitSweep)?.ask.scope !== "PREVIOUS";
       const swept = listConditionsUnhonoured
         ? null
-        : (pastShown || pastRelationships || reasonsElsewhere) &&
+        : (pastShown ||
+              pastRelationships ||
+              reasonsElsewhere ||
+              // Audit item 3 (v98): a read fit question decides the sweep;
+              // the prepared one is reused only when it is the same ask.
+              request.fitQuestion !== undefined) &&
             readSweepFit !== undefined
           ? await sweepForReading(readSweepFit)
           : recommendAll && readSweepFit !== undefined
