@@ -23,6 +23,7 @@ import {
   setConversationTurns,
 } from "../src/features/q/control/context-set";
 import {
+  contextAsked,
   navigationHeard,
   resetFastNavigation,
   setChoiceTransport,
@@ -139,40 +140,67 @@ describe("pointing, resolved by code", () => {
     expect(asked).toEqual([]);
   });
 
-  it('"open this one" on a company page opens that page\'s record, not the last topic', async () => {
+  // C10 (audit 2026-11-13 item 1, 5 Dec 2026): a demonstrative or pronoun
+  // is the reading's (reference); the screen never guesses it from words.
+  it('"open this one" on a company page is left to the reading: nothing moves first', async () => {
     setConversationTurns([answer("a1", [opened("COMPANY", NIXO)])]);
     window.history.replaceState(null, "", `/relationships/company/${HALYARD}`);
     noteRoute(`/relationships/company/${HALYARD}`);
+    expect(contextAsked("open this one")).toBe(false);
     await navigationHeard("open this one");
-    expect(pushed).toEqual([`/company/${HALYARD}`]);
+    expect(pushed).toEqual([]);
   });
 
-  it('"show me that" right after a single card opens that card\'s record', async () => {
+  it('"open that one" / "show me that" right after a single card is left to the reading', async () => {
     window.history.replaceState(null, "", `/company/${NORTHWIND}`);
     noteRoute(`/company/${NORTHWIND}`);
     setConversationTurns([answer("a1", [cards(["Halyard", HALYARD])])]);
-    await navigationHeard("show me that");
-    expect(pushed).toEqual([`/company/${HALYARD}`]);
+    for (const said of ["open that one", "show me that"]) {
+      expect(contextAsked(said)).toBe(false);
+      await navigationHeard(said);
+    }
+    expect(pushed).toEqual([]);
   });
 
-  it('"the other one" after a comparison goes to the one not on screen', async () => {
+  it('"the other one" after a comparison is left to the reading', async () => {
     setConversationTurns([
       answer("a1", [cards(["Nixo", NIXO], ["Halyard", HALYARD])]),
     ]);
     window.history.replaceState(null, "", `/company/${NIXO}`);
     noteRoute(`/company/${NIXO}`);
     await navigationHeard("go back to the other one");
-    expect(pushed).toEqual([`/company/${HALYARD}`]);
+    expect(pushed).toEqual([]);
   });
 
-  it('"the second one" counts in the newest list Q showed', async () => {
+  it('"the second one" counts in the cards of Q\'s previous answer', async () => {
     setConversationTurns([
       answer("a1", [
         cards(["Northwind", NORTHWIND], ["Nixo", NIXO], ["Acorn", ACORN]),
       ]),
     ]);
+    expect(contextAsked("open the second one")).toBe(true);
     await navigationHeard("open the second one");
     expect(pushed).toEqual([`/company/${NIXO}`]);
+  });
+
+  it('"the second one" after a later answer with no cards is left to the reading', async () => {
+    setConversationTurns([
+      answer("a1", [
+        cards(["Northwind", NORTHWIND], ["Nixo", NIXO], ["Acorn", ACORN]),
+      ]),
+      answer("a2", [], "A SAFE is a simple agreement for future equity."),
+    ]);
+    await navigationHeard("open the second one");
+    expect(pushed).toEqual([]);
+  });
+
+  it('"open the second one\'s deck" (more than a bare place) is left to the reading', async () => {
+    setConversationTurns([
+      answer("a1", [cards(["Northwind", NORTHWIND], ["Nixo", NIXO])]),
+    ]);
+    expect(contextAsked("open the second one's deck")).toBe(false);
+    await navigationHeard("open the second one's deck");
+    expect(pushed).toEqual([]);
   });
 
   it('"their stuff" about an investor is the relationship page', async () => {
@@ -200,15 +228,19 @@ describe("pointing, resolved by code", () => {
     expect(pushed).toEqual([]);
   });
 
-  it('"open it" right after a document was opened is that document', async () => {
+  it('"open it" right after a document was opened is left to the reading', async () => {
     performClientAction({
       kind: "OPEN_RECORD_PAGE",
       page: "DOCUMENT",
       id: MEMO,
     });
     resetReadyDocuments();
+    closeShown();
+    const before = [...pushed];
+    expect(contextAsked("open it")).toBe(false);
     await navigationHeard("open it");
-    expect(viewingDocumentNow()).toBe(MEMO);
+    expect(pushed).toEqual(before);
+    expect(viewingDocumentNow()).toBeNull();
   });
 
   it("nothing in context: left to Q, nothing moves", async () => {

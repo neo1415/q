@@ -1,7 +1,12 @@
 import type { QAnswerCardsBlock } from "@capital-q/contracts";
 import type { QConversationMessage } from "@capital-q/q-runtime";
 
-import { asksToGo, ordinalOf, shortcutWords } from "./page-request.js";
+import {
+  asksToGo,
+  ordinalOf,
+  selfCorrected,
+  shortcutWords,
+} from "./page-request.js";
 
 /**
  * Audit 2026-11-13 item 1 (owner C10, 5 Dec 2026): the two ordinal
@@ -81,7 +86,10 @@ export type OrdinalShortcut = {
 
 /** The closed-set ordinal the words make; null: the turn is read. */
 export function ordinalShortcutOf(text: string): OrdinalShortcut | null {
-  const said = shortcutWords(text.replace(/[’]/gu, "'"));
+  const plain = text.replace(/[’]/gu, "'").trim();
+  // A correction ("not that one, the second one") is more than a place.
+  if (selfCorrected(plain) !== plain) return null;
+  const said = shortcutWords(plain);
   if (said === null) return null;
   const words = said.replace(/[\s,]+$/u, "");
   const recalled = RECALL.exec(words);
