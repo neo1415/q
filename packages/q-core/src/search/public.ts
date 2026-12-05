@@ -6,3 +6,13 @@ export {
   readSearchPalette,
   type SearchPaletteReads,
 } from "./palette.js";
+// Explore's search (mobile page loaders item 12), served at q-api
+// `GET /v1/q/explore/search`.
+export {
+  parseExploreQuery,
+  readExploreSearch,
+  relatedExploreSearches,
+  type CountryWord,
+  type ExploreSearchReads,
+  type SectorWord,
+} from "./explore.js";

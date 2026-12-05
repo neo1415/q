@@ -31,10 +31,7 @@ import {
   type PreviewInput,
 } from "../src/features/explore/grid-preview";
 import { ExploreSearchResults } from "../src/features/explore/explore-search-results";
-import {
-  parseSearch,
-  profileFromCompany,
-} from "../src/features/explore/explore-search-view";
+import { profileFromCompany } from "../src/features/explore/explore-search-view";
 import {
   ExploreScreen,
   type ExploreDataSource,
@@ -619,15 +616,8 @@ describe("search", () => {
     expect(document.body.textContent ?? "").not.toMatch(COUNT_WORDS);
   });
 
-  it("reads a query into removable chips, deterministically", () => {
-    const parsed = parseSearch("seed payments Nigeria", FIXTURE_SECTORS);
-    expect(parsed.chips.map((c) => [c.kind, c.label])).toEqual([
-      ["stage", "Seed"],
-      ["sector", "Payments"],
-      ["country", "Nigeria"],
-    ]);
-    expect(parsed.sectorNodeIds).toHaveLength(1);
-    expect(parsed.chips[1]?.without).toBe("seed Nigeria");
+  // The query's chips are the Q API's now (q-core explore-search test).
+  it("a company result opens its profile", () => {
     expect(
       profileFromCompany({
         companyId: "c0ffee00-0000-4000-8000-000000000001",

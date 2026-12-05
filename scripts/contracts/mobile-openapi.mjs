@@ -666,6 +666,23 @@ function operations(c) {
         ],
       },
     },
+    // ---- q-api: Explore's search (mobile loaders item 12) -------------
+    {
+      service: "q-api",
+      method: "get",
+      path: need(c, "Q_EXPLORE_SEARCH_PATH"),
+      operationId: "getExploreSearch",
+      summary:
+        "Explore's search as the person: removable chips read from the query (stages, industry sectors, countries; no model), the index's companies and pitches after disclosure, and names matched only among their own relationships and, for a founder, Discover's investors; related searches from the results' declared facts. Codes and data; the client words them.",
+      query: ["QExploreSearchQuery", "QExploreSearchQuerySchema"],
+      responses: {
+        200: [
+          "QExploreSearchResult",
+          "QExploreSearchResultSchema",
+          "The results.",
+        ],
+      },
+    },
     // ---- api: the profile's onboarding answers (mobile loaders item 10) -
     {
       service: "api",

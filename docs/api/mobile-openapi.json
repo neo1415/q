@@ -2335,6 +2335,64 @@
         }
       }
     },
+    "/v1/q/explore/search": {
+      "servers": [
+        {
+          "url": "{qApiOrigin}",
+          "description": "Capital Q Q API (apps/q-api)",
+          "variables": {
+            "qApiOrigin": {
+              "default": "https://q-api.example.invalid"
+            }
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getExploreSearch",
+        "summary": "Explore's search as the person: removable chips read from the query (stages, industry sectors, countries; no model), the index's companies and pitches after disclosure, and names matched only among their own relationships and, for a founder, Discover's investors; related searches from the results' declared facts. Codes and data; the client words them.",
+        "tags": [
+          "q-api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The results.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QExploreSearchResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/profile/answers": {
       "servers": [
         {
@@ -3976,7 +4034,7 @@
             "maxItems": 200,
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OutputShared290"
+              "$ref": "#/components/schemas/OutputShared296"
             }
           }
         },
@@ -5303,12 +5361,12 @@
                     ]
                   },
                   "submittedAt": {
-                    "$ref": "#/components/schemas/OutputShared291"
+                    "$ref": "#/components/schemas/OutputShared297"
                   },
                   "decidedAt": {
                     "anyOf": [
                       {
-                        "$ref": "#/components/schemas/OutputShared291"
+                        "$ref": "#/components/schemas/OutputShared297"
                       },
                       {
                         "type": "null"
@@ -5432,7 +5490,7 @@
                         ]
                       },
                       "submittedAt": {
-                        "$ref": "#/components/schemas/OutputShared291"
+                        "$ref": "#/components/schemas/OutputShared297"
                       }
                     },
                     "required": [
@@ -12339,18 +12397,297 @@
         "maxLength": 4
       },
       "OutputShared274": {
-        "type": "string",
-        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "STAGE",
+              "SECTOR",
+              "COUNTRY"
+            ]
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phrase": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "without": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "kind",
+          "code",
+          "label",
+          "phrase",
+          "without"
+        ],
+        "additionalProperties": false
       },
       "OutputShared275": {
-        "type": "string",
-        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "INDEX",
+              "RELATIONSHIP"
+            ]
+          },
+          "shortDescription": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currentStageCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headquartersCountry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photoUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "companyId",
+          "name",
+          "source",
+          "shortDescription",
+          "currentStageCode",
+          "headquartersCountry",
+          "photoUrl"
+        ],
+        "additionalProperties": false
       },
       "OutputShared276": {
         "type": "object",
         "properties": {
+          "investorOrganisationId": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "RELATIONSHIP",
+              "DISCOVER"
+            ]
+          },
+          "photoUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "investorOrganisationId",
+          "name",
+          "source",
+          "photoUrl"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared277": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "COMPANY",
+              "INVESTOR"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "photoUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "photoUrl"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared278": {
+        "type": "object",
+        "properties": {
+          "companyId": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "canonicalName": {
+            "type": "string"
+          },
+          "shortDescription": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headquartersCountry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currentStageCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sectorNodeIds": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared0"
+            }
+          },
+          "pitch": {
+            "$ref": "#/components/schemas/OutputShared160"
+          },
+          "postedAt": {
+            "$ref": "#/components/schemas/OutputShared2"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MANDATE",
+              "ADJACENT",
+              "SAVED",
+              "NEWEST",
+              "EXPLORATION"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "MATCHES_MANDATE",
+              "CLOSE_TO_MANDATE",
+              "LIKE_YOUR_SAVES",
+              "NEAR_YOUR_COMPANY",
+              "NEW_THIS_WEEK",
+              "OUTSIDE_USUAL_FOCUS",
+              "ON_THE_NETWORK"
+            ]
+          }
+        },
+        "required": [
+          "companyId",
+          "canonicalName",
+          "shortDescription",
+          "headquartersCountry",
+          "currentStageCode",
+          "sectorNodeIds",
+          "pitch",
+          "postedAt",
+          "source",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared279": {
+        "type": "object",
+        "properties": {
+          "sectorNodeId": {
+            "$ref": "#/components/schemas/OutputShared0"
+          },
+          "sectorLabel": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "countryCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sectorNodeId",
+          "sectorLabel",
+          "countryCode"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared28": {
+        "minItems": 1,
+        "maxItems": 10,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OutputShared29"
+        }
+      },
+      "OutputShared280": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
+      },
+      "OutputShared281": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
+      },
+      "OutputShared282": {
+        "type": "object",
+        "properties": {
           "stepKey": {
-            "$ref": "#/components/schemas/OutputShared274"
+            "$ref": "#/components/schemas/OutputShared280"
           },
           "stepType": {
             "type": "string",
@@ -12379,7 +12716,7 @@
             "type": "string"
           },
           "phaseKey": {
-            "$ref": "#/components/schemas/OutputShared275"
+            "$ref": "#/components/schemas/OutputShared281"
           },
           "presentation": {
             "oneOf": [
@@ -12393,7 +12730,7 @@
                   "options": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/OutputShared277"
+                      "$ref": "#/components/schemas/OutputShared283"
                     }
                   }
                 },
@@ -12413,7 +12750,7 @@
                   "options": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/OutputShared277"
+                      "$ref": "#/components/schemas/OutputShared283"
                     }
                   },
                   "minSelections": {
@@ -12429,7 +12766,7 @@
                   "exclusiveOptionKeys": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/OutputShared278"
+                      "$ref": "#/components/schemas/OutputShared284"
                     }
                   }
                 },
@@ -12557,7 +12894,7 @@
                   "allowedResourceTypes": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/components/schemas/OutputShared279"
+                      "$ref": "#/components/schemas/OutputShared285"
                     }
                   },
                   "minItems": {
@@ -12614,7 +12951,7 @@
                     "const": "reference_select"
                   },
                   "resourceType": {
-                    "$ref": "#/components/schemas/OutputShared279"
+                    "$ref": "#/components/schemas/OutputShared285"
                   },
                   "vocabularyCodes": {
                     "type": "array",
@@ -12648,7 +12985,7 @@
             ]
           },
           "currentResponse": {
-            "$ref": "#/components/schemas/OutputShared280"
+            "$ref": "#/components/schemas/OutputShared286"
           },
           "context": {
             "type": "object",
@@ -12667,11 +13004,11 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared277": {
+      "OutputShared283": {
         "type": "object",
         "properties": {
           "optionKey": {
-            "$ref": "#/components/schemas/OutputShared278"
+            "$ref": "#/components/schemas/OutputShared284"
           },
           "label": {
             "type": "string"
@@ -12686,11 +13023,11 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared278": {
+      "OutputShared284": {
         "type": "string",
         "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
       },
-      "OutputShared279": {
+      "OutputShared285": {
         "type": "string",
         "enum": [
           "EVIDENCE_DOCUMENT",
@@ -12698,22 +13035,14 @@
           "INVESTOR_MANDATE"
         ]
       },
-      "OutputShared28": {
-        "minItems": 1,
-        "maxItems": 10,
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/OutputShared29"
-        }
-      },
-      "OutputShared280": {
+      "OutputShared286": {
         "type": "object",
         "properties": {
           "id": {
             "$ref": "#/components/schemas/OutputShared0"
           },
           "stepKey": {
-            "$ref": "#/components/schemas/OutputShared274"
+            "$ref": "#/components/schemas/OutputShared280"
           },
           "responseType": {
             "type": "string",
@@ -12727,7 +13056,7 @@
             ]
           },
           "value": {
-            "$ref": "#/components/schemas/OutputShared281"
+            "$ref": "#/components/schemas/OutputShared287"
           },
           "sourceModality": {
             "type": "string",
@@ -12783,7 +13112,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared281": {
+      "OutputShared287": {
         "oneOf": [
           {
             "type": "object",
@@ -12793,7 +13122,7 @@
                 "const": "SINGLE_SELECT"
               },
               "optionKey": {
-                "$ref": "#/components/schemas/OutputShared278"
+                "$ref": "#/components/schemas/OutputShared284"
               }
             },
             "required": [
@@ -12813,7 +13142,7 @@
                 "maxItems": 50,
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/OutputShared278"
+                  "$ref": "#/components/schemas/OutputShared284"
                 }
               }
             },
@@ -12866,7 +13195,7 @@
                 "const": "RESOURCE_REFERENCE"
               },
               "resourceType": {
-                "$ref": "#/components/schemas/OutputShared279"
+                "$ref": "#/components/schemas/OutputShared285"
               },
               "resourceIds": {
                 "minItems": 1,
@@ -12903,7 +13232,7 @@
           }
         ]
       },
-      "OutputShared282": {
+      "OutputShared288": {
         "type": "object",
         "properties": {
           "sourceType": {
@@ -12921,64 +13250,10 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared283": {
+      "OutputShared289": {
         "type": "string",
         "format": "uuid",
         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-      },
-      "OutputShared284": {
-        "type": "object",
-        "properties": {
-          "documentId": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-          },
-          "unreadPages": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 10000
-          },
-          "truncated": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "documentId",
-          "unreadPages",
-          "truncated"
-        ],
-        "additionalProperties": false
-      },
-      "OutputShared285": {
-        "$ref": "#/components/schemas/OutputShared187"
-      },
-      "OutputShared286": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 64
-      },
-      "OutputShared287": {
-        "type": "string",
-        "enum": [
-          "MUST",
-          "STRONG",
-          "NICE",
-          "NEUTRAL",
-          "AVOID",
-          "HARD_EXCLUSION"
-        ]
-      },
-      "OutputShared288": {
-        "$ref": "#/components/schemas/OutputShared187"
-      },
-      "OutputShared289": {
-        "type": "string",
-        "enum": [
-          "LABELS",
-          "MANDATE",
-          "OBJECTIVE"
-        ]
       },
       "OutputShared29": {
         "type": "object",
@@ -13227,6 +13502,60 @@
       "OutputShared290": {
         "type": "object",
         "properties": {
+          "documentId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "unreadPages": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "documentId",
+          "unreadPages",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "OutputShared291": {
+        "$ref": "#/components/schemas/OutputShared187"
+      },
+      "OutputShared292": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "OutputShared293": {
+        "type": "string",
+        "enum": [
+          "MUST",
+          "STRONG",
+          "NICE",
+          "NEUTRAL",
+          "AVOID",
+          "HARD_EXCLUSION"
+        ]
+      },
+      "OutputShared294": {
+        "$ref": "#/components/schemas/OutputShared187"
+      },
+      "OutputShared295": {
+        "type": "string",
+        "enum": [
+          "LABELS",
+          "MANDATE",
+          "OBJECTIVE"
+        ]
+      },
+      "OutputShared296": {
+        "type": "object",
+        "properties": {
           "interestId": {
             "$ref": "#/components/schemas/OutputShared0"
           },
@@ -13284,7 +13613,7 @@
         ],
         "additionalProperties": false
       },
-      "OutputShared291": {
+      "OutputShared297": {
         "type": "string",
         "maxLength": 40
       },
@@ -14756,7 +15085,7 @@
                           "currentStepKey": {
                             "anyOf": [
                               {
-                                "$ref": "#/components/schemas/OutputShared274"
+                                "$ref": "#/components/schemas/OutputShared280"
                               },
                               {
                                 "type": "null"
@@ -14806,7 +15135,7 @@
                           "type": "object",
                           "properties": {
                             "phaseKey": {
-                              "$ref": "#/components/schemas/OutputShared275"
+                              "$ref": "#/components/schemas/OutputShared281"
                             },
                             "label": {
                               "type": "string"
@@ -14822,7 +15151,7 @@
                       "currentStep": {
                         "anyOf": [
                           {
-                            "$ref": "#/components/schemas/OutputShared276"
+                            "$ref": "#/components/schemas/OutputShared282"
                           },
                           {
                             "type": "null"
@@ -14835,7 +15164,7 @@
                           "currentStepKey": {
                             "anyOf": [
                               {
-                                "$ref": "#/components/schemas/OutputShared274"
+                                "$ref": "#/components/schemas/OutputShared280"
                               },
                               {
                                 "type": "null"
@@ -14845,7 +15174,7 @@
                           "currentPhaseKey": {
                             "anyOf": [
                               {
-                                "$ref": "#/components/schemas/OutputShared275"
+                                "$ref": "#/components/schemas/OutputShared281"
                               },
                               {
                                 "type": "null"
@@ -14858,10 +15187,10 @@
                               "type": "object",
                               "properties": {
                                 "stepKey": {
-                                  "$ref": "#/components/schemas/OutputShared274"
+                                  "$ref": "#/components/schemas/OutputShared280"
                                 },
                                 "phaseKey": {
-                                  "$ref": "#/components/schemas/OutputShared275"
+                                  "$ref": "#/components/schemas/OutputShared281"
                                 },
                                 "required": {
                                   "type": "boolean"
@@ -14925,13 +15254,13 @@
                               "$ref": "#/components/schemas/OutputShared0"
                             },
                             "stepKey": {
-                              "$ref": "#/components/schemas/OutputShared274"
+                              "$ref": "#/components/schemas/OutputShared280"
                             },
                             "targetField": {
                               "type": "string"
                             },
                             "suggestedValue": {
-                              "$ref": "#/components/schemas/OutputShared281"
+                              "$ref": "#/components/schemas/OutputShared287"
                             },
                             "confidence": {
                               "type": [
@@ -14957,7 +15286,7 @@
                               "maxItems": 20,
                               "type": "array",
                               "items": {
-                                "$ref": "#/components/schemas/OutputShared282"
+                                "$ref": "#/components/schemas/OutputShared288"
                               }
                             },
                             "rationale": {
@@ -14990,7 +15319,7 @@
                       "responses": {
                         "type": "array",
                         "items": {
-                          "$ref": "#/components/schemas/OutputShared280"
+                          "$ref": "#/components/schemas/OutputShared286"
                         }
                       },
                       "pendingQuestions": {
@@ -15002,7 +15331,7 @@
                               "$ref": "#/components/schemas/OutputShared0"
                             },
                             "stepKey": {
-                              "$ref": "#/components/schemas/OutputShared274"
+                              "$ref": "#/components/schemas/OutputShared280"
                             },
                             "factKey": {
                               "type": "string"
@@ -15043,10 +15372,10 @@
                                     "maxLength": 120
                                   },
                                   "stepKey": {
-                                    "$ref": "#/components/schemas/OutputShared274"
+                                    "$ref": "#/components/schemas/OutputShared280"
                                   },
                                   "value": {
-                                    "$ref": "#/components/schemas/OutputShared281"
+                                    "$ref": "#/components/schemas/OutputShared287"
                                   }
                                 },
                                 "required": [
@@ -15081,13 +15410,13 @@
                           "becameEligibleStepKeys": {
                             "type": "array",
                             "items": {
-                              "$ref": "#/components/schemas/OutputShared274"
+                              "$ref": "#/components/schemas/OutputShared280"
                             }
                           },
                           "becameIneligibleStepKeys": {
                             "type": "array",
                             "items": {
-                              "$ref": "#/components/schemas/OutputShared274"
+                              "$ref": "#/components/schemas/OutputShared280"
                             }
                           }
                         },
@@ -15098,20 +15427,20 @@
                         "additionalProperties": false
                       },
                       "askedStep": {
-                        "$ref": "#/components/schemas/OutputShared276"
+                        "$ref": "#/components/schemas/OutputShared282"
                       },
                       "reviewedDocumentIds": {
                         "maxItems": 50,
                         "type": "array",
                         "items": {
-                          "$ref": "#/components/schemas/OutputShared283"
+                          "$ref": "#/components/schemas/OutputShared289"
                         }
                       },
                       "documentNotes": {
                         "maxItems": 50,
                         "type": "array",
                         "items": {
-                          "$ref": "#/components/schemas/OutputShared284"
+                          "$ref": "#/components/schemas/OutputShared290"
                         }
                       }
                     },
@@ -15209,13 +15538,13 @@
                                 "$ref": "#/components/schemas/OutputShared96"
                               },
                               "min": {
-                                "$ref": "#/components/schemas/OutputShared285"
+                                "$ref": "#/components/schemas/OutputShared291"
                               },
                               "typical": {
-                                "$ref": "#/components/schemas/OutputShared285"
+                                "$ref": "#/components/schemas/OutputShared291"
                               },
                               "max": {
-                                "$ref": "#/components/schemas/OutputShared285"
+                                "$ref": "#/components/schemas/OutputShared291"
                               }
                             },
                             "required": [
@@ -15294,7 +15623,7 @@
                                       "maxItems": 50,
                                       "type": "array",
                                       "items": {
-                                        "$ref": "#/components/schemas/OutputShared286"
+                                        "$ref": "#/components/schemas/OutputShared292"
                                       }
                                     }
                                   },
@@ -15312,7 +15641,7 @@
                                       "const": "amount"
                                     },
                                     "amount": {
-                                      "$ref": "#/components/schemas/OutputShared285"
+                                      "$ref": "#/components/schemas/OutputShared291"
                                     },
                                     "currency": {
                                       "$ref": "#/components/schemas/OutputShared96"
@@ -15347,7 +15676,7 @@
                               ]
                             },
                             "importance": {
-                              "$ref": "#/components/schemas/OutputShared287"
+                              "$ref": "#/components/schemas/OutputShared293"
                             },
                             "isHardExclusion": {
                               "type": "boolean"
@@ -15379,7 +15708,7 @@
                               "type": "string"
                             },
                             "preferenceStrength": {
-                              "$ref": "#/components/schemas/OutputShared287"
+                              "$ref": "#/components/schemas/OutputShared293"
                             },
                             "isExclusion": {
                               "type": "boolean"
@@ -15461,7 +15790,7 @@
                         "type": "object",
                         "properties": {
                           "amount": {
-                            "$ref": "#/components/schemas/OutputShared288"
+                            "$ref": "#/components/schemas/OutputShared294"
                           },
                           "currency": {
                             "$ref": "#/components/schemas/OutputShared96"
@@ -15517,7 +15846,7 @@
                                 ]
                               },
                               "amount": {
-                                "$ref": "#/components/schemas/OutputShared288"
+                                "$ref": "#/components/schemas/OutputShared294"
                               }
                             },
                             "required": [
@@ -15587,7 +15916,7 @@
                 "maxItems": 3,
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/OutputShared289"
+                  "$ref": "#/components/schemas/OutputShared295"
                 }
               }
             },
@@ -15765,6 +16094,80 @@
           "scansLast30Days",
           "version",
           "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "QExploreSearchQuery": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "additionalProperties": false
+      },
+      "QExploreSearchResult": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "chips": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared274"
+            }
+          },
+          "companies": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared275"
+            }
+          },
+          "investors": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared276"
+            }
+          },
+          "people": {
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared277"
+            }
+          },
+          "pitches": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared278"
+            }
+          },
+          "related": {
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputShared279"
+            }
+          }
+        },
+        "required": [
+          "query",
+          "chips",
+          "companies",
+          "investors",
+          "people",
+          "pitches",
+          "related"
         ],
         "additionalProperties": false
       },

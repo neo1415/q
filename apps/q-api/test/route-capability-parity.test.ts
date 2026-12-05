@@ -684,6 +684,12 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
     cap("tool.get_relationship"),
   "api/http/relationship-record.ts GET NETWORK_INVESTOR_RELATIONSHIP_RECORD_PATH":
     cap("tool.get_relationship"),
+  // Mobile page loaders item 10: the profile's onboarding answers, composed
+  // from the onboarding, mandate, objective and taxonomy reads as the person;
+  // Q reads the same answers through get_onboarding_state.
+  "api/http/profile-answers.ts GET ME_PROFILE_ANSWERS_PATH": cap(
+    "tool.get_onboarding_state",
+  ),
   // CRM record: the GateQ applications on one relationship, shown on the
   // relationship page; Q reaches the same submissions through the inbox.
   "api/http/network-interests.ts GET NETWORK_RELATIONSHIP_GATEQ_APPLICATIONS_PATH":
@@ -912,6 +918,11 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   // Mobile (2026-12-04): the search palette, from page reads as the person.
   "q-api/http/q-search-palette.ts GET Q_SEARCH_PALETTE_PATH": exempt(
     "the search palette (names among people the person already sees, a Q Card by its whole @handle, network videos), composed from reads already classified here under the person's token; the /search page is exempt the same way and Q links public Q Cards directly",
+  ),
+  // Mobile page loaders item 12: Explore's search, composed from reads
+  // already classified here (the index, own relationships, Discover).
+  "q-api/http/q-explore-search.ts GET Q_EXPLORE_SEARCH_PATH": cap(
+    "tool.search_companies",
   ),
   // Mobile phase 2: who the person acts as, the first read a phone makes.
   "q-api/http/q-me-context.ts GET Q_ME_CONTEXT_PATH": exempt(

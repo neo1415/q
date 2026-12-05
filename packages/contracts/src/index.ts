@@ -39,6 +39,7 @@ export * from "./http/invitation-preview-own.js";
 export * from "./http/kyb-view.js";
 export * from "./http/connection-requests-inbox.js";
 export * from "./http/profile-answers.js";
+export * from "./http/q-explore-search.js";
 
 export const PACKAGE_NAME = "@capital-q/contracts" as const;
 

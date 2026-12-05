@@ -65,7 +65,6 @@ export default async function ExplorePage({
     const search = await loadExploreSearch({
       query,
       tab: searchTabOf(params.tab),
-      sectors,
     }).catch(() => undefined);
     return (
       <div className="flex w-full flex-col gap-4 px-4 pt-4 pb-[calc(var(--cq-bottom-nav-height)+88px)] sm:px-6 lg:px-8 lg:pt-7 lg:pb-16">
