@@ -103,18 +103,28 @@ export function companiesMapAskOf(
  * hands back to research only when no location is known and they asked
  * for public information (runCompaniesMap). Never for a document being
  * written or an action they asked for.
+ *
+ * Live 2026-12-05 (run f9c0d534): "put the companies I saved on a map" was
+ * read as a page to open (TOOL_REQUEST, NAVIGATE, no destination) and
+ * reached the answer that way, so no map was drawn by code and the model's
+ * answer laid out every company the run had read. When the reading itself
+ * asks for a map (v101 `map`), a tool request that opened nothing and
+ * asked for no action is still answered with the map.
  */
 export function mayDrawCompaniesMap(request: {
   readonly writingDocument?: boolean | undefined;
   readonly askedAction?: string | undefined;
   readonly turnKind?: string | undefined;
+  readonly companiesMap?: unknown;
 }): boolean {
   return (
     request.writingDocument !== true &&
     request.askedAction === undefined &&
     (request.turnKind === undefined ||
       request.turnKind === "QUESTION_TO_Q" ||
-      request.turnKind === "RESEARCH_REQUEST")
+      request.turnKind === "RESEARCH_REQUEST" ||
+      (request.turnKind === "TOOL_REQUEST" &&
+        request.companiesMap !== undefined))
   );
 }
 

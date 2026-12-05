@@ -5978,6 +5978,9 @@ export function createSpecialistQAnswer(
           // A8 v86: the company media asked for (booleans only).
           mediaPitch: read.companyMedia?.pitch ?? null,
           mediaPicture: read.companyMedia?.picture ?? null,
+          // v101: the map's set and a pipeline overview (closed values).
+          map: read.map?.scope ?? null,
+          pipelineSummary: read.pipelineSummary != null,
         },
         "q turn read",
       );
