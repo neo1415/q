@@ -41,6 +41,19 @@ export function withoutUnaskedMoves(
   );
 }
 
+/** Live 2026-10-30: a yes to an offer code did not record moves nothing. */
+export const UNRECORDED_OFFER_MOVE =
+  "They said yes to something your last answer offered, but where it would take them was not recorded, so their screen does not move this turn. Answer here, in place, from what you hold; do not say you are opening or taking them anywhere.";
+
+/**
+ * Live 5 Dec 2026 (run 1efbe6dc, "show me the companies I saved" opened
+ * the first saved company): the reading named one of their own sets
+ * (QAnswerRequest.setPlace), so no tool opens one record or page of it;
+ * whether the set's page comes up is code's.
+ */
+export const SET_PLACE_MOVE =
+  "They asked to see one of their own lists, not one record: no record or page opens from a tool this turn, and the list's own page is code's to bring up. Answer here, naming what the list holds; never say you opened or are opening a record or page.";
+
 /**
  * Live 2026-10-30: whether a tool's authorised result would move the
  * person's screen (its clientAction is a move). Used to refuse a move on a
@@ -53,4 +66,44 @@ export function carriesScreenMove(data: unknown): boolean {
   if (typeof action !== "object" || action === null) return false;
   const kind = (action as { readonly kind?: unknown }).kind;
   return typeof kind === "string" && MOVES.has(kind);
+}
+
+/**
+ * The runs whose screen no tool result moves (bounded, in memory), each
+ * with what the model is told when a tool's result would move it: a yes
+ * to an offer code did not record, or a set the reading named.
+ */
+export function createUnmovedRuns(limit = 256) {
+  const runs = new Map<string, string>();
+  return {
+    mark(request: {
+      readonly runId: string;
+      readonly offerTakenUnrecorded?: true | undefined;
+      readonly setPlace?: string | undefined;
+    }): void {
+      const why =
+        request.offerTakenUnrecorded === true
+          ? UNRECORDED_OFFER_MOVE
+          : request.setPlace === undefined
+            ? null
+            : SET_PLACE_MOVE;
+      if (why === null) return;
+      runs.set(request.runId, why);
+      const [oldest] = runs.keys();
+      if (runs.size > limit && oldest !== undefined) runs.delete(oldest);
+    },
+    /** C3: a yes to an offer code holds no record of acts on nothing. */
+    offerUnrecorded: (runId: string): boolean =>
+      runs.get(runId) === UNRECORDED_OFFER_MOVE,
+    /** The refusal for a tool result that would move their screen; null: none. */
+    refusal(
+      runId: string,
+      result: { readonly ok: boolean; readonly data?: unknown },
+    ): string | null {
+      const why = runs.get(runId);
+      return why !== undefined && result.ok && carriesScreenMove(result.data)
+        ? why
+        : null;
+    },
+  };
 }

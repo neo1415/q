@@ -5,7 +5,11 @@ import {
   type QNavigationOfferBlock,
   type QResultBlock,
 } from "@capital-q/contracts";
-import { type QTurnReading } from "@capital-q/model-gateway/q";
+import {
+  askerSideOf,
+  canOpenFor,
+  type QTurnReading,
+} from "@capital-q/model-gateway/q";
 import {
   readsAsGo,
   type TurnNavigationIntentV84,
@@ -15,10 +19,10 @@ import {
   type QAnswerRequest,
   type QConversationMessage,
 } from "@capital-q/q-runtime";
-import { MANAGER_SCREENS } from "@capital-q/q-tools";
+import { INVESTOR_SCREENS, MANAGER_SCREENS } from "@capital-q/q-tools";
 
 import { questionAfterMove } from "./answer-turn-asks.js";
-import { asksToGo } from "./page-request.js";
+import { ANSWERED_IN_PLACE, asksToGo } from "./page-request.js";
 import { type TabAsk } from "./tab-request.js";
 import { namesWebAddress } from "./tool-focus.js";
 
@@ -553,3 +557,99 @@ export const VISIBILITY_EXPLANATIONS: Readonly<
   organisation_private:
     "Making your company private means only people in your organisation can see it: investors can no longer find it, and I won't mention it to them. If it's in investor recommendations now, it leaves them until it's visible again.",
 };
+
+/**
+ * Their own sets: lists of companies, investors or relationships, each with
+ * its own page (Discover's saved and passed views, the pipeline, Discover).
+ */
+const SET_PLACES: ReadonlySet<QNavigateDestination> = new Set([
+  "SAVED",
+  "PASSED",
+  "SAVED_COMPARE",
+  "CRM_PIPELINE",
+  "RELATIONSHIPS",
+  "DISCOVER",
+  "RESULTS",
+  "YOUR_COMPANIES",
+  "INVESTORS",
+  "TOP_INVESTORS",
+  "CAPITAL_INVESTORS",
+  "COMPANY_INTEREST",
+]);
+
+/** A reading as the set rules read it (v85's navigation destination). */
+export type SetPlaceReading = {
+  readonly confidence?: string | undefined;
+  readonly navigation?:
+    | (TurnNavigationIntentV84 & {
+        readonly destination?: QNavigateDestination | null | undefined;
+      })
+    | null
+    | undefined;
+} | null;
+
+/**
+ * Live 5 Dec 2026 on 26f510ea4 (fictional Savanna, run 1efbe6dc): "show me
+ * the companies I saved" was read OFFER_ONLY with destination SAVED, and
+ * the answer model then opened the first saved company's relationship page
+ * ("I've opened Watchly's relationship page."). A set the reading names
+ * (navigation.destination, not negated) is where the turn is: its own
+ * page, never one record of it. The reading's fields, never the words;
+ * a low-confidence reading names none.
+ */
+export function setPlaceOf(read: SetPlaceReading): QNavigateDestination | null {
+  if (read?.confidence === "LOW") return null;
+  const navigation = read?.navigation ?? null;
+  if (navigation === null || navigation.negated) return null;
+  // CONTEXT (a page beside a new topic) is the page-move decision's.
+  if (navigation.mode !== "GO" && navigation.mode !== "OFFER_ONLY") return null;
+  const place = navigation.destination ?? null;
+  return place !== null && SET_PLACES.has(place) ? place : null;
+}
+
+/**
+ * Whether code moves to that set with the answer (N1): GO, or a SHOW
+ * (OFFER_ONLY) of a set Q does not say in place, which opens at once as a
+ * "show me the saved page" does. The pipeline shown is said in place and
+ * offered (N1, ANSWERED_IN_PLACE).
+ */
+export function setMoveOf(read: SetPlaceReading): QNavigateDestination | null {
+  const place = setPlaceOf(read);
+  const mode = read?.navigation?.mode;
+  if (place === null) return null;
+  if (mode === "GO") return place;
+  return mode === "OFFER_ONLY" && !ANSWERED_IN_PLACE.has(place) ? place : null;
+}
+
+/**
+ * One of their own screens code may open for them: not a founder asking
+ * for an investor's screen, not a founder's own page for an investor, a
+ * company's visibility only with a company in the run, and a page the
+ * site map and this run's capabilities let them open (canOpenFor).
+ */
+export function mayOpenOwn(
+  request: QAnswerRequest,
+  to: QNavigateDestination,
+): boolean {
+  const side = askerSideOf(request);
+  return (
+    !(
+      to === "COMPANY_VISIBILITY" &&
+      !request.subjects.some((subject) => subject.kind === "COMPANY")
+    ) &&
+    !(INVESTOR_SCREENS.has(to) && side === "FOUNDER") &&
+    !(FOUNDER_OWN_PAGES.has(to) && side !== "FOUNDER") &&
+    canOpenFor(request)(to)
+  );
+}
+
+/** The set's own move, with the answer (setMoveOf), where they may open it. */
+export function setMoveBlocks(
+  request: QAnswerRequest,
+  read: SetPlaceReading,
+): QResultBlock[] | null {
+  const to = setMoveOf(read);
+  return to === null || !mayOpenOwn(request, to)
+    ? null
+    : [{ kind: "UI_INTENT", intent: { kind: "NAVIGATE", destination: to } }];
+}

@@ -674,6 +674,13 @@ export type QAnswerRequest = QOrchestrationSubjectContext & {
    */
   readonly offerTakenUnrecorded?: true | undefined;
   /**
+   * Live 5 Dec 2026: the turn reader named one of their own sets (saved,
+   * passed, pipeline, Discover) as where the turn is. No tool result moves
+   * their screen to one record or page this turn: the set's own move, if
+   * any, is code's (leadBlocks). Absent: no set named.
+   */
+  readonly setPlace?: QNavigateDestination | undefined;
+  /**
    * C3 (13 Nov 2026): they took Q up on the offer recorded with Q's last
    * answer (QRecordedOffer), read by meaning (TURN_READER acceptsOffer).
    * The answer does exactly that offer now, with the tool it named, under

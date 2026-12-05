@@ -187,6 +187,8 @@ export function speculationMisfit(input: {
   // HQ-5: a discovery turn is code's question or code's exit, never an
   // answer written before discovery decided.
   if (final.discovery !== undefined) return "SHAPE";
+  // A set named (setPlace): the speculation's tools may have opened a record.
+  if (final.setPlace !== undefined) return "SHAPE";
   // HQ-1: a typed speculation was written as a quick lookup. Adopted only
   // where the reading reads exactly that: the same work and shape, so the
   // same task class, reasoning level and shape note (no part, no question
