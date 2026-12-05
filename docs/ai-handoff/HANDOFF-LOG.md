@@ -2413,3 +2413,13 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - "show me the companies I saved": NAVIGATE SAVED, 5.4 s;
   - "the companies I passed on": NAVIGATE PASSED, 7.1 s (but see the Discover-feed observation in STATE);
   - "pull up Watchly": OPEN_RECORD_PAGE COMPANY, 5.7 s.
+
+## 5 Dec 2026, 14:50 Lagos — integration lead (Claude)
+
+- Released `9162323ad` (gate PASS 1853 s, all four services SUCCESS 13:34 UTC; rollback `32a829646`; no migration).
+  - `678725243` fix: Q no longer states an unread page as empty. Screen text says unread sections are "unknown, not empty"; uncited NO_EVIDENCE FACT findings are dropped beside a cited finding, otherwise retyped INFERENCE (`model-gateway/src/q/unsupported-facts.ts`). Cause of the live "current Discover feed has no companies showing" claim, found from code (prod read was not available to the worker).
+  - `c10-privacy-docs`: TURN_READER v99 `documentAsk` decides attached-document summary/critique/question (audit item 5); item 17 was already built in v93, tests added. Live eval prepared, not run (no model key here).
+- Live (Savanna, typed): saved and passed opened directly with no empty-feed finding; "is anyone else looking at Watchly?" was withheld.
+- Seen, open: in that answer the text said Watchly is "saved, with no interest or relationship yet", while the finding and page say "in diligence". Q contradicted its own record; investigate the own-record line.
+- Open: `apps/web/app/(app)/discover/page.tsx:194` turns a failed feed load into total 0 (unknown → zero).
+- Next: C10 audit items 7–16; item 5 live check with an attached document.
