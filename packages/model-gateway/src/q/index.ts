@@ -351,7 +351,7 @@ export {
 } from "./conversation-evidence.js";
 // The seam's read cache, for the composition that must forget a person's
 // reads when an approved action of theirs executes outside any run.
-export { createReadCache, type ReadCache } from "./read-cache.js";
+export { asksForFresh, createReadCache, type ReadCache } from "./read-cache.js";
 // XLSX-002: a filed answer drops what only made sense on screen.
 export { claimsOnScreen } from "./screen-claims.js";
 export { boundedCompletedMessage } from "./completed-event.js";
