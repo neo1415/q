@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 // Server pages stream several blocks; a loaded CI runner needs longer than
 // the 10s default to settle them. The assertions stay exactly the same.
@@ -108,24 +109,46 @@ vi.mock("@capital-q/api-client", async (load) => ({
     ) => {
       const { readNeedsYou } = await import("@capital-q/network/needs-you");
       const { pendingDeckSections } = await import("@capital-q/q-core/arrival");
+      const contracts = await import("@capital-q/contracts");
       return readNeedsYou(
         {
-          ownRelationships: async () => {
-            const items: unknown = await mocks.relationships();
-            if (!Array.isArray(items)) throw new Error("unreadable");
-            return items as never;
-          },
-          notices: async () => (await mocks.notices()).items,
-          reminders: async () => (await mocks.reminders()).items,
+          ownRelationships: async () =>
+            contracts.RelationshipSummaryDtoSchema.array().parse(
+              await mocks.relationships(),
+            ),
+          notices: async () =>
+            contracts.NotificationListSchema.pick({ items: true }).parse(
+              await mocks.notices(),
+            ).items,
+          reminders: async () =>
+            contracts.ReminderListSchema.parse(await mocks.reminders()).items,
           briefs: () => Promise.resolve([]),
           unread: () => Promise.resolve(new Map()),
-          commitments: async () => (await mocks.facts()) ?? {},
-          relationshipCommitments: (id: string) => mocks.commitments(null, id),
-          deckPending: async () => pendingDeckSections(await mocks.deck()),
+          commitments: async () =>
+            z
+              .record(
+                z.string(),
+                z.object({
+                  next: contracts.CommitmentNextStepSchema,
+                  amount: z.string(),
+                  currencyCode: z.string(),
+                }),
+              )
+              .parse(await mocks.facts()),
+          relationshipCommitments: async (id: string) =>
+            contracts.RelationshipCommitmentsDtoSchema.parse(
+              await mocks.commitments(null, id),
+            ),
+          deckPending: async () =>
+            pendingDeckSections(
+              contracts.CompanyDeckViewSchema.parse(await mocks.deck()),
+            ),
         },
         {
           side: query.companyId === undefined ? "INVESTOR" : "COMPANY",
-          now: Date.now(),
+          // The API's own clock, fixed here: before every fixture's
+          // "later" and after every notice.
+          now: Date.parse("2026-10-20T10:00:00.000Z"),
           queue: query.parts !== "steps",
         },
       );

@@ -82,10 +82,7 @@ import type { ActorContext } from "@capital-q/security";
 import { photoLookup, type NamedPhotos } from "./named-photos.js";
 import { replyOwnRefusal } from "./own-reads.js";
 import { readRankedPipeline } from "./pipeline-ranked.js";
-import {
-  createQFitScores,
-  type QFitScores,
-} from "../q/fit-scores-client.js";
+import { createQFitScores, type QFitScores } from "../q/fit-scores-client.js";
 
 import {
   getActorContext,

@@ -7,11 +7,7 @@ import {
   type ReminderDto,
 } from "@capital-q/contracts";
 
-import {
-  nextStepOf,
-  rowFacts,
-  type CommitmentFact,
-} from "../steps/index.js";
+import { nextStepOf, rowFacts, type CommitmentFact } from "../steps/index.js";
 
 /**
  * Relationship digests (moved from the web's relationship-data.ts,
@@ -210,23 +206,23 @@ export async function readRelationshipDigests(
   if (page.length === 0) return [];
   const [briefs, reminders, counterparts, unread, commitments] =
     await Promise.all([
-    reads
-      .briefs(page.map((item) => item.relationshipId))
-      .then(
-        (list) => new Map(list.map((brief) => [brief.relationshipId, brief])),
-      )
-      .catch(() => new Map<string, RelationshipBrief>()),
-    reads.reminders().catch(() => [] as readonly ReminderDto[]),
-    Promise.all(
-      page.map((item) =>
-        counterpartOf(reads, input.side, item).catch(() => null),
+      reads
+        .briefs(page.map((item) => item.relationshipId))
+        .then(
+          (list) => new Map(list.map((brief) => [brief.relationshipId, brief])),
+        )
+        .catch(() => new Map<string, RelationshipBrief>()),
+      reads.reminders().catch(() => [] as readonly ReminderDto[]),
+      Promise.all(
+        page.map((item) =>
+          counterpartOf(reads, input.side, item).catch(() => null),
+        ),
       ),
-    ),
-    reads.unread().catch(() => new Map<string, number>()),
-    reads
-      .commitments()
-      .catch(() => ({}) as Readonly<Record<string, CommitmentFact>>),
-  ]);
+      reads.unread().catch(() => new Map<string, number>()),
+      reads
+        .commitments()
+        .catch((): Readonly<Record<string, CommitmentFact>> => ({})),
+    ]);
   return page.map((item, at) => {
     const digest = stepDigest(
       item,

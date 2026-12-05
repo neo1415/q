@@ -71,7 +71,9 @@ function cursorPosition(
 export async function readRankedPipeline(
   app: FastifyInstance,
   request: FastifyRequest,
-  query: RelationshipPipelineRankedQuery & { readonly sort: RankedPipelineSort },
+  query: RelationshipPipelineRankedQuery & {
+    readonly sort: RankedPipelineSort;
+  },
   fitScores: QFitScores,
 ): Promise<RelationshipPipelineDto> {
   const read = ownReader(app, request);

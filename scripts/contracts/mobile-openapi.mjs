@@ -399,6 +399,101 @@ function operations(c) {
         ],
       },
     },
+    // ---- api: the Relationships pipeline, Needs you and next steps -------
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "NETWORK_INVESTOR_PIPELINE_PATH"),
+      operationId: "queryInvestorPipeline",
+      summary:
+        "The caller's investor organisation's pipeline, a page at a time. sort=suitability ranks each page by Suitability with their own mandate (unknown last, ties in the API's order) and pages by the API's cursor; a Unicorn Potential view (unicorn, unicorn-scored, unicorn-40/60/80, unicorn-insufficient) ranks the whole pipeline (up to 10 pages read) and pages it by its own opaque cursor. Scores are the Q API's for this reader; unicornAvailable says whether any Unicorn Potential was sent (premium). Pass nextCursor back as given.",
+      parameters: [
+        {
+          name: "q",
+          in: "query",
+          required: false,
+          description: "Search text (at most 120 characters).",
+          schema: { type: "string", maxLength: 120 },
+        },
+        {
+          name: "state",
+          in: "query",
+          required: false,
+          description: "Only relationships in this state.",
+          schema: { type: "string" },
+        },
+        {
+          name: "sort",
+          in: "query",
+          required: false,
+          description:
+            "recent (default), oldest, name, name-desc, suitability, or a Unicorn Potential view.",
+          schema: {
+            type: "string",
+            enum: [
+              "recent",
+              "oldest",
+              "name",
+              "name-desc",
+              ...need(c, "RANKED_PIPELINE_SORTS"),
+            ],
+          },
+        },
+        {
+          name: "cursor",
+          in: "query",
+          required: false,
+          description: "The previous page's nextCursor, unchanged.",
+          schema: { type: "string", maxLength: 1024 },
+        },
+        {
+          name: "pageSize",
+          in: "query",
+          required: false,
+          description: "1 to 50 (a Unicorn view always pages by 50).",
+          schema: { type: "integer", minimum: 1, maximum: 50 },
+        },
+      ],
+      responses: {
+        200: [
+          "RelationshipPipeline",
+          "RelationshipPipelineDtoSchema",
+          "One page, in the order asked.",
+        ],
+      },
+    },
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "NETWORK_RELATIONSHIPS_NEEDS_YOU_PATH"),
+      operationId: "getRelationshipNeedsYou",
+      summary:
+        "What needs the caller on Relationships: every relationship of their own list with its one next step (codes; the client words them) and when it last moved, the counts by state, and (unless parts=steps) the Needs you queue, newest first: notices folded per relationship and kind, due reminders, their own steps, a founder's deck reading to check, an investor's investments with no amount recorded. unavailable: the notices could not be read.",
+      parameters: [
+        {
+          name: "companyId",
+          in: "query",
+          required: false,
+          description:
+            "A founder's own company; absent: the caller's investor organisation.",
+          schema: { type: "string", format: "uuid" },
+        },
+        {
+          name: "parts",
+          in: "query",
+          required: false,
+          description: "all (default) or steps (no queue).",
+          schema: { type: "string", enum: ["all", "steps"] },
+        },
+      ],
+      responses: {
+        200: [
+          "RelationshipNeedsYou",
+          "RelationshipNeedsYouDtoSchema",
+          "The steps, the counts and the queue.",
+        ],
+      },
+    },
     // ---- api: one relationship's record, from either side ----------------
     {
       service: "api",

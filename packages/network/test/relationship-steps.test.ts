@@ -28,7 +28,8 @@ import {
  */
 
 const NOW = Date.parse("2026-10-16T10:00:00.000Z");
-const id = (n: number) => `d0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const id = (n: number) =>
+  `d0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const company = (n: number) =>
   `c0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -62,7 +63,11 @@ describe("nextStepOf", () => {
         row,
         facts({
           unread: 2,
-          diligence: { openRequests: 1, firstOpenTitle: "Deck", unopenedShares: 0 },
+          diligence: {
+            openRequests: 1,
+            firstOpenTitle: "Deck",
+            unopenedShares: 0,
+          },
         }),
         "COMPANY",
         NOW,
@@ -78,7 +83,11 @@ describe("nextStepOf", () => {
         row,
         facts({
           unread: 2,
-          commitment: { next: "CONFIRM_AMOUNT", amount: "10", currencyCode: "USD" },
+          commitment: {
+            next: "CONFIRM_AMOUNT",
+            amount: "10",
+            currencyCode: "USD",
+          },
         }),
         "INVESTOR",
         NOW,
@@ -95,9 +104,13 @@ describe("nextStepOf", () => {
   });
 
   it("never offers a call over calls it could not read; a booked call is not urgent", () => {
-    expect(nextStepOf(item(1), rowFacts(undefined, 0), "INVESTOR", NOW)).toEqual(
-      { kind: "BOOK_CALL", urgent: false, connectedSince: item(1).stateSince },
-    );
+    expect(
+      nextStepOf(item(1), rowFacts(undefined, 0), "INVESTOR", NOW),
+    ).toEqual({
+      kind: "BOOK_CALL",
+      urgent: false,
+      connectedSince: item(1).stateSince,
+    });
     expect(
       nextStepOf(item(1), facts({ callsRead: false }), "INVESTOR", NOW).kind,
     ).toBe("CALLS_UNREAD");
@@ -119,7 +132,10 @@ describe("nextStepOf", () => {
   });
 });
 
-const notice = (n: number, fields: Partial<NotificationDto> = {}): NotificationDto => ({
+const notice = (
+  n: number,
+  fields: Partial<NotificationDto> = {},
+): NotificationDto => ({
   id: `e0000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
   kind: "CHAT_MESSAGE",
   title: `Co 1 sent message ${String(n)}`,
@@ -151,7 +167,11 @@ describe("needsYouCards (codes)", () => {
       side: "INVESTOR",
       now: NOW,
       steps: [
-        { item: item(1), step: { kind: "REPLY", urgent: true, unread: 2 }, at: item(1).stateSince },
+        {
+          item: item(1),
+          step: { kind: "REPLY", urgent: true, unread: 2 },
+          at: item(1).stateSince,
+        },
       ],
     });
     expect(cards).toHaveLength(1);
@@ -166,7 +186,11 @@ describe("needsYouCards (codes)", () => {
 
   it("keeps a step put off with Later out until it is due, and leads with the deck review", () => {
     const decide = item(1, { nextStep: "DECIDE_NEXT_STEP" });
-    const step = { item: decide, step: nextStepOf(decide, undefined, "COMPANY", NOW), at: decide.stateSince };
+    const step = {
+      item: decide,
+      step: nextStepOf(decide, undefined, "COMPANY", NOW),
+      at: decide.stateSince,
+    };
     expect(
       needsYouCards({
         notices: [],
@@ -289,22 +313,50 @@ describe("ranked pipeline pages", () => {
     );
 
   it("Suitability ranks one page and keeps its count and cursor", () => {
-    const ranked = suitabilityPage(page, scores({ 2: { suitability: 80 }, 3: { suitability: 80 } }));
-    expect(ranked.items.map((row) => row.relationshipId)).toEqual([id(2), id(3), id(1)]);
+    const ranked = suitabilityPage(
+      page,
+      scores({ 2: { suitability: 80 }, 3: { suitability: 80 } }),
+    );
+    expect(ranked.items.map((row) => row.relationshipId)).toEqual([
+      id(2),
+      id(3),
+      id(1),
+    ]);
     expect(ranked.nextCursor).toBe("next");
     expect(ranked.total).toBe(3);
   });
 
   it("a Unicorn view pages the ranked whole; not entitled is the first page", () => {
     const cell = (score: number | null) => ({
-      unicorn: { status: score === null ? ("INSUFFICIENT_EVIDENCE" as const) : ("SCORED" as const), score },
+      unicorn: {
+        status:
+          score === null
+            ? ("INSUFFICIENT_EVIDENCE" as const)
+            : ("SCORED" as const),
+        score,
+      },
     });
     const whole = { ...page, nextCursor: null };
-    const first = unicornPipelinePage(whole, scores({ 1: cell(10), 2: cell(null), 3: cell(70) }), "unicorn", 0, 2);
-    expect(first.items.map((row) => row.relationshipId)).toEqual([id(3), id(1)]);
+    const first = unicornPipelinePage(
+      whole,
+      scores({ 1: cell(10), 2: cell(null), 3: cell(70) }),
+      "unicorn",
+      0,
+      2,
+    );
+    expect(first.items.map((row) => row.relationshipId)).toEqual([
+      id(3),
+      id(1),
+    ]);
     expect(first.next).toBe(2);
     expect(first.totalExact).toBe(true);
-    const plain = unicornPipelinePage(page, scores({ 1: { suitability: 5 } }), "unicorn-40", 0, 2);
+    const plain = unicornPipelinePage(
+      page,
+      scores({ 1: { suitability: 5 } }),
+      "unicorn-40",
+      0,
+      2,
+    );
     expect(plain.items).toHaveLength(2);
     expect(plain.next).toBeNull();
     expect(plain.nextCursor).toBeNull();

@@ -422,9 +422,7 @@ export function needsYouCards(input: {
       }[]
     | undefined;
   readonly deckReview?:
-    | { readonly pending: number; readonly at: string }
-    | null
-    | undefined;
+    { readonly pending: number; readonly at: string } | null | undefined;
 }): readonly NeedsYouCardDto[] {
   const byCounterpart = new Map(
     input.items.map((item) => [item.counterpart.id.toLowerCase(), item]),

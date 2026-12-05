@@ -677,6 +677,11 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   "api/http/relationship-digests.ts GET NETWORK_RELATIONSHIP_DIGESTS_PATH": cap(
     "navigate.RELATIONSHIPS",
   ),
+  // Mobile (5 Dec 2026): the Overview's Needs you queue and each
+  // relationship's own next step, composed from the reads above; the
+  // relationships screen's.
+  "api/http/relationship-needs-you.ts GET NETWORK_RELATIONSHIPS_NEEDS_YOU_PATH":
+    cap("navigate.RELATIONSHIPS"),
   // Mobile (5 Dec 2026): one relationship's record from either side,
   // composed from the per-party fold and the reads above; Q reads the
   // same relationship through get_relationship.

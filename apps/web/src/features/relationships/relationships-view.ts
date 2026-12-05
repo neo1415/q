@@ -183,7 +183,9 @@ export function nextStepWords(
         "Reply",
         `${base}/messages`,
         "reply",
-        code.unread === 1 ? "1 new message" : `${String(code.unread)} new messages`,
+        code.unread === 1
+          ? "1 new message"
+          : `${String(code.unread)} new messages`,
       );
     case "FOLLOW_UP":
       return step(

@@ -190,7 +190,9 @@ export default async function RelationshipsPage({
             (side === "INVESTOR"
               ? queryInvestorPipeline(
                   session,
-                  ranked ? { ...parsed.data, sort: "suitability" } : parsed.data,
+                  ranked
+                    ? { ...parsed.data, sort: "suitability" }
+                    : parsed.data,
                 )
               : queryRelationshipPipeline(
                   session,
@@ -641,13 +643,16 @@ async function pipelineOverview(
   // the first page's one line about each counterpart is the digests'.
   const [answer, digests] = await Promise.all([
     needsYouRead(context, "steps"),
-    ownRelationships(context).then((items) =>
-      items === undefined
-        ? ({} as Awaited<ReturnType<typeof relationshipDigests>>)
-        : relationshipDigests(
-            context,
-            items.toSorted(listOrder).slice(0, PAGE_SIZE),
-          ),
+    ownRelationships(context).then(
+      (
+        items,
+      ): ReturnType<typeof relationshipDigests> | Record<string, never> =>
+        items === undefined
+          ? {}
+          : relationshipDigests(
+              context,
+              items.toSorted(listOrder).slice(0, PAGE_SIZE),
+            ),
     ),
   ]);
   if (answer === null) return null;

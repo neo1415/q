@@ -37,7 +37,11 @@ const companyId = (n: number) =>
   `a0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const row = (n: number) => ({
   relationshipId: `88888888-0000-4000-8000-${String(n).padStart(12, "0")}`,
-  counterpart: { kind: "COMPANY" as const, id: companyId(n), name: `Co ${String(n)}` },
+  counterpart: {
+    kind: "COMPANY" as const,
+    id: companyId(n),
+    name: `Co ${String(n)}`,
+  },
   state: "CONNECTED" as const,
   // Newer first in the plain order: row 1 is the newest.
   stateSince: AT(n),
@@ -261,7 +265,9 @@ describe("GET /v1/network/relationships/pipeline?sort=unicorn…", () => {
     expect(first.unicornAvailable).toBe(true);
     expect(first.nextCursor).not.toBeNull();
     const second = RelationshipPipelineDtoSchema.parse(
-      (await get(app, `sort=unicorn&cursor=${String(first.nextCursor)}`)).json(),
+      (
+        await get(app, `sort=unicorn&cursor=${String(first.nextCursor)}`)
+      ).json(),
     );
     expect(second.items).toHaveLength(10);
     expect(second.nextCursor).toBeNull();
@@ -279,9 +285,7 @@ describe("GET /v1/network/relationships/pipeline?sort=unicorn…", () => {
       scored(2, null, 85),
       scored(3, null, null),
     ]);
-    expect(names((await get(app, "sort=unicorn-80")).json())).toEqual([
-      "Co 2",
-    ]);
+    expect(names((await get(app, "sort=unicorn-80")).json())).toEqual(["Co 2"]);
     expect(names((await get(app, "sort=unicorn-insufficient")).json())).toEqual(
       ["Co 3"],
     );
@@ -293,7 +297,10 @@ describe("GET /v1/network/relationships/pipeline?sort=unicorn…", () => {
   });
 
   it("not entitled (no Unicorn Potential sent): the usual first page, no next", async () => {
-    const { app } = server(many, many.map((_, n) => scored(n + 1, 50)));
+    const { app } = server(
+      many,
+      many.map((_, n) => scored(n + 1, 50)),
+    );
     const page = RelationshipPipelineDtoSchema.parse(
       (await get(app, "sort=unicorn-40")).json(),
     );
@@ -327,7 +334,15 @@ describe("the Q API scores read", () => {
     const read = createQFitScores({
       baseUrl: "https://q.test/",
       fetch: (input, init) => {
-        seen.push({ url: String(input), headers: init?.headers });
+        seen.push({
+          url:
+            typeof input === "string"
+              ? input
+              : input instanceof URL
+                ? input.href
+                : input.url,
+          headers: init?.headers,
+        });
         return Promise.resolve(
           seen.length === 1
             ? Response.json({ items: "not a list" })
@@ -339,9 +354,9 @@ describe("the Q API scores read", () => {
     const headers = { authorization: "Bearer own-token" };
     expect(await read(headers, ids)).toEqual([]);
     expect(seen).toHaveLength(2);
-    expect(seen[0]?.url.startsWith("https://q.test/v1/fit/companies?ids=")).toBe(
-      true,
-    );
+    expect(
+      seen[0]?.url.startsWith("https://q.test/v1/fit/companies?ids="),
+    ).toBe(true);
     expect(seen.every((call) => call.headers === headers)).toBe(true);
     expect(
       await createQFitScores({ baseUrl: undefined })(headers, ids),

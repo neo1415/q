@@ -89,7 +89,7 @@ export async function relationshipStepsOf(
     reads.unread().catch(() => new Map<string, number>()),
     reads
       .commitments()
-      .catch(() => ({}) as Readonly<Record<string, CommitmentFact>>),
+      .catch((): Readonly<Record<string, CommitmentFact>> => ({})),
   ]);
   const read = new Set(page.map((item) => item.relationshipId));
   return input.items.map((item) => {
