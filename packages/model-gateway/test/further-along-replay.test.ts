@@ -493,7 +493,7 @@ describe("compare-basis.ts, by code", () => {
           callId: `c-${id}`,
           name: "get_company",
           arguments: { companyId: id },
-        } as unknown as QToolProposal),
+        }),
       );
       void name;
     }
@@ -502,7 +502,7 @@ describe("compare-basis.ts, by code", () => {
       return {
         companyId: id,
         name,
-        profile: Reflect.get(fit.result.data as object, "profile"),
+        profile: Reflect.get(fit.result.data as object, "profile") as unknown,
       };
     });
     const table = comparisonTableBlock({
