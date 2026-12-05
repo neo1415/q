@@ -6,9 +6,10 @@ import {
   orEmptyCase,
   PROMPT_EMPTY_CASES,
   renderPrompt,
-  TurnReaderV98ResultSchema,
+  TurnReaderV99ResultSchema,
   compareOverFromShown,
   type PromptRegistry,
+  type DocumentAsk,
   type FitScope,
   type QuestionKindV58,
   type TurnReaderV14Result,
@@ -29,7 +30,7 @@ import {
   type TurnReaderV86Result,
   type TurnReaderV87Result,
   type TurnListConditionsV89,
-  type TurnReaderV98Result,
+  type TurnReaderV99Result,
 } from "@capital-q/q-core";
 
 import { isModelGatewayError, isModelServiceUnavailable } from "../errors.js";
@@ -174,6 +175,12 @@ export type QTurnReading = Omit<
    * Absent is false. Beside the word rule, never instead of it.
    */
   readonly othersActivity?: boolean | undefined;
+  /**
+   * v99 (audit 2026-11-13 item 5): what the turn asks of a document they
+   * attached, read by meaning. Absent or null: not stated (no ask of a
+   * document, or an older reading); the words are then the fallback.
+   */
+  readonly documentAsk?: DocumentAsk | null | undefined;
   /**
    * v94 (live 18 Nov 2026, run cce59657): the turn asks whether the person
    * is in contact or has a relationship with particular companies (named,
@@ -716,8 +723,8 @@ export function createQTurnReader(dependencies: {
         });
         const ask = (
           messages: typeof rendered.messages,
-        ): ReturnType<typeof gateway.execute<TurnReaderV98Result>> =>
-          gateway.execute<TurnReaderV98Result>(
+        ): ReturnType<typeof gateway.execute<TurnReaderV99Result>> =>
+          gateway.execute<TurnReaderV99Result>(
             {
               taskClass: "FAST_CLASSIFICATION",
               reasoning: TURN_READER_REASONING,
@@ -732,7 +739,7 @@ export function createQTurnReader(dependencies: {
               attribution: input.attribution,
             },
             {
-              schema: TurnReaderV98ResultSchema,
+              schema: TurnReaderV99ResultSchema,
               // Live 2026-10-13: a reading that wrote a tool's own fields at
               // the root was refused and re-asked (~3.3 s of a ~6 s wait
               // before the answer started). Those keys mean nothing at the
@@ -787,7 +794,7 @@ export function createQTurnReader(dependencies: {
           );
         }
         if (response.output.kind !== "STRUCTURED") return null;
-        const parsed = TurnReaderV98ResultSchema.safeParse(
+        const parsed = TurnReaderV99ResultSchema.safeParse(
           (response.output as { readonly value: unknown }).value,
         );
         if (!parsed.success) return null;

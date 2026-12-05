@@ -3,8 +3,9 @@
  * Instead of a summary of what's in it, it was just critical. Technically
  * nothing wrong, but it felt sour."
  *
- * What a turn about an attached document asks for, read by code from the
- * person's own words (never by a model), and the trusted turn note that
+ * What a turn about an attached document asks for -- from the turn's
+ * reading (TURN_READER v99, `attachedDocumentIntentOf`), or from the
+ * person's own words when there is no reading -- and the trusted turn note that
  * shapes the answer. A bare upload, "what's this about" or "summarise"
  * gets what the document IS and SAYS first; critique leads only when they
  * ask for it; a specific question is answered from the document.
@@ -24,6 +25,22 @@ const SUMMARY =
 const WHAT_IS_IT =
   /^(so,?\s*)?(what('?s| is| does| do)|whats) (this|it|that|in (it|this|here))( (document|doc|file|pdf))?( (about|say|contain|cover|for|mean))?\s*[?.!]*$/i;
 
+/**
+ * Audit 2026-11-13 item 5: what they ask of the attached document. The
+ * reading decides (TURN_READER v99 `documentAsk`, carried on the request),
+ * by meaning, in any words or language and across follow-ups. The word
+ * lists above are only the fallback when there is no reading, or one that
+ * stated no ask (an older reading, or a turn that asks nothing of a
+ * document): they are never widened, and never override a stated ask.
+ */
+export function attachedDocumentIntentOf(
+  request: { readonly documentAsk?: AttachedDocumentIntent | undefined },
+  text: string,
+): AttachedDocumentIntent {
+  return request.documentAsk ?? attachedDocumentIntent(text);
+}
+
+/** The no-reading fallback: what they ask, from their own words. */
 export function attachedDocumentIntent(text: string): AttachedDocumentIntent {
   const said = text.trim();
   // A judgement asked for wins, even in a sentence that also says "this".

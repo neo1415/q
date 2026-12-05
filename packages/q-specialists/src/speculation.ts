@@ -231,6 +231,9 @@ export function speculationMisfit(input: {
     final.writingDocument === true ||
     // Others' interest is withheld; the speculation wrote without that note.
     final.othersActivityAsked === true ||
+    // v99: the attached-document note follows the reading's ask, which
+    // the speculation wrote without (it had only the words).
+    final.documentAsk !== speculative.documentAsk ||
     // Their contact with the companies meant is answered by code (v94).
     final.contactStatusAsked === true ||
     final.questionSequence !== undefined ||
