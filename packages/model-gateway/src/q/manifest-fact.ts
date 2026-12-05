@@ -360,10 +360,13 @@ function sectionText(
       ? ""
       : `\n  Visible on their screen right now, in order: ${looking.join("; ")}.`;
   const state = noticeFor(notices, section.id);
+  const total = section.total;
   const count =
-    section.total > 0
-      ? ` (${String(section.total)} item${section.total === 1 ? "" : "s"})`
-      : "";
+    total === undefined
+      ? " (the page could not read how many it holds: unknown, not zero)"
+      : total > 0
+        ? ` (${String(total)} item${total === 1 ? "" : "s"})`
+        : "";
   const where = `${inView ? ", in view now" : ", further down the page"}${state}`;
   // Live 32a829646: a section with no count, no record read and no empty
   // state was read as an empty feed. Only the page's own empty state says
@@ -371,9 +374,9 @@ function sectionText(
   if (shown.length === 0)
     return `- ${label}${count}${where}${count === "" && state === "" ? " (what it holds was not read for this turn: unknown, not empty)" : ""}.`;
   const more =
-    section.total > shown.length
+    total !== undefined && total > shown.length
       ? expanded
-        ? `; and ${String(section.total - shown.length)} more`
+        ? `; and ${String(total - shown.length)} more`
         : ", …"
       : "";
   return expanded

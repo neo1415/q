@@ -30,6 +30,7 @@ import { QPageSubject } from "@/features/q/q-subject";
 
 import { DossierQ } from "./dossier-q";
 import { FeedCard } from "./feed-card";
+import { FeedUnavailable } from "./feed-unavailable";
 import {
   EndOfSlate,
   FeedMomentToast,
@@ -586,12 +587,7 @@ function InvestorFeed({
       about the market rather than something true about the app.
     */
     return feed.state.status === "FAILED" ? (
-      <EmptyState
-        title={t("Discover couldn't load.")}
-        description={t(
-          "Nothing is wrong with your mandate. Try again in a moment.",
-        )}
-      />
+      <FeedUnavailable translate={t} />
     ) : notes.includes("NO_ACTIVE_MANDATE") ? (
       /*
         Empty because the mandate is unfinished, not because nobody is

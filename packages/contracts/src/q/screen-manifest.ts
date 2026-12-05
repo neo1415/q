@@ -157,8 +157,13 @@ export const QManifestSectionSchema = z
     id: SlugSchema,
     kind: QManifestSectionKindSchema,
     refs: z.array(QManifestRefSchema).max(Q_MANIFEST_SECTION_REFS_MAX),
-    /** How many items the section holds in all (refs may be the first few). */
-    total: z.number().int().min(0).max(10_000),
+    /**
+     * How many items the section holds in all (refs may be the first few).
+     * Absent: the page could not read it (its list failed to load), so
+     * how many is unknown -- never zero (live 2026-12-05: a failed Discover
+     * slate was sent as "0 companies").
+     */
+    total: z.number().int().min(0).max(10_000).optional(),
     /**
      * Lane W (2026-10-15): the records of this section visible in the
      * viewport now, in screen order (a shared IntersectionObserver, read

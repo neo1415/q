@@ -20,6 +20,7 @@ import {
 import { DiscoverInvestors } from "@/features/discover/discover-screen";
 import { tabFromQuery } from "@/features/discover/discover-tab-query";
 import { DiscoverTabs } from "@/features/discover/discover-tabs";
+import { feedSection } from "@/features/discover/feed-section";
 import { InvestorFeedScreen } from "@/features/discover/investor-feed-screen";
 import { NetworkVideos } from "@/features/discover/network/network-videos";
 import { apiSession, resolveOwnContext } from "@/features/q/context";
@@ -180,6 +181,8 @@ export default async function DiscoverPage({
     // The feed is immersive (spec §9; ADR 0017 C4/C5): the stage is the
     // page, so it takes the whole workspace rather than a reading column.
     // The heading is kept for assistive technology and the tab title.
+    // A slate that was not read is unknown to Q, never "0 companies".
+    const section = feedSection(slate);
     return (
       <>
         {/* Q room R1: the whole feed, by id, for Q (the card on screen is
@@ -187,12 +190,9 @@ export default async function DiscoverPage({
         <QSection
           id="feed"
           kind="COMPANY_FEED"
-          refs={(slate?.items ?? []).slice(0, 12).map((item) => ({
-            kind: "COMPANY" as const,
-            id: item.companyId,
-          }))}
-          total={slate?.items.length ?? 0}
-          label={`${String(slate?.items.length ?? 0)} companies`}
+          refs={section.refs}
+          total={section.total}
+          label={section.label}
         />
         <h1 className="sr-only">{t("Discover")}</h1>
         <DiscoverTabs

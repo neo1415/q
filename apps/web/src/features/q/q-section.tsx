@@ -34,13 +34,17 @@ export function QSection({
   readonly id: string;
   readonly kind: QManifestSectionKind;
   readonly refs?: readonly QManifestRef[] | undefined;
-  readonly total?: number | undefined;
+  /**
+   * How many it holds; defaults to the refs given. Null: the page could
+   * not read it (a failed load), sent as unknown, never as zero.
+   */
+  readonly total?: number | null | undefined;
   /** The person's own "Q can see" words; never sent. */
   readonly label?: string | undefined;
   readonly className?: string | undefined;
   readonly children?: ReactNode;
 }) {
-  useQSection(id, kind, refs, total ?? refs.length, label);
+  useQSection(id, kind, refs, total === undefined ? refs.length : total, label);
   // `contents` by default: the marker adds no box, so wrapping a page's
   // part (or marking an empty one) never changes its layout.
   return (
@@ -54,14 +58,20 @@ export function useQSection(
   id: string,
   kind: QManifestSectionKind,
   refs: readonly QManifestRef[],
-  total: number,
+  total: number | null,
   label?: string,
 ): void {
   const key = JSON.stringify([id, kind, refs, total, label ?? null]);
   useEffect(() => {
     const [entryId, entryKind, entryRefs, entryTotal, entryLabel] = JSON.parse(
       key,
-    ) as [string, QManifestSectionKind, QManifestRef[], number, string | null];
+    ) as [
+      string,
+      QManifestSectionKind,
+      QManifestRef[],
+      number | null,
+      string | null,
+    ];
     return registerQSection({
       id: entryId,
       kind: entryKind,

@@ -21,6 +21,7 @@ type Relationship = {
 };
 type MyRelationshipsRead = {
   readonly yourSide?: unknown;
+  readonly relationshipsRead?: unknown;
   readonly relationships?: readonly Relationship[];
   readonly saved?: readonly Decision[];
   readonly passed?: readonly Decision[];
@@ -41,6 +42,11 @@ const INVESTOR_BUCKETS: Readonly<Record<string, string>> = {
   CONNECTED: "connected (both sides agreed)",
   DECLINED: "you expressed interest; they did not take it forward",
   DISCOVERED: "discovered, no interest expressed",
+  MEETING_HELD: "connected, meeting held",
+  IN_DILIGENCE: "in diligence (your relationship)",
+  PAUSED: "relationship paused",
+  PASSED: "relationship passed on after connecting",
+  INVESTED: "invested",
 };
 const COMPANY_BUCKETS: Readonly<Record<string, string>> = {
   INTEREST_EXPRESSED:
@@ -48,6 +54,11 @@ const COMPANY_BUCKETS: Readonly<Record<string, string>> = {
   CONNECTED: "connected (both sides agreed)",
   DECLINED: "they expressed interest; you did not take it forward",
   DISCOVERED: "discovered",
+  MEETING_HELD: "connected, meeting held",
+  IN_DILIGENCE: "in diligence (your relationship)",
+  PAUSED: "relationship paused",
+  PASSED: "relationship passed on after connecting",
+  INVESTED: "invested",
 };
 const INVESTOR_FOCUS: Readonly<Record<string, string>> = {
   INTEREST_EXPRESSED:
@@ -55,6 +66,11 @@ const INVESTOR_FOCUS: Readonly<Record<string, string>> = {
   CONNECTED: "you are connected -- both sides agreed",
   DECLINED: "you expressed interest but they did not take it forward",
   DISCOVERED: "discovered only; no interest expressed",
+  MEETING_HELD: "you are connected and a meeting has been held",
+  IN_DILIGENCE: "you are in diligence with them -- your relationship",
+  PAUSED: "your relationship with them is paused",
+  PASSED: "your relationship was passed on after connecting",
+  INVESTED: "your relationship is recorded as invested",
 };
 const COMPANY_FOCUS: Readonly<Record<string, string>> = {
   INTEREST_EXPRESSED:
@@ -62,6 +78,11 @@ const COMPANY_FOCUS: Readonly<Record<string, string>> = {
   CONNECTED: "you are connected -- both sides agreed",
   DECLINED: "they expressed interest and you did not take it forward",
   DISCOVERED: "discovered only",
+  MEETING_HELD: "you are connected and a meeting has been held",
+  IN_DILIGENCE: "you are in diligence with them -- your relationship",
+  PAUSED: "your relationship with them is paused",
+  PASSED: "your relationship was passed on after connecting",
+  INVESTED: "your relationship is recorded as invested",
 };
 
 const text = (value: unknown): string | null =>
@@ -72,6 +93,31 @@ function names(list: readonly (string | null)[]): string {
   const shown = kept.slice(0, NAMES_PER_BUCKET).join(", ");
   const more = kept.length - NAMES_PER_BUCKET;
   return more > 0 ? `${shown} and ${String(more)} more` : shown;
+}
+
+/**
+ * The focus line's relationship part, from the canonical projection's
+ * state (list_my_relationships folds the same relationship rows the
+ * company page reads). Only a successful read with no row for them is
+ * "no relationship"; a state this wording lacks still says one exists.
+ */
+function focusState(
+  state: unknown,
+  investor: boolean,
+  unread: boolean,
+): string {
+  if (typeof state === "string") {
+    return (
+      (investor ? INVESTOR_FOCUS : COMPANY_FOCUS)[state] ??
+      `a relationship is on record (${state.toLowerCase().replace(/_/gu, " ")})`
+    );
+  }
+  if (unread) {
+    return "whether there is a relationship or interest could not be read this turn (unknown, not none)";
+  }
+  return investor
+    ? "no interest expressed and no relationship yet"
+    : "this investor has not expressed interest in their company";
 }
 
 /**
@@ -90,6 +136,9 @@ export function ownStandingFact(
   const investor = read.yourSide === "INVESTOR";
   const company = read.yourSide === "COMPANY";
   if (!investor && !company) return null;
+  // Live 2026-12-05 (Savanna, Watchly): an unread relationship list is
+  // unknown, never "no relationship" -- the save alone is not the record.
+  const unread = read.relationshipsRead === "UNAVAILABLE";
 
   const parts: string[] = [];
   const focusIds =
@@ -104,16 +153,7 @@ export function ownStandingFact(
       text(wasPassed?.name) ??
       "the one this turn is about";
     const said: string[] = [];
-    const state =
-      typeof related?.state === "string"
-        ? (investor ? INVESTOR_FOCUS : COMPANY_FOCUS)[related.state]
-        : undefined;
-    said.push(
-      state ??
-        (investor
-          ? "no interest expressed and no relationship yet"
-          : "this investor has not expressed interest in their company"),
-    );
+    said.push(focusState(related?.state, investor, unread));
     if (investor) {
       if (wasSaved !== undefined)
         said.push("saved in Discover (a save is not interest)");
@@ -138,7 +178,11 @@ export function ownStandingFact(
     ]);
   }
   const counterpart = investor ? "companies" : "investors";
-  if (byState.size === 0) {
+  if (unread) {
+    parts.push(
+      `Their relationships with ${counterpart} could not be read this turn: unknown, not none -- never say they have no relationship or interest.`,
+    );
+  } else if (byState.size === 0) {
     parts.push(
       investor
         ? "They have not expressed interest in any company yet."
@@ -162,9 +206,11 @@ export function ownStandingFact(
         .map((r) => text(r.counterpart?.name))
     : [];
   parts.push(
-    forYou.length === 0
-      ? "Requests waiting for them to answer: none."
-      : `Requests waiting for them to answer: ${names(forYou)}.`,
+    unread
+      ? "Requests waiting for them to answer: unknown (not read)."
+      : forYou.length === 0
+        ? "Requests waiting for them to answer: none."
+        : `Requests waiting for them to answer: ${names(forYou)}.`,
   );
   if (investor) {
     parts.push(

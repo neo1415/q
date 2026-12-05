@@ -916,3 +916,52 @@ describe("a claim's own scope decides the result's sensitivity", () => {
     expect(outcome.sensitivity).toBe("CONFIDENTIAL");
   });
 });
+
+describe("a relationship list that was not read is unknown, never none (live 2026-12-05)", () => {
+  it("a read that succeeded says so", async () => {
+    const outcome = await call(
+      investorI,
+      unnamedPlan(investorI, "GENERAL_QUESTION"),
+      "list_my_relationships",
+      {},
+    );
+    expect(outcome.result).toMatchObject({
+      ok: true,
+      data: { relationshipsRead: "OK" },
+    });
+  });
+
+  it("a read that failed is UNAVAILABLE, with the saves still listed", async () => {
+    const failing = createQToolExecutor({
+      registry: createQToolRegistry(
+        createDefaultQTools(
+          fakePorts({
+            companies,
+            capital,
+            disclosure,
+            authorization: fakeAuthorization(),
+            relationships: {
+              ...relationships,
+              ownRelationships: () =>
+                Promise.reject(new Error("projection read failed")),
+            },
+            investorFeed,
+          }),
+        ),
+      ),
+    });
+    const outcome = await failing.execute(
+      { callId: randomUUID(), name: "list_my_relationships", arguments: {} },
+      contextFor(investorI, unnamedPlan(investorI, "GENERAL_QUESTION")),
+    );
+    expect(outcome.result).toMatchObject({
+      ok: true,
+      data: {
+        yourSide: "INVESTOR",
+        relationshipsRead: "UNAVAILABLE",
+        relationships: [],
+        saved: [{ companyId: SAVED_CO }],
+      },
+    });
+  });
+});

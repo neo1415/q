@@ -319,4 +319,7 @@ export const DISCOVER_AR: Readonly<Record<string, string>> = {
   "mandate checks known": "من فحوص التفويض معروفة",
   "published so far.": "حتى الآن.",
   "Ask about": "اسأل عن",
+  "Your feed couldn't be loaded.": "تعذّر تحميل قائمتك.",
+  "This is not an empty feed: Capital Q couldn't load your companies just now. Nothing is wrong with your mandate.":
+    "هذه ليست قائمة فارغة: تعذّر على Capital Q تحميل شركاتك الآن. لا مشكلة في تفويضك.",
 };

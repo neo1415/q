@@ -57,7 +57,8 @@ export type QSectionEntry = {
   readonly id: string;
   readonly kind: QManifestSectionKind;
   readonly refs: readonly QManifestRef[];
-  readonly total: number;
+  /** Null: the page could not read how many (unknown, never zero). */
+  readonly total: number | null;
   /** For the person's own "Q can see" line; never sent. */
   readonly label?: string | undefined;
 };
@@ -441,7 +442,11 @@ export function currentManifest(): QPageManifest | undefined {
         id: entry.id,
         kind: entry.kind,
         refs: bounded(wire, entry.refs, Q_MANIFEST_SECTION_REFS_MAX),
-        total: Math.max(0, Math.min(10_000, Math.round(entry.total))),
+        ...(entry.total === null
+          ? {}
+          : {
+              total: Math.max(0, Math.min(10_000, Math.round(entry.total))),
+            }),
         ...(visible.length === 0 ? {} : { visible }),
       };
     }),

@@ -1219,6 +1219,13 @@ export const ListMyRelationshipsOutputSchema = z
           .strict(),
       )
       .max(MY_RELATIONSHIPS_MAX),
+    /**
+     * Whether their relationships were read. UNAVAILABLE: the read failed,
+     * so `relationships` is unknown, not empty -- never say there is none
+     * (live 2026-12-05: a failed or unread relationship read let Q say "no
+     * relationship yet" of a company in diligence).
+     */
+    relationshipsRead: z.enum(["OK", "UNAVAILABLE"]).default("OK"),
     /** Investor only: companies they saved in Discover (not interest). */
     saved: z.array(CompanyDecisionSchema).max(MY_DECISIONS_MAX),
     /** Investor only: companies they passed on in Discover. */
@@ -1287,7 +1294,13 @@ function createListMyRelationshipsTool(
         );
       },
       execute: async (_input, context) => {
-        const mine = await own(context.actor).catch(() => null);
+        // A failed read is unknown, never "no relationships": null from
+        // the port means no side at all; a throw means it was not read.
+        let relationshipsRead: "OK" | "UNAVAILABLE" = "OK";
+        const mine = await own(context.actor).catch(() => {
+          relationshipsRead = "UNAVAILABLE";
+          return null;
+        });
         const side = mine?.side ?? "NONE";
         const decisions =
           side === "COMPANY" || feed === undefined
@@ -1338,6 +1351,7 @@ function createListMyRelationshipsTool(
                 return means === null ? {} : { means };
               })(),
             })),
+          relationshipsRead,
           saved,
           passed,
           truthClass: "VERIFIED",
