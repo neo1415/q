@@ -585,6 +585,11 @@ export {
 } from "./others-interest.js";
 // Item 5: the no-reading fallback, for the same eval's record.
 export { attachedDocumentIntent } from "./attached-document-intent.js";
+// Items 7, 8: the no-reading fallbacks, for the platform-and-fact eval.
+export {
+  capitalQAsCompanyAsked,
+  companyFactAskOf,
+} from "./named-company-fact.js";
 import {
   asksToCompare,
   comparisonFactStatement,
