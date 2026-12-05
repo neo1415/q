@@ -45,6 +45,10 @@ const SKIP_DIRS = new Set([
  * why. Paths are repository-relative with forward slashes.
  */
 const ALLOWED: Readonly<Record<string, string>> = {
+  // Eval data: the places a reader is expected to read from a question,
+  // compared as written. Not a list the product offers or validates with.
+  "packages/q-evals/src/datasets/fit-reading/cases.ts":
+    "eval expectations: the place each test question names, as the reader should read it",
   // The canonical source.
   "packages/taxonomy/src/reference-data/geography.ts":
     "the canonical source: the geography vocabulary's ISO 3166-1 nodes",
