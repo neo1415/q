@@ -1,11 +1,18 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 5 December 2026, 11:45 UTC (integration lead, Claude)
+## CURRENT — 5 December 2026, 12:40 UTC (integration lead, Claude)
+
+- Production = `32a829646` (12:24 UTC); rollback point `26f510ea4`. Hosted migrations 322, none pending.
+- C10 audit item 1 is live-verified, with the saved-list regression fixed: a set the reading names (saved, passed, pipeline, Discover) moves to the set's page, and the answer model's own record moves are refused on such a turn. "Show me my pipeline" offering the page is owner rule N1 (4 Nov), unchanged.
+- Open observation: answering "the companies I passed on", Q said Savanna's "current Discover feed has no companies showing", while Discover listed 20 that morning. To check.
+- Next C10 slices: audit items 5–16 (attached-document intent, platform vs company, one-fact lookups, name candidates, maps, the pipeline early lead, reference binding, follow-up freshness, arrival follow-ups, prefetches).
+
+## PREVIOUS — 5 December 2026, 11:45 UTC (integration lead, Claude)
 
 - Production = `26f510ea4` (11:27 UTC); rollback point `2190c7523`. Hosted migrations 322, none pending.
 - C10 audit item 1 (pre-reader shortcuts narrowed to closed sets; open-ended asks wait for the reading, about 2.4 s) is deployed. **Live defect:** "show me the companies I saved" opened Watchly's record instead of the saved list. A fix-forward worker is on `c10-pre-reader-2`. Also under check: "show me my pipeline" offers rather than moves.
 
-## PREVIOUS — 5 December 2026, 10:20 UTC (integration lead, Claude)
+## EARLIER — 5 December 2026, 10:20 UTC (integration lead, Claude)
 
 - Production = `2190c7523` (10:04 UTC); rollback point `fd65beca7`. Hosted migrations 322, none pending.
 - C10 audit item 3 (fit ranking by the reading, TURN_READER v98) is live-verified. The keyword-routing sequence continues with item 1 (pre-reader lanes), then the rest. The fit-reading live eval (20 cases) is prepared; it needs an Anthropic key in a fresh session.

@@ -1280,3 +1280,6 @@ The directive is recorded in `directives/2026-11-13-consolidated-execution-gateq
     - "rank the companies I've saved" 4.3 s: Watchly 8.7, Brancheon Works 6.3, Basketari 6.2;
     - "what does pre-seed mean?" 6.0 s: a definition with no ranking cards.
 - **26f510ea4 deployed 11:27 UTC on 5 Dec** (gate PASS 11:27:24Z; rollback point `2190c7523`; no migrations). C10 audit item 1: pre-reader shortcuts narrowed. Live results are in HANDOFF-LOG (5 Dec, 12:45 Lagos); one regression (saved list opened a record) is being fixed forward.
+- **32a829646 deployed 12:24 UTC on 5 Dec** (gate PASS 12:23:27Z; rollback point `26f510ea4`; no migrations).
+  - Fixes the set navigation: a named set goes to the set's page, and the answer model may not move to a record on that turn.
+  - Live 3/3: saved goes to SAVED, passed goes to PASSED, "pull up Watchly" opens the company record.

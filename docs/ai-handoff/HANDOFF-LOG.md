@@ -2401,3 +2401,15 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - "pull up Watchly": opened, 3.3 s.
 - Fixing forward: worker L on `c10-pre-reader-2`.
 - Trade-off for the owner: open-ended "show me X" now waits for the reading (about +2.4 s); "open X" and "show me my X" stay instant.
+
+## 5 Dec 2026, 13:40 Lagos — integration lead (Claude)
+
+- Worker L fixed the saved-list regression.
+  - The cause, from the production q-api log for run 1efbe6dc: the reader was right (OFFER_ONLY, SAVED), but the answer model called `open_page` on the first saved company.
+  - Fix: on a set turn, the set's page goes with the answer, and record moves from tools are refused on that run (`createUnmovedRuns`).
+  - "Show me my pipeline" offering the page is owner rule N1, so it was not changed.
+- Released `32a829646` (gate PASS 12:23:27Z).
+- Live (typed, as Savanna; destinations read from `q_runtime.conversation_messages`):
+  - "show me the companies I saved": NAVIGATE SAVED, 5.4 s;
+  - "the companies I passed on": NAVIGATE PASSED, 7.1 s (but see the Discover-feed observation in STATE);
+  - "pull up Watchly": OPEN_RECORD_PAGE COMPANY, 5.7 s.
