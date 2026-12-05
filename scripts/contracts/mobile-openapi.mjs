@@ -666,6 +666,18 @@ function operations(c) {
         ],
       },
     },
+    // ---- api: verification standing (mobile loaders item 11) ----------
+    {
+      service: "api",
+      method: "get",
+      path: need(c, "KYB_PATH"),
+      operationId: "getKyb",
+      summary:
+        "The caller's own and their active organisation's verification standing, with the server's nudge (where the reminder stands, null when nothing is asked), optional (the person's own check is only offered) and parts (what the form still asks for). Codes only.",
+      responses: {
+        200: ["KybView", "KybViewDtoSchema", "The standing."],
+      },
+    },
   ];
 }
 

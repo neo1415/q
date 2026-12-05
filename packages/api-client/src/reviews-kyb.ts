@@ -11,6 +11,7 @@ import {
   IDEMPOTENCY_KEY_HEADER,
   KYB_PATH,
   KybDtoSchema,
+  KybViewDtoSchema,
   REVIEWS_PATH,
   type HumanReviewRequest,
   type KybRequest,
@@ -33,8 +34,9 @@ export const requestHumanReview = (
     headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
   });
 
+/** With the server's nudge, optional and parts (mobile loaders item 11). */
 export const getKyb = (session: ApiSession) =>
-  call(session, "GET", KYB_PATH, KybDtoSchema);
+  call(session, "GET", KYB_PATH, KybViewDtoSchema);
 
 export const submitKyb = (
   session: ApiSession,

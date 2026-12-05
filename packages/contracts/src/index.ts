@@ -36,6 +36,7 @@ export * from "./model/index.js";
 // Kept out of http/index.ts (at its line baseline): mobile page loaders.
 export * from "./http/relationship-record.js";
 export * from "./http/invitation-preview-own.js";
+export * from "./http/kyb-view.js";
 
 export const PACKAGE_NAME = "@capital-q/contracts" as const;
 

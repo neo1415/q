@@ -2334,6 +2334,53 @@
           }
         }
       }
+    },
+    "/v1/kyb": {
+      "servers": [
+        {
+          "url": "{apiOrigin}",
+          "description": "Capital Q API (apps/api)",
+          "variables": {
+            "apiOrigin": {
+              "default": "https://api.example.invalid"
+            }
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getKyb",
+        "summary": "The caller's own and their active organisation's verification standing, with the server's nudge (where the reminder stands, null when nothing is asked), optional (the person's own check is only offered) and parts (what the form still asks for). Codes only.",
+        "tags": [
+          "api"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The standing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KybView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5036,6 +5083,317 @@
           "invitedByName",
           "memberCount",
           "memberInitials"
+        ],
+        "additionalProperties": false
+      },
+      "KybView": {
+        "type": "object",
+        "properties": {
+          "standing": {
+            "type": "string",
+            "enum": [
+              "NOT_REQUESTED",
+              "PENDING",
+              "VERIFIED",
+              "EXPIRED",
+              "REVOKED"
+            ]
+          },
+          "submission": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "submissionId": {
+                    "$ref": "#/components/schemas/OutputShared0"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "PERSON",
+                      "AUTO"
+                    ]
+                  },
+                  "legalName": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "registrationNumber": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "jurisdictionCode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "registeredAddress": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "websiteUrl": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hasDocument": {
+                    "type": "boolean"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "SUBMITTED",
+                      "APPROVED",
+                      "REJECTED",
+                      "SUPERSEDED"
+                    ]
+                  },
+                  "decisionReason": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "submittedAt": {
+                    "$ref": "#/components/schemas/OutputShared273"
+                  },
+                  "decidedAt": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/OutputShared273"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "submissionId",
+                  "source",
+                  "legalName",
+                  "registrationNumber",
+                  "jurisdictionCode",
+                  "registeredAddress",
+                  "websiteUrl",
+                  "hasDocument",
+                  "status",
+                  "decisionReason",
+                  "submittedAt",
+                  "decidedAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organisationName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organisationKind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "COMPANY",
+                  "INVESTOR"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "person": {
+            "type": "object",
+            "properties": {
+              "standing": {
+                "type": "string",
+                "enum": [
+                  "NOT_REQUESTED",
+                  "PENDING",
+                  "VERIFIED",
+                  "EXPIRED",
+                  "REVOKED"
+                ]
+              },
+              "declineReason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "affiliation": {
+                "type": "string",
+                "enum": [
+                  "CONFIRMED_BY_ORGANISATION",
+                  "NOT_CONFIRMED"
+                ]
+              },
+              "submission": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "submissionId": {
+                        "$ref": "#/components/schemas/OutputShared0"
+                      },
+                      "nameOnId": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "role": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "hasDocument": {
+                        "type": "boolean"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "SUBMITTED",
+                          "APPROVED",
+                          "REJECTED"
+                        ]
+                      },
+                      "decisionReason": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 1000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "submittedAt": {
+                        "$ref": "#/components/schemas/OutputShared273"
+                      }
+                    },
+                    "required": [
+                      "submissionId",
+                      "nameOnId",
+                      "role",
+                      "hasDocument",
+                      "status",
+                      "decisionReason",
+                      "submittedAt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "standing",
+              "declineReason",
+              "submission"
+            ],
+            "additionalProperties": false
+          },
+          "nudge": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "NOT_STARTED",
+                  "WITH_CAPITAL_Q",
+                  "NEEDS_YOU",
+                  "DECLINED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "optional": {
+            "type": "boolean"
+          },
+          "parts": {
+            "type": "object",
+            "properties": {
+              "organisation": {
+                "type": "boolean"
+              },
+              "person": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "organisation",
+              "person"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "standing",
+          "submission",
+          "organisationName",
+          "organisationKind",
+          "person",
+          "nudge",
+          "optional",
+          "parts"
         ],
         "additionalProperties": false
       },
@@ -11864,6 +12222,10 @@
       "OutputShared272": {
         "type": "string",
         "maxLength": 4
+      },
+      "OutputShared273": {
+        "type": "string",
+        "maxLength": 40
       },
       "OutputShared28": {
         "minItems": 1,

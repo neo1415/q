@@ -9,7 +9,6 @@ import {
   type VerificationNotice,
 } from "@/features/verification/verification-actions";
 import { VerificationView } from "@/features/verification/verification-view";
-import { personVerificationOptional } from "@/features/verification/verify-state";
 import { serverT } from "@/features/i18n/server";
 
 export const metadata: Metadata = { title: "Verification" };
@@ -71,8 +70,8 @@ export default async function VerificationPage({
             .catch(() => []),
         ]);
   // A member the verified organisation confirmed is asked for nothing
-  // (founder 2026-10-08): setup does not stop here for them.
-  const optional = kyb !== null && personVerificationOptional(kyb);
+  // (founder 2026-10-08): setup does not stop here for them. The API's rule.
+  const optional = kyb?.optional === true;
   if (fromSetup && optional) redirect(skipTo);
   const loaded =
     context.kind === "FOUNDER" && kyb === null
