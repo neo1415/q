@@ -332,7 +332,7 @@ import {
   earlierResearchSubjects,
   RESEARCH_TOOL_NAME,
 } from "./earlier-research.js";
-import { asksForFresh, canonical, createReadCache } from "./read-cache.js";
+import { wantsFreshOf, canonical, createReadCache } from "./read-cache.js";
 import {
   createConversationEvidence,
   evidenceScopeOf,
@@ -2166,6 +2166,7 @@ export function createModelGatewayQAnswer(
       // from authorised public identity, never from a model argument.
       conversation: {
         latestUserText: latest.content,
+        wantsFresh: request.wantsFresh,
         // ADR 0081: the key of a statement recorded at once is this
         // conversation's, this message's and the statement's.
         conversationId,
@@ -5897,6 +5898,7 @@ export function createModelGatewayQAnswer(
           question: latest.content,
           aboutNamedOther: request.aboutNamedOther === true,
           selected: selectedForResearch(),
+          reading: request.referenceReading,
         });
       const researchCallOf = (maxSources: number) => {
         const followUp = researchFollowUp();
@@ -5995,6 +5997,8 @@ export function createModelGatewayQAnswer(
             fetched: request.fetchedInConversation ?? [],
           }),
           namedEntity: namedOther?.name ?? null,
+          wantsFresh: request.wantsFresh,
+          reading: request.referenceReading,
         })
           ? (() => {
               const call = researchCallOf(4);
@@ -6009,8 +6013,9 @@ export function createModelGatewayQAnswer(
                       entity.trim().toLowerCase(),
                     ])
                   : null;
+              const fresh = wantsFreshOf(request.wantsFresh, latest.content);
               const earlier =
-                emptyKey === null || asksForFresh(latest.content)
+                emptyKey === null || fresh
                   ? undefined
                   : searchedEmpty.get(emptyKey);
               if (

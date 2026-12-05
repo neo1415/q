@@ -347,9 +347,11 @@ import {
   whichRecordLine,
 } from "./answer-navigation.js";
 import {
+  codeBindingStands,
   controlActBlock,
   controlActLine,
   coreOfferOf,
+  followUpFieldsOfReading,
   handOverSubjectPointed,
   holdingLine,
   INVESTOR_VISIBILITY_TOOL,
@@ -6115,6 +6117,7 @@ export function createSpecialistQAnswer(
     let readerBoundIds: readonly string[] = [];
     let readerBoundCompanies: readonly string[] = [];
     let readerBoundNote = false;
+    let readerBinding: ReturnType<typeof bindReferences> | null = null;
     if (read !== null && read.addressedToQ !== false) {
       // v79: a name the reader read the words to joins this turn's ledger
       // only when it really is in the conversation's words (no invention,
@@ -6196,6 +6199,7 @@ export function createSpecialistQAnswer(
           "the turn reading pointed at refs the conversation's ledger does not hold; refused",
         );
       }
+      readerBinding = binding;
       const askable =
         binding.kind === "CLARIFY" && read.replyTo?.kind !== "WAITING_CARD";
       if (binding.kind === "CLARIFY" && askable) {
@@ -6289,15 +6293,20 @@ export function createSpecialistQAnswer(
         followUpCompanyInRun.delete(oldest);
       }
     }
-    if (pointed !== null && placeFromList !== null && !placeMarked) {
+    // Audit item 13: code's binding of the words stands only as the
+    // reading allows (reference-reading.ts); words alone without a reading.
+    const codeStands =
+      codeBindingStands(read, pointed, readerBinding) &&
+      (placeFromList === null || placeMarked);
+    if (pointed !== null && !codeStands) {
       leadInRun.delete(request.runId);
       if (!readerBoundNote) {
         resolvedInRun.delete(request.runId);
         placedInRun.delete(request.runId);
       }
       logger?.info(
-        { qRunId: request.runId, ask: "ORDINAL" },
-        "a place word the reading did not mark as a list reference; not bound",
+        { qRunId: request.runId, ask: pointed.ask?.kind ?? "CONTROL" },
+        "code's binding of the words the reading did not make; not bound",
       );
     }
     // Live re-check of 3b7145616 (turn C): a follow-up on one company of
@@ -7876,7 +7885,7 @@ export function createSpecialistQAnswer(
         request,
         {
           ...read.handOver,
-          pointed: handOverSubjectPointed(pointed),
+          pointed: handOverSubjectPointed(codeStands ? pointed : null),
           utterance: latest.content,
         },
         read.timeWindow ?? null,
@@ -8309,6 +8318,7 @@ export function createSpecialistQAnswer(
         ? {}
         : { pipelineSummary: read.pipelineSummary }),
       ...(read?.productHelp == null ? {} : { productHelp: read.productHelp }),
+      ...followUpFieldsOfReading(read, readerBinding),
       // v94 (live 18 Nov 2026, run cce59657): whether they are in contact
       // with the companies meant; answered by code from in-contact.ts.
       ...(read?.kind === "QUESTION_TO_Q" && read.contactStatus === true

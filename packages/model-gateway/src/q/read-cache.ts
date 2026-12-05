@@ -21,7 +21,8 @@ import type {
  *
  * Freshness: ten minutes, cleared for the person whenever one of their
  * tools changes something, and bypassed (read anew, then kept) when they
- * ask for the latest ("check again", "current", "refresh").
+ * ask for the latest: by the reading's `wantsFresh` (v104), or by the
+ * words only when the turn was not read.
  */
 export const READ_CACHE_TTL_MS = 10 * 60_000;
 const ENTRIES_MAX = 2_000;
@@ -41,12 +42,28 @@ export const READ_CACHE_TOOLS: ReadonlySet<string> = new Set([
   "brief_public_entity",
 ]);
 
-/** They asked for something newer than what Q holds. */
+/**
+ * They asked for something newer than what Q holds, in English words. The
+ * no-reading fallback only (audit 2026-11-13 item 14): a turn that was
+ * read is decided by the reading's `wantsFresh` (TURN_READER v104), in any
+ * words and any language; see wantsFreshOf.
+ */
 const FRESH_ASK =
   /\b(?:latest|newest|current(?:ly)?|right now|up[- ]to[- ]date|refresh|re-?check|check (?:it |that )?(?:again|once more)|look (?:it |that )?up again|any (?:news|updates?)|today)\b/iu;
 
 export function asksForFresh(text: string | undefined): boolean {
   return text !== undefined && FRESH_ASK.test(text);
+}
+
+/**
+ * Whether this turn asks for newer information: the reading's `wantsFresh`
+ * when the turn was read (undefined: not read), else today's words.
+ */
+export function wantsFreshOf(
+  reading: boolean | undefined,
+  text: string | undefined,
+): boolean {
+  return reading ?? asksForFresh(text);
 }
 
 type Entry = { readonly outcome: QToolCallOutcome; readonly at: number };
@@ -120,7 +137,8 @@ export function createReadCache(now: () => number = Date.now): ReadCache {
   return {
     get: (proposal, context) => {
       if (!READ_CACHE_TOOLS.has(proposal.name)) return null;
-      if (asksForFresh(context.conversation?.latestUserText)) return null;
+      const said = context.conversation;
+      if (wantsFreshOf(said?.wantsFresh, said?.latestUserText)) return null;
       const key = keyOf(proposal, context);
       const entry = entries.get(key);
       if (entry === undefined) return null;

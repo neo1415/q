@@ -247,6 +247,10 @@ export function speculationMisfit(input: {
       JSON.stringify(speculative.pipelineSummary) ||
     // v102: inviting a colleague is answered by code from the reading.
     final.productHelp !== undefined ||
+    // v104 (audit items 13, 14): a fresh read and a follow-up's subject
+    // follow the reading's fields, which the speculation wrote without.
+    final.wantsFresh === true ||
+    (final.referenceReading?.names.length ?? 0) > 0 ||
     // Their contact with the companies meant is answered by code (v94).
     final.contactStatusAsked === true ||
     final.questionSequence !== undefined ||

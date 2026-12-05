@@ -26,6 +26,7 @@ import {
 import { type HandOverSubject } from "./hand-over.js";
 import { type ReferenceLead, referenceLeadOf } from "./list-order.js";
 import { type QPlanAskReading } from "./plan-job-port.js";
+import { readerHintOf } from "./reference-reading.js";
 
 /**
  * The investor organisation's own visibility action (app action
@@ -206,14 +207,20 @@ export function handOverSubjectPointed(
   return null;
 }
 
-/** The reader's [Q context] note with the binding first (it is bounded). */
+/**
+ * The reader's [Q context] note with the binding first (it is bounded).
+ * Audit item 13: only what the ledger cannot hold (places in a list, their
+ * page); a pronoun guessed from the conversation's focus is left to the
+ * reader (readerHintOf).
+ */
 export function withResolution(
   note: string | null,
   pointed: PointedAt | null,
 ): string | null {
-  if (pointed === null) return note;
+  const hint = readerHintOf(pointed);
+  if (hint === null) return note;
   const rest = note === null ? "" : note.replace(/^\[Q context\]\s*/u, " ");
-  return `[Q context] ${pointed.note}${rest}`.slice(0, 400);
+  return `[Q context] ${hint.note}${rest}`.slice(0, 400);
 }
 
 export function pointedAt(
@@ -330,3 +337,7 @@ export function controlActLine(control: PageControlChoice): string {
   if (control.act === "SCROLL_TO") return `Taking you to ${name}.`;
   return `Working the ${name} control.`;
 }
+export {
+  codeBindingStands,
+  followUpFieldsOfReading,
+} from "./reference-reading.js";

@@ -1,6 +1,6 @@
 import type { QConversationMessage } from "@capital-q/q-runtime";
 
-import { asksForFresh } from "./read-cache.js";
+import { wantsFreshOf } from "./read-cache.js";
 
 const words = (text: string): string =>
   text
@@ -9,8 +9,47 @@ const words = (text: string): string =>
     .replace(/[^a-z0-9]+/gu, " ")
     .trim();
 
+/**
+ * English pointing words: the no-reading fallback only (audit 2026-11-13
+ * item 14). A turn that was read points back when its `references` say so
+ * (FollowUpReading), in any words and any language.
+ */
 const PRONOUN =
   /\b(?:they|them|their|theirs|those|it|its|that company|that business)\b/iu;
+
+/**
+ * What the turn reading said about this turn, for a follow-up (audit
+ * 2026-11-13 items 13, 14; QAnswerRequest.referenceReading). Absent: the
+ * turn was not read, and the words decide.
+ */
+export type FollowUpReading = {
+  /** The reading read pointing words (TURN_READER v77 `references`). */
+  readonly pointsBack: boolean;
+  /** The names its references bound, checked against the ledger by code. */
+  readonly names: readonly string[];
+};
+
+/**
+ * The subject the reading's references bound for a follow-up. Several
+ * distinct names: no single subject (MANY). One name: that subject, which
+ * may be searched only when it really is in this conversation's words
+ * (CQ-Q-RESEARCH-001 section 9: a public search carries nothing else).
+ */
+function readingSubject(
+  reading: FollowUpReading,
+  history: readonly QConversationMessage[],
+): { readonly name: string; readonly said: boolean } | "MANY" | null {
+  const names = reading.names.filter(
+    (name, index, all) =>
+      words(name).length > 0 &&
+      all.findIndex((other) => words(other) === words(name)) === index,
+  );
+  if (names.length > 1) return "MANY";
+  const name = names[0];
+  if (name === undefined) return null;
+  const said = history.map((message) => message.content);
+  return { name, said: namedInTheirWords(name, said) };
+}
 
 /** The company on screen (the conversation's subject), as the plan admits it. */
 export type SelectedCompany = {
@@ -85,34 +124,57 @@ function turnIsAbout(turn: Turn | null, company: SelectedCompany): boolean {
  *    founder on their own record whose last turn was not about it gets
  *    GENERAL research on their words, attributed to no one.
  *
- * A turn the reader read as naming someone else, or words with no
- * pronoun, are the ordinary path's.
+ * A turn the reader read as naming someone else, or a turn that does not
+ * point back, is the ordinary path's.
+ *
+ * Audit 2026-11-13 item 14: with a reading, whether the turn points back
+ * and whom it means come from the reading's references (`reading`): the
+ * one name they bound that is in the conversation's words, else the
+ * public target of the last turn as above. Several names: no follow-up
+ * subject is chosen. The pronoun list decides only when the turn was not
+ * read.
  */
 export function publicResearchFollowUp(input: {
   readonly history: readonly QConversationMessage[];
   readonly question: string;
   readonly aboutNamedOther: boolean;
   readonly selected: SelectedCompany | null;
+  readonly reading?: FollowUpReading | undefined;
 }): {
   readonly query: string;
   readonly entityName?: string;
   readonly target: "GENERAL";
 } | null {
-  if (input.aboutNamedOther || !PRONOUN.test(input.question)) return null;
+  const reading = input.reading;
+  const pointsBack =
+    reading === undefined ? PRONOUN.test(input.question) : reading.pointsBack;
+  if (input.aboutNamedOther || !pointsBack) return null;
   const question = input.question.trim();
   const turn = lastTurn(input.history);
-  const named = turn === null ? null : namedTarget(turn);
+  const bound =
+    reading === undefined ? null : readingSubject(reading, input.history);
+  if (bound === "MANY") return null;
   const selected = input.selected;
-  const sameAsSelected =
-    named !== null &&
+  const isSelected = (name: string | null) =>
+    name !== null &&
     selected !== null &&
     selected.name !== null &&
-    words(selected.name) === words(named);
-  if (turn !== null && named !== null && !sameAsSelected) {
+    words(selected.name) === words(name);
+  // The record on screen, bound by the reading: the ordinary path.
+  if (bound !== null && isSelected(bound.name)) return null;
+  const named =
+    bound !== null && bound.said
+      ? bound.name
+      : turn === null
+        ? null
+        : namedTarget(turn);
+  const sameAsSelected = isSelected(named);
+  if (named !== null && !sameAsSelected) {
     // Keep the comparative purpose only when the person actually asked it.
-    const competitors = /\bcompetitors\b/iu.test(turn.asked.content)
-      ? "competitors "
-      : "";
+    const competitors =
+      turn !== null && /\bcompetitors\b/iu.test(turn.asked.content)
+        ? "competitors "
+        : "";
     return {
       target: "GENERAL",
       entityName: named,
@@ -135,6 +197,10 @@ export function publicResearchFollowUp(input: {
  * A question that names no one new, or names only whom that research was
  * about, follows up; one that asks for newer information searches again.
  * The model keeps the research tool either way.
+ *
+ * Audit 2026-11-13 item 14: with a reading, "newer information" is the
+ * reading's `wantsFresh` and whom the turn means includes the names its
+ * references bound; the words decide only when the turn was not read.
  */
 export function followsUpPublicSources(input: {
   readonly history: readonly QConversationMessage[];
@@ -148,6 +214,9 @@ export function followsUpPublicSources(input: {
    * read as about Paystack, so the words alone never matched).
    */
   readonly namedEntity?: string | null | undefined;
+  /** v104 `wantsFresh` when the turn was read; absent: the words decide. */
+  readonly wantsFresh?: boolean | undefined;
+  readonly reading?: FollowUpReading | undefined;
 }): boolean {
   const turn = lastTurn(input.history);
   if (
@@ -156,14 +225,18 @@ export function followsUpPublicSources(input: {
   ) {
     return false;
   }
-  if (asksForFresh(input.question)) return false;
+  if (wantsFreshOf(input.wantsFresh, input.question)) return false;
   if (!input.aboutNamedOther) return true;
   const said = ` ${words(input.question)} `;
   const entity = words(input.namedEntity ?? "");
+  const pointed = (input.reading?.names ?? []).map(words);
   return (input.researchedNames ?? []).some((name) => {
     const named = words(name);
     return (
-      named.length > 0 && (said.includes(` ${named} `) || entity === named)
+      named.length > 0 &&
+      (said.includes(` ${named} `) ||
+        entity === named ||
+        pointed.includes(named))
     );
   });
 }

@@ -443,6 +443,25 @@ export type QAnswerRequest = QOrchestrationSubjectContext & {
       }
     | undefined;
   /**
+   * TURN_READER v104 (audit 2026-11-13 item 14): whether they ask for newer
+   * information than Q holds, by meaning. Present only when the turn was
+   * read (a reading's null is false); absent, today's words decide. True
+   * bypasses the read cache and a research follow-up's reuse. Grants
+   * nothing.
+   */
+  readonly wantsFresh?: boolean | undefined;
+  /**
+   * Audit 2026-11-13 items 13 and 14: what the reading's own references
+   * pointed at this turn. `pointsBack`: the reading read pointing words;
+   * `names`: the names of the records or names they bound, checked by code
+   * against the conversation's ledger (never a record the person was not
+   * shown). Present only when the turn was read; absent, the words decide
+   * whom a follow-up is about. Grants nothing.
+   */
+  readonly referenceReading?:
+    | { readonly pointsBack: boolean; readonly names: readonly string[] }
+    | undefined;
+  /**
    * TURN_READER v94 (live 18 Nov 2026, run cce59657): the reader read the
    * turn as asking whether the person is in contact or has a relationship
    * with particular companies -- named, shown or referred to. The answer
@@ -1121,6 +1140,12 @@ export type QToolExecutionContext = {
          * ("the top one"), checked against these words; nothing else.
          */
         readonly earlierQText?: readonly string[] | undefined;
+        /**
+         * TURN_READER v104: the reading's answer to whether they ask for
+         * newer information. Absent: no reading, and the read cache
+         * decides from latestUserText as before.
+         */
+        readonly wantsFresh?: boolean | undefined;
         /**
          * Private material this run holds (facts beyond network-visible,
          * recalled memory, private tool reads), as text, read when a tool
