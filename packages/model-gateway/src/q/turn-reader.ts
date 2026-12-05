@@ -6,7 +6,7 @@ import {
   orEmptyCase,
   PROMPT_EMPTY_CASES,
   renderPrompt,
-  TurnReaderV104ResultSchema,
+  TurnReaderV105ResultSchema,
   compareOverFromShown,
   type PromptRegistry,
   type CapitalQSubject,
@@ -25,7 +25,6 @@ import {
   TURN_READER_V76_RECENT_TURNS_MAX,
   TURN_READER_V76_TURN_TEXT_MAX,
   type TurnReaderV58Result,
-  type TurnReaderV62Result,
   type TurnReaderV63Result,
   type TurnReaderV64Result,
   type TurnReaderV65Result,
@@ -35,7 +34,7 @@ import {
   type TurnReaderV86Result,
   type TurnReaderV87Result,
   type TurnListConditionsV89,
-  type TurnReaderV104Result,
+  type TurnReaderV105Result,
 } from "@capital-q/q-core";
 
 import { isModelGatewayError, isModelServiceUnavailable } from "../errors.js";
@@ -276,8 +275,8 @@ export type QTurnReading = Omit<
   readonly meetingPrep?: TurnReaderV58Result["meetingPrep"] | undefined;
   /** v61: what they ask of their own work board (work-board lane). */
   readonly boardAsk?: TurnReaderV63Result["boardAsk"] | undefined;
-  /** v62: companies they want put side by side (lane 8); never with fromShown. */
-  readonly compare?: TurnReaderV62Result["compare"] | undefined;
+  /** v62: companies put side by side (lane 8), never with fromShown; v105 basis. */
+  readonly compare?: TurnReaderV105Result["compare"] | undefined;
   /**
    * v65: what the turn answers -- Q's last question or invitation, a
    * waiting card (and which), or nothing before it (new). Code's word
@@ -755,8 +754,8 @@ export function createQTurnReader(dependencies: {
         });
         const ask = (
           messages: typeof rendered.messages,
-        ): ReturnType<typeof gateway.execute<TurnReaderV104Result>> =>
-          gateway.execute<TurnReaderV104Result>(
+        ): ReturnType<typeof gateway.execute<TurnReaderV105Result>> =>
+          gateway.execute<TurnReaderV105Result>(
             {
               taskClass: "FAST_CLASSIFICATION",
               reasoning: TURN_READER_REASONING,
@@ -771,7 +770,7 @@ export function createQTurnReader(dependencies: {
               attribution: input.attribution,
             },
             {
-              schema: TurnReaderV104ResultSchema,
+              schema: TurnReaderV105ResultSchema,
               // Live 2026-10-13: a reading that wrote a tool's own fields at
               // the root was refused and re-asked (~3.3 s of a ~6 s wait
               // before the answer started). Those keys mean nothing at the
@@ -826,7 +825,7 @@ export function createQTurnReader(dependencies: {
           );
         }
         if (response.output.kind !== "STRUCTURED") return null;
-        const parsed = TurnReaderV104ResultSchema.safeParse(
+        const parsed = TurnReaderV105ResultSchema.safeParse(
           (response.output as { readonly value: unknown }).value,
         );
         if (!parsed.success) return null;

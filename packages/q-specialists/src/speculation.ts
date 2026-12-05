@@ -261,6 +261,9 @@ export function speculationMisfit(input: {
       (speculative.aboutNamedOther === true) ||
     // A fit question is answered from the computed fit, by code.
     final.fitQuestion !== undefined ||
+    // v105: what a comparison weighs follows the reading, which the
+    // speculation wrote without (a PROGRESS one reads and shows no fit).
+    (final.compare?.basis ?? null) !== (speculative.compare?.basis ?? null) ||
     final.discoverCompanies !== undefined ||
     JSON.stringify(final.capabilities) !==
       JSON.stringify(speculative.capabilities)

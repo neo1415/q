@@ -651,6 +651,13 @@ export type QAnswerRequest = QOrchestrationSubjectContext & {
     | {
         readonly count: number | null;
         readonly names: readonly string[];
+        /**
+         * v105 (live 2026-12-05): what they weigh the companies on.
+         * PROGRESS: how far along each is as a business -- code reads no
+         * fit and shows no fit verdict, row or cards. FIT: their mandate.
+         * Absent or null: no basis named (fit verdict, as before v105).
+         */
+        readonly basis?: "FIT" | "PROGRESS" | null | undefined;
       }
     | undefined;
   /**

@@ -173,7 +173,7 @@ import {
   type QSpecialistProbe,
   type QSpecialistTurnReading,
 } from "./contracts.js";
-import { fitQuestionOf } from "./fit-question.js";
+import { compareOfReading, fitQuestionOfReading } from "./fit-question.js";
 import { actOnHandOver } from "./hand-over.js";
 import {
   actOnDelegation,
@@ -8365,17 +8365,9 @@ export function createSpecialistQAnswer(
       // v62: a comparison as the reader understood it (never recall: the
       // reader drops fromShown when compare is set), so the answer builds
       // the comparison table whatever words asked for it.
-      ...(read?.compare === undefined || read.compare === null
-        ? {}
-        : {
-            compare: {
-              count: read.compare.count,
-              names: [...read.compare.names],
-            },
-          }),
-      ...(read?.kind === "QUESTION_TO_Q" && read.question?.kind === "FIT"
-        ? { fitQuestion: fitQuestionOf(read.question) }
-        : {}),
+      // v105: with what it weighs them on; a PROGRESS one is never FIT.
+      ...compareOfReading(read),
+      ...fitQuestionOfReading(read),
       // v58: which investors their own company should approach.
       ...(read?.kind === "QUESTION_TO_Q" &&
       read.question?.kind === "INVESTOR_PROSPECTS"

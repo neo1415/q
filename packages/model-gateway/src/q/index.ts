@@ -609,6 +609,10 @@ import {
   namesToCompare,
   newestAnswerCards,
   answerCardCompanies,
+  comparisonReads,
+  comparisonRedone,
+  keepsPreparedCompare,
+  progressComparisonAsked,
 } from "./compare-table.js";
 import {
   answerChart,
@@ -2670,54 +2674,48 @@ export function createModelGatewayQAnswer(
             );
       if (targets.length < 2) return null;
       const reads = targets.flatMap((companyId, index) =>
-        [
-          { name: "get_company", key: "profile" },
-          { name: "read_company_figures", key: "figures" },
-          { name: "fit_profile", key: "fit" },
-        ]
-          .filter((tool) => names.has(tool.name))
-          .map((tool) =>
-            tools
-              .execute(
-                {
-                  callId: `q-compare-${tool.key}-${String(index)}`,
-                  name: tool.name,
-                  arguments: { companyId },
-                },
-                toolContext,
-              )
-              .then((outcome) => {
-                // Live a7b99c465 ("Which is better, Anchor or Afyascan?"):
-                // Anchor's profile and fit reads left no trace and the
-                // table had Anchor unscored. A read that did not succeed is
-                // logged, by tool, status and code (ids only, no content).
-                if (outcome.status !== "SUCCEEDED") {
-                  logger?.warn(
-                    {
-                      qRunId: request.runId,
-                      tool: tool.name,
-                      companyId,
-                      status: outcome.status,
-                      failureCode: outcome.failureCode,
-                    },
-                    "q compare read did not succeed",
-                  );
-                }
-                return outcome;
-              })
-              .catch((error: unknown) => {
+        comparisonReads(reading, names).map((tool) =>
+          tools
+            .execute(
+              {
+                callId: `q-compare-${tool.key}-${String(index)}`,
+                name: tool.name,
+                arguments: { companyId },
+              },
+              toolContext,
+            )
+            .then((outcome) => {
+              // Live a7b99c465 ("Which is better, Anchor or Afyascan?"):
+              // Anchor's profile and fit reads left no trace and the
+              // table had Anchor unscored. A read that did not succeed is
+              // logged, by tool, status and code (ids only, no content).
+              if (outcome.status !== "SUCCEEDED") {
                 logger?.warn(
                   {
                     qRunId: request.runId,
                     tool: tool.name,
                     companyId,
-                    error: error instanceof Error ? error.name : "UNKNOWN",
+                    status: outcome.status,
+                    failureCode: outcome.failureCode,
                   },
-                  "q compare read threw",
+                  "q compare read did not succeed",
                 );
-                return null;
-              }),
-          ),
+              }
+              return outcome;
+            })
+            .catch((error: unknown) => {
+              logger?.warn(
+                {
+                  qRunId: request.runId,
+                  tool: tool.name,
+                  companyId,
+                  error: error instanceof Error ? error.name : "UNKNOWN",
+                },
+                "q compare read threw",
+              );
+              return null;
+            }),
+        ),
       );
       if (reads.length === 0) return null;
       stepStarts(request, "COMPARING_OPPORTUNITIES");
@@ -2811,16 +2809,18 @@ export function createModelGatewayQAnswer(
         fits: runFits.read(request.runId),
         only: targets,
         compareAsked: true,
+        basis: reading?.basis,
       });
+      const fits = runFits.read(request.runId);
       const statement =
         table === null
           ? null
-          : comparisonFactStatement(table, runFits.read(request.runId));
+          : comparisonFactStatement(table, fits, reading?.basis);
       if (statement === null || table === null) return null;
       return {
         ids: targets,
         table,
-        verdict: comparisonVerdict(table, runFits.read(request.runId)),
+        verdict: comparisonVerdict(table, fits),
         facts: [
           {
             scope: "NETWORK_VISIBLE_DATA",
@@ -3228,6 +3228,7 @@ export function createModelGatewayQAnswer(
     const sweepable =
       ownInvestor !== null &&
       !isSingleCompanyQuestion(latest.content) &&
+      !progressComparisonAsked(request) &&
       request.writingDocument !== true &&
       (request.turnKind === undefined ||
         request.turnKind === "QUESTION_TO_Q" ||
@@ -5506,14 +5507,13 @@ export function createModelGatewayQAnswer(
               request.compare ?? { count: null, names: [] },
               placed,
             ).catch(() => null)
-          : preparedCompareTable === null && request.compare !== undefined
+          : comparisonRedone(request, preparedCompareTable)
             ? await compareLate(request.compare).catch(() => null)
             : null;
       // TURN_READER v94: a question about their contact with these
       // companies is answered from their relationships, never with a table
       // a prepare warmed on the words; only a comparison also heard keeps it.
-      const keepsPrepared =
-        request.contactStatusAsked !== true || askedToCompare;
+      const keepsPrepared = keepsPreparedCompare(request, askedToCompare);
       const compareFacts =
         lateCompare?.facts ?? (keepsPrepared ? preparedCompareFacts : []);
       const compareIds =
@@ -12514,19 +12514,18 @@ export function createModelGatewayQAnswer(
         // more fits, code lays them out from those fits (deterministic,
         // the platform's own scores and reasons).
         const fitsRead = runFits.take(request.runId);
-        const fitCards = (modelBlocks ?? []).some(
-          (block) => block.kind === "ANSWER_CARDS",
-        )
-          ? null
-          : fitAnswerCardsBlock(fitsRead, content, {
-              // Fits code read for a plain list question: cards only for
-              // what the answer names.
-              // RC2: a condition code could not apply never comes back
-              // as the plain ranking's cards: only what the answer names.
-              namedOnly:
-                listConditionsUnhonoured ||
-                (sweep !== null && !sweep.ask.fitAsked),
-            });
+        const fitCards =
+          (modelBlocks ?? []).some((block) => block.kind === "ANSWER_CARDS") ||
+          progressComparisonAsked(request)
+            ? null
+            : fitAnswerCardsBlock(fitsRead, content, {
+                // Fits code read for a plain list question, or with a
+                // condition code could not apply (RC2): cards only for what
+                // the answer names, never the plain ranking's.
+                namedOnly:
+                  listConditionsUnhonoured ||
+                  (sweep !== null && !sweep.ask.fitAsked),
+              });
         const builtCards =
           fitCards === null
             ? null
@@ -12616,6 +12615,7 @@ export function createModelGatewayQAnswer(
               read: companiesRead,
               fits: fitsRead,
               ...(compareIds.length >= 2 ? { only: compareIds } : {}),
+              basis: request.compare?.basis,
               compareAsked: comparisonAsked(
                 request,
                 latest.content,

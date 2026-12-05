@@ -28,3 +28,40 @@ export function fitQuestionOf(
       : { place: question.place }),
   };
 }
+
+type Reading = Pick<QTurnReading, "kind" | "question" | "compare"> | null;
+
+/**
+ * v62: a comparison as the reader understood it, so the answer builds the
+ * comparison table whatever words asked for it; v105 adds what it weighs
+ * the companies on (`basis`; null when no basis was named).
+ */
+export function compareOfReading(
+  read: Reading,
+): Pick<QAnswerRequest, "compare"> {
+  return read?.compare === undefined || read.compare === null
+    ? {}
+    : {
+        compare: {
+          count: read.compare.count,
+          names: [...read.compare.names],
+          basis: read.compare.basis,
+        },
+      };
+}
+
+/**
+ * A FIT reading's question, unless the same reading compares how far along
+ * the companies are (v105 PROGRESS, live 2026-12-05: "which of them is
+ * further along?" was ranked on mandate fit). Progress is not fit: such a
+ * turn is answered from the comparison, never from a fit ranking.
+ */
+export function fitQuestionOfReading(
+  read: Reading,
+): Pick<QAnswerRequest, "fitQuestion"> {
+  return read?.kind === "QUESTION_TO_Q" &&
+    read.question?.kind === "FIT" &&
+    read.compare?.basis !== "PROGRESS"
+    ? { fitQuestion: fitQuestionOf(read.question) }
+    : {};
+}

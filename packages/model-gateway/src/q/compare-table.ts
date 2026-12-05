@@ -17,6 +17,12 @@ import {
   type RunRead,
 } from "./card-subjects.js";
 import { restatesVerdict } from "./compare-answer.js";
+import {
+  PROGRESS_ALWAYS_SHOWN,
+  PROGRESS_INSTRUCTION,
+  PROGRESS_ROWS,
+  progressComparison,
+} from "./compare-basis.js";
 import { cardRaiseWords, type RunFit } from "./fit-cards.js";
 import { companyNameCandidates } from "./named-company-fact.js";
 import { latestFigures } from "./latest-figures.js";
@@ -299,6 +305,8 @@ export function comparisonTableBlock(input: {
    * named subjects, the table is these and only these.
    */
   readonly shown?: readonly string[] | undefined;
+  /** v105: what the reading weighs them on (compare-basis.ts). */
+  readonly basis?: "FIT" | "PROGRESS" | null | undefined;
 }): QResultBlock | null {
   if (!(input.compareAsked ?? asksToCompare(input.question))) return null;
   const fitById = new Map(input.fits.map((fit) => [fit.companyId, fit]));
@@ -433,10 +441,14 @@ export function comparisonTableBlock(input: {
       }),
     },
   ];
+  // v105: a progress comparison shows the company's own facts only.
+  const progress = progressComparison(input);
   const rows = candidates
+    .filter((one) => !progress || PROGRESS_ROWS.has(one.label))
     .filter(
       (one) =>
         ALWAYS_SHOWN.has(one.label) ||
+        (progress && PROGRESS_ALWAYS_SHOWN.has(one.label)) ||
         one.cells.some((cell) => cell.length > 0),
     )
     .map((one) => ({
@@ -576,6 +588,8 @@ export function comparisonFactStatement(
   block: QResultBlock,
   /** This run's computed fits, for the one verdict (see verdictLine). */
   fits: readonly RunFit[] = [],
+  /** v105: a PROGRESS comparison is spoken without fit (compare-basis.ts). */
+  basis: "FIT" | "PROGRESS" | null | undefined = null,
 ): string | null {
   if (block.kind !== "TABLE") return null;
   const names = block.columns.map((column) => column.label);
@@ -588,7 +602,14 @@ export function comparisonFactStatement(
         )
         .join(" | ")}`,
   );
-  return `COMPARED SIDE BY SIDE (Capital Q shows this table on their screen): ${names.join(" vs ")}. These are Capital Q's own records of ${names.join(" and ")}: a public web page about another company or thing of the same name is not them, so never describe them from one. In words, give the two or three real differences between them (where they are, what they do, their traction numbers, how each fits the mandate), never what they share or the whole table. Say the one or two key figures from the Traction row as numbers (for example each one's monthly revenue), never "self-reported figures" without them. Company figures are company-stated, never verified.${verdictLine(block, fits)}\n${lines.join("\n")}`.slice(
+  const records = `COMPARED SIDE BY SIDE (Capital Q shows this table on their screen): ${names.join(" vs ")}. These are Capital Q's own records of ${names.join(" and ")}: a public web page about another company or thing of the same name is not them, so never describe them from one.`;
+  if (progressComparison({ basis })) {
+    return `${records} ${PROGRESS_INSTRUCTION}\n${lines.join("\n")}`.slice(
+      0,
+      7_900,
+    );
+  }
+  return `${records} In words, give the two or three real differences between them (where they are, what they do, their traction numbers, how each fits the mandate), never what they share or the whole table. Say the one or two key figures from the Traction row as numbers (for example each one's monthly revenue), never "self-reported figures" without them. Company figures are company-stated, never verified.${verdictLine(block, fits)}\n${lines.join("\n")}`.slice(
     0,
     7_900,
   );
@@ -707,6 +728,8 @@ export function comparisonVerdict(
   fits: readonly RunFit[],
 ): ComparisonVerdict | null {
   if (block.kind !== "TABLE") return null;
+  // v105: no verdict on fit for a table that shows none (a PROGRESS one).
+  if (!block.rows.some((row) => row.label === "Mandate fit")) return null;
   const scored = block.columns.flatMap((column) => {
     const id =
       column.subject?.kind === "COMPANY" ? column.subject.companyId : null;
@@ -823,3 +846,11 @@ export function comparisonOnScreen(
     (block) => block.kind === "TABLE" && companies(block) === wanted,
   );
 }
+
+// v105 (live 2026-12-05): the comparison's basis, with the comparison.
+export {
+  comparisonReads,
+  comparisonRedone,
+  keepsPreparedCompare,
+  progressComparisonAsked,
+} from "./compare-basis.js";
