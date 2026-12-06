@@ -2545,3 +2545,10 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - Missing Arabic for three labels (`d0cf5c5d7`).
 - Live check (Tarmacly fictional founder): deck tab renders; section correctly hidden because no clashing pair exists in production. Not yet live-verified: recording a clashing pair and settling it.
 - A8 left: founder publish route; model-free financial-document path.
+
+## 6 Dec 2026, 10:45 Lagos — integration lead (Claude)
+
+- Released `6286f5308` (gate PASS; all four services SUCCESS 09:34 UTC; rollback `d0cf5c5d7`; no migration): a kept spreadsheet figure becomes a dated company figure claim with a sheet and cell locator (worker branch `a8-financial-docs`).
+- Smoke: Tarmacly founder deck tab loads. The new path is not live-verified; that needs a spreadsheet upload as a fictional founder.
+- Founder publish route: nothing exists; proposed design awaits the owner (it widens visibility of founder data, needs an ADR and a migration).
+- A8 is now blocked on owner decisions only. Next queue item: A11/A12 journey audit.
