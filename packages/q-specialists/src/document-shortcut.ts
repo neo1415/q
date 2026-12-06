@@ -51,7 +51,10 @@ function words(text: string): string {
  */
 export function documentNamedExactly(
   asked: string,
-  found: { readonly title?: string | null; readonly type?: string | null },
+  found: {
+    readonly title?: string | null | undefined;
+    readonly type?: string | null | undefined;
+  },
 ): boolean {
   const wanted = words(asked);
   if (wanted.length === 0) return false;

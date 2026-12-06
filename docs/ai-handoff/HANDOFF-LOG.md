@@ -2487,3 +2487,11 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - Open-record text vs the opened record.
   - Documents by name (`documentAskOf`) before the reader.
   - Audit items 9, 15 and 16.
+
+## 6 Dec 2026 — worker (Claude), branch `c10-open-text-docs`
+
+- Code only, not deployed or live-verified. From `e0ebe752a`.
+  - Open-record text: the record a move with the answer opens is the answer's subject (`openedRecord`); a stored text about another company they did not ask about becomes "I've opened X." (`opened-record.ts`).
+  - Documents by name before the reader: closed set (`document-shortcut.ts`), exact title or type only.
+  - Live eval prepared, not run: `packages/q-evals/test/open-text-docs-reading.live.test.ts` (13 cases).
+- Next: gate and deploy; live re-check of the three Savanna turns and of a data-room document by exact title.
