@@ -27,7 +27,6 @@ import {
   namedRecordShortcutOf,
 } from "../src/named-record-request.js";
 import {
-  offerReplyOf,
   pageRequestOf,
   pageShortcutOf,
   shortcutWords,
@@ -379,13 +378,6 @@ describe("the kept closed sets: anchored, short, documented", () => {
     expect(pleasantryOf("thanks!")).toBe("THANKS");
     expect(pleasantryOf("thanks, now open discover")).toBeNull();
     expect(pleasantryOf("hi, which companies fit my mandate?")).toBeNull();
-  });
-
-  it("a reply to Q's page offer: yes or stay, 60 characters or less", () => {
-    expect(offerReplyOf("Yes, open it.")).toBe("OPEN");
-    expect(offerReplyOf("stay here")).toBe("STAY");
-    expect(offerReplyOf("yes, and which of them replied last?")).toBeNull();
-    expect(offerReplyOf("no, show me the saved ones instead")).toBeNull();
   });
 
   it("a plain recall of their own mandate, the whole utterance and nothing more", () => {

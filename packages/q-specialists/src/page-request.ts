@@ -415,37 +415,6 @@ export function asksToGoExplicitly(text: string): boolean {
   });
 }
 
-export type OfferReply = "OPEN" | "STAY";
-
-const STAY_REPLY =
-  /^(?:(?:no+|nope|nah)(?:\s+thanks?(?:\s+you)?)?[\s,]*)?(?:(?:i'?ll|let'?s|we'?ll|i'?d\s+rather|i\s+want\s+to|i'?d\s+like\s+to)\s+)?(?:stay(?:\s+(?:here|put|on\s+this\s+page|where\s+i\s+am))?|not\s+now|not\s+yet|keep\s+me\s+here|maybe\s+later|later)?(?:[\s,]*thanks?(?:\s+you)?)?$/iu;
-const OPEN_REPLY =
-  /^(?:(?:yes|yeah|yep|yup|sure|ok|okay|alright|please|definitely|absolutely|go\s+ahead|do\s+it|sounds\s+good)\b[\s,]*)*(?:(?:please\s+)?(?:open(?:\s+(?:it|that|it\s+up|that\s+up|them|there))?|take\s+me\s+(?:there|to\s+it)|go(?:\s+there)?|let'?s\s+go(?:\s+there)?|show\s+me|do\s+it|go\s+ahead)(?:\s+please)?)?$/iu;
-
-/**
- * N1: a short reply to Q's offer to open a page -- "yes, open it", "sure",
- * "stay here", "no thanks". Null for anything else (a question, a new
- * request), which the answer handles as any other turn. Read only when
- * Q's last answer carries the offer. Navigation is harmless and
- * reversible, so this is a reply to an offer, never an approval: nothing
- * here reaches the Approval Engine. Audit 2026-11-13 item 1: kept before
- * the reader as a documented closed set (anchored, 60 characters or less).
- */
-export function offerReplyOf(text: string): OfferReply | null {
-  const said = text
-    .trim()
-    .toLowerCase()
-    .replace(/[’]/gu, "'")
-    .replace(/[.!?…]+/gu, " ")
-    .replace(/\s+/gu, " ")
-    .replace(/^(?:hey\s+q|ok\s+q|q)[,\s]+/u, "")
-    .trim();
-  if (said.length === 0 || said.length > 60) return null;
-  if (STAY_REPLY.test(said)) return "STAY";
-  if (OPEN_REPLY.test(said)) return "OPEN";
-  return null;
-}
-
 /** Words that only frame a page's name. */
 const FRAME = /\b(?:page|screen|tab|section|view|area)\b/giu;
 const PAGE_WORD = /\b(?:page|screen|tab|section)\s*$/iu;

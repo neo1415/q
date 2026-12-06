@@ -9,10 +9,13 @@ import type {
   CompanyIntelligenceDimension,
 } from "@capital-q/q-core";
 
+import type { QRecordedOffer } from "@capital-q/q-runtime";
+
 import type {
   QSpecialistBlockedReason,
   QSpecialistFinding,
 } from "../contracts.js";
+import type { SpecialistOffers } from "./specialist-offer.js";
 
 /**
  * Company Intelligence request and result (CQ-Q-020 §12-§14).
@@ -86,6 +89,11 @@ export type CompanyIntelligenceRequest = {
   readonly conversation?:
     | readonly { readonly role: "USER" | "Q"; readonly content: string }[]
     | undefined;
+  /**
+   * C3: the tools this run holds that the answer's one closing offer may
+   * name (specialist-offer.ts). Absent: none, so any offer is removed.
+   */
+  readonly offers?: SpecialistOffers | undefined;
 };
 
 /** One dimension's evidential standing. No percentage, ever (§40). */
@@ -231,6 +239,11 @@ export type CompanyIntelligenceResult = {
    * the reader's access to any one of them ends. Absent: none were read.
    */
   readonly sourceDocumentIds?: readonly string[] | undefined;
+  /**
+   * C3: the one offer the synthesis closes with, bound to a tool of this
+   * run (request.offers). Absent or null: none; an unbound one was removed.
+   */
+  readonly offer?: QRecordedOffer | null | undefined;
   /** Safe operational record for traces, evals and the developer smoke. */
   readonly telemetry: CompanyIntelligenceTelemetry;
 };

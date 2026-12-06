@@ -22,7 +22,7 @@ import {
 import { INVESTOR_SCREENS, MANAGER_SCREENS } from "@capital-q/q-tools";
 
 import { questionAfterMove } from "./answer-turn-asks.js";
-import { ANSWERED_IN_PLACE, asksToGo, offerReplyOf } from "./page-request.js";
+import { ANSWERED_IN_PLACE, asksToGo } from "./page-request.js";
 import { type TabAsk } from "./tab-request.js";
 import { namesWebAddress } from "./tool-focus.js";
 
@@ -411,10 +411,6 @@ export const OFFER_WORDS: Readonly<
   },
 };
 
-/** N1: what Q says when they choose to stay where they are. */
-export const STAY_HERE_LINE =
-  "Sure, we'll stay here. Ask me anything about it.";
-
 /**
  * C3: a yes to an offer whose tool this run no longer holds. Nothing is
  * done, and no other tool is tried in its place.
@@ -433,33 +429,6 @@ export function navigationOfferOf(
     (block) => block.kind === "NAVIGATION_OFFER",
   );
   return offer?.kind === "NAVIGATION_OFFER" ? offer : null;
-}
-
-/**
- * N1: their reply to Q's last offer to open a page. "Yes, open it" makes
- * the offered move (the same registered intent, through the same follow
- * path as any move); "stay here" keeps them where they are. Anything
- * else is not a reply to the offer and goes the normal way. Never an
- * approval: the offer is navigation, which is harmless and reversible.
- */
-export function offerReplyAnswer(
-  history: readonly QConversationMessage[],
-  text: string,
-): {
-  readonly said: string;
-  readonly blocks: readonly QResultBlock[];
-  readonly log: "OPEN" | "STAY";
-} | null {
-  const offer = navigationOfferOf(history);
-  if (offer === null) return null;
-  const reply = offerReplyOf(text);
-  if (reply === null) return null;
-  if (reply === "STAY") return { said: STAY_HERE_LINE, blocks: [], log: reply };
-  return {
-    said: openedOfferLine(offer),
-    blocks: [{ kind: "UI_INTENT", intent: offer.intent }],
-    log: reply,
-  };
 }
 
 /** What Q says as it opens the offered page. */

@@ -70,6 +70,10 @@ import {
   unknownScreenLine,
 } from "../src/answer.js";
 import { readCoreSnapshot } from "../src/conversation-core.js";
+import type {
+  CompanyIntelligenceRequest,
+  CompanyIntelligenceResult,
+} from "../src/company/contracts.js";
 import {
   RESEARCHED_MEMO_WAIT,
   teamJobLine,
@@ -153,6 +157,10 @@ function seam(options: {
   readonly spoken?: boolean;
   /** The company analysis takes the question (default: it never does). */
   readonly specialistSupports?: boolean;
+  /** C3: what the company analysis answers, when it takes the question. */
+  readonly investigate?: (
+    input: CompanyIntelligenceRequest,
+  ) => Promise<CompanyIntelligenceResult>;
   /** Earlier lines of the conversation, oldest first. */
   readonly earlier?: readonly {
     readonly role: "USER" | "Q";
@@ -318,9 +326,11 @@ function seam(options: {
         probes.push(probe);
         return options.specialistSupports === true;
       },
-      investigate: () => {
+      investigate: (input) => {
         investigated += 1;
-        return Promise.reject(new Error("not used"));
+        return (
+          options.investigate?.(input) ?? Promise.reject(new Error("not used"))
+        );
       },
     },
     ...(options.visibility === undefined
@@ -918,35 +928,82 @@ describe("a request for one of Q's own hands (CQ-QACT-001)", () => {
     ]);
   });
 
-  it("'yes, open it' after the offer opens the offered page; 'stay here' stays (N1)", async () => {
-    const earlier = [
-      { role: "USER" as const, content: "Show me my investor pipeline" },
-      {
-        role: "Q" as const,
-        content: `${SUMMARY} Your full pipeline is in Relationships. Would you like to open it?`,
-        blocks: [PIPELINE_OFFER],
-      },
-    ];
+  // C3 (acceptance row C3, "the word-rule page-offer fast path"): a reply
+  // to Q's page offer is the reading's acceptsOffer, never its words.
+  const replyReading = (accepts: boolean): TurnReaderResult =>
+    ({
+      kind: "QUESTION_TO_Q",
+      confidence: "HIGH",
+      transcript: "CLEAR",
+      question: null,
+      aboutNamedOther: false,
+      acceptsOffer: accepts,
+      tool: null,
+    }) as unknown as TurnReaderResult;
+  const offeredEarlier = [
+    { role: "USER" as const, content: "Show me my investor pipeline" },
+    {
+      role: "Q" as const,
+      content: `${SUMMARY} Your full pipeline is in Relationships. Would you like to open it?`,
+      blocks: [PIPELINE_OFFER],
+    },
+  ];
+
+  it("a yes to the page offer, read as acceptance, opens exactly the offered page, in any words (N1, C3)", async () => {
     for (const [said, spoken] of [
       ["Yes, open it.", false],
       ["yeah", true],
+      ["vas-y, ouvre-la", false],
     ] as const) {
-      const run = seam({ said, spoken, earlier, reading: null, outcomes: [] });
+      const run = seam({
+        said,
+        spoken,
+        earlier: offeredEarlier,
+        reading: replyReading(true),
+        outcomes: [],
+      });
       expect((await run.answer.answer(request())).kind).toBe("ANSWERED");
-      expect(run.stored[0]?.content).toMatch(/Opening your pipeline/u);
-      expect(run.stored[0]?.blocks).toEqual([
+      expect(run.stored.at(-1)?.content).toMatch(/Opening your pipeline/u);
+      expect(run.stored.at(-1)?.blocks).toEqual([
         {
           kind: "UI_INTENT",
           intent: { kind: "NAVIGATE", destination: "CRM_PIPELINE" },
         },
       ]);
-      expect(run.reads()).toBe(0);
+      // Decided by the reading, never before it by the words.
+      expect(run.reads()).toBeGreaterThan(0);
+      expect(run.delegated()).toBe(0);
     }
-    for (const said of ["Stay here", "no thanks"]) {
-      const run = seam({ said, earlier, reading: null, outcomes: [] });
-      expect((await run.answer.answer(request())).kind).toBe("ANSWERED");
-      expect(run.stored[0]?.content).toMatch(/stay here/iu);
-      expect(run.stored[0]?.blocks ?? []).toEqual([]);
+  });
+
+  it("the words alone never open the offered page: a yes not read as acceptance, or 'stay here', moves nothing (C3)", async () => {
+    for (const said of [
+      // Word-rule lookalikes the reading did not read as taking the offer.
+      "Yes, open it.",
+      "sure",
+      "Stay here",
+      "no thanks",
+    ]) {
+      const run = seam({
+        said,
+        earlier: offeredEarlier,
+        reading: replyReading(false),
+        outcomes: [
+          {
+            kind: "ANSWERED",
+            messageId: "m1",
+            modelPolicyVersion: "p",
+            promptBundleVersion: "b",
+          },
+        ],
+      });
+      await run.answer.answer(request());
+      expect(run.reads()).toBeGreaterThan(0);
+      for (const message of run.stored) {
+        expect(message.blocks ?? []).not.toContainEqual(
+          expect.objectContaining({ kind: "UI_INTENT" }),
+        );
+      }
     }
   });
 
@@ -1066,11 +1123,20 @@ describe("a request for one of Q's own hands (CQ-QACT-001)", () => {
         intent: { kind: "NAVIGATE", destination: "WORK_TEAM" },
       },
     ]);
-    // "Yes, open it" is code's own move: one move per turn, code's.
+    // "Yes, open it", read as taking the offer (C3), is code's own move:
+    // one move per turn, code's.
     const own = seam({
       said: "Yes, open it.",
       earlier,
-      reading: null,
+      reading: {
+        kind: "QUESTION_TO_Q",
+        confidence: "HIGH",
+        transcript: "CLEAR",
+        question: null,
+        aboutNamedOther: false,
+        acceptsOffer: true,
+        tool: null,
+      } as unknown as TurnReaderResult,
       outcomes: [],
       pageMoves: pageMoves(),
     });
@@ -1183,7 +1249,8 @@ describe("a request for one of Q's own hands (CQ-QACT-001)", () => {
       settleWithinMs: 1,
     });
     const run = seam({
-      said: "Stay here",
+      // A turn code answers fast (a pleasantry), before the decision lands.
+      said: "thanks!",
       earlier: [
         { role: "USER" as const, content: "Show me my investor pipeline" },
         {
@@ -8075,7 +8142,16 @@ describe("getting ready for a call is prepared in the answer (owner 2026-10-23, 
           blocks: [offer],
         },
       ],
-      reading: null,
+      // C3: the yes is the reading's acceptsOffer, never its words.
+      reading: {
+        kind: "QUESTION_TO_Q",
+        confidence: "HIGH",
+        transcript: "CLEAR",
+        question: null,
+        aboutNamedOther: false,
+        acceptsOffer: true,
+        tool: null,
+      } as unknown as TurnReaderResult,
       outcomes: [],
     });
     expect((await run.answer.answer(request())).kind).toBe("ANSWERED");
@@ -8876,6 +8952,141 @@ describe("C3: a yes binds to the offer recorded with Q's last answer", () => {
         intent: { kind: "NAVIGATE", destination: "RELATIONSHIPS" },
       },
     ]);
+  });
+});
+
+/**
+ * C3 (acceptance row C3, "the company specialist's answers"): the company
+ * analysis holds no tools, yet its answers closed with offers nothing
+ * recorded. Its one offer is now bound to a tool this run holds and
+ * recorded with the answer; a yes read by meaning runs exactly it on the
+ * path that holds the tool, under that tool's own approval rules.
+ * Readings and the analysis are fixtures.
+ */
+describe("C3: the company specialist's answer records its one offer", () => {
+  const OFFER = {
+    action: "propose_chat_message",
+    request: "Draft a follow-up chat to Savanna Seed about last week's call.",
+    said: "Want me to draft a follow-up to Savanna?",
+  };
+  const withCompany = (): QAnswerRequest => ({
+    ...request(),
+    subjects: [{ kind: "COMPANY", companyId: COMPANY }],
+  });
+  const analysed = (
+    synthesis: string,
+    offer: typeof OFFER | null,
+  ): CompanyIntelligenceResult =>
+    ({
+      companyId: COMPANY,
+      specialistVersion: "company-intelligence/v1",
+      asOf: new Date().toISOString(),
+      blocked: null,
+      findings: [],
+      coverage: [],
+      materialChanges: [],
+      contradictions: [],
+      informationConfidence: "MODERATE",
+      synthesis,
+      research: null,
+      recordedStatements: [],
+      artifactRequest: null,
+      offer,
+      telemetry: { routingPolicyCode: "p", promptBundleVersion: "b" },
+    }) as unknown as CompanyIntelligenceResult;
+  /** The yes as the reader read it: an ADVICE kind the analysis could take. */
+  const replying = (accepts: boolean): TurnReaderResult =>
+    ({ ...advice, acceptsOffer: accepts }) as unknown as TurnReaderResult;
+  /** Turn 1 is the specialist's answer; turn 2 says `reply`. */
+  async function specialistOfferedThen(
+    reply: string,
+    accepts: boolean,
+    result = analysed(`Traction is steady. ${OFFER.said}`, OFFER),
+  ) {
+    let reading: TurnReaderResult = advice;
+    const asked: CompanyIntelligenceRequest[] = [];
+    const run = seam({
+      said: "How is our traction?",
+      reading: () => reading,
+      offeredTools: [
+        "propose_chat_message",
+        "diligence_documents",
+        "get_company",
+      ],
+      specialistSupports: true,
+      investigate: (input) => {
+        asked.push(input);
+        return Promise.resolve(result);
+      },
+      outcomes: [],
+    });
+    const first = await run.answer.answer({
+      ...withCompany(),
+      runId: run.message.runId,
+    });
+    // The next turn's history: Q's stored answer, in the run that made it.
+    run.earlierLines.push({
+      ...run.message,
+      id: randomUUID() as QConversationMessage["id"],
+      role: "Q",
+      content: run.stored.at(-1)?.content ?? "",
+    });
+    (run.message as { content: string }).content = reply;
+    (run.message as { runId: string }).runId = randomUUID();
+    reading = replying(accepts);
+    await run.answer.answer(withCompany());
+    return { run, first, asked };
+  }
+
+  it("is offered only the run's own tools, never an uncertainty vehicle; its bound offer is recorded with the answer", async () => {
+    const { run, first, asked } = await specialistOfferedThen("yes", true);
+    const offered = (asked[0]?.offers?.tools ?? []).map((tool) => tool.name);
+    expect(offered).toContain("propose_chat_message");
+    expect(offered).not.toContain("diligence_documents");
+    expect(first).toMatchObject({ kind: "ANSWERED", offer: OFFER });
+    expect(run.stored[0]?.content).toContain(OFFER.said);
+  });
+
+  it("a yes, read as acceptance, runs exactly the recorded offer on the path holding its tool, never the analysis again", async () => {
+    const { run } = await specialistOfferedThen("sí, hazlo", true);
+    expect(run.investigated()).toBe(1);
+    expect(run.delegated()).toBe(1);
+    expect(run.offersTaken[0]).toEqual(OFFER);
+    expect(run.askedActions[0]).toBe(OFFER.action);
+    expect(run.unrecordedOffers[0]).toBe(false);
+  });
+
+  it("a consequential offer goes to approval: the yes names the tool, whose rule is Prepare -> Approval; code executes nothing", async () => {
+    const { run } = await specialistOfferedThen("yes", true);
+    const capability = Q_CAPABILITIES.find(
+      (one) =>
+        one.performedBy.kind === "TOOL" &&
+        one.performedBy.providerName === OFFER.action,
+    );
+    expect(capability?.approval).toBe("PREPARE_APPROVE");
+    expect(run.askedActions[0]).toBe(OFFER.action);
+    // Only the specialist's own answer was stored; the yes stored nothing.
+    expect(run.stored).toHaveLength(1);
+  });
+
+  it.each(["not now", "no thanks"])(
+    '"%s", not read as acceptance, takes up nothing of the offer',
+    async (reply) => {
+      const { run } = await specialistOfferedThen(reply, false);
+      expect(run.offersTaken.every((taken) => taken === undefined)).toBe(true);
+      expect(run.askedActions.every((name) => name === undefined)).toBe(true);
+    },
+  );
+
+  it("an offer whose sentence the answer does not say is not recorded: a later yes binds to nothing", async () => {
+    const { run, first } = await specialistOfferedThen(
+      "yes",
+      true,
+      analysed("Traction is steady.", OFFER),
+    );
+    expect(first).not.toHaveProperty("offer");
+    expect(run.offersTaken[0]).toBeUndefined();
+    expect(run.unrecordedOffers[0]).toBe(true);
   });
 });
 

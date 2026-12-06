@@ -260,6 +260,11 @@ import { bindHeardName, nameReadings } from "./name-candidates.js";
 import { asksForOnePage } from "./company/document-length.js";
 import { fitToOnePage } from "./company/one-page.js";
 import { type CompanyIntelligenceResult } from "./company/contracts.js";
+import {
+  specialistOffersOf,
+  type SpecialistOffers,
+  standingSpecialistOffer,
+} from "./company/specialist-offer.js";
 import { asksAboutGaps } from "./company/dimensions.js";
 import {
   existingDocumentCard,
@@ -341,7 +346,6 @@ import {
   notTheirSideMove,
   OFFER_NOT_AVAILABLE_LINE,
   OFFER_WORDS,
-  offerReplyAnswer,
   onlyAMove,
   openedOfferLine,
   readerToolOf,
@@ -4475,24 +4479,6 @@ export function createSpecialistQAnswer(
     // that is nothing but a pleasantry is answered by code: no reader, no
     // prefetch, no analyst. Spoken, only when it names Q or opens the
     // conversation, since words to the room are the reader's to judge.
-    // N1: "yes, open it" / "stay here" right after Q offered a page is the
-    // reply to that offer, by code, before anything reads "yes" as a reply
-    // to something else (a pleasantry, a waiting change).
-    if (conversationId !== undefined && latest !== undefined) {
-      const replied = offerReplyAnswer(history, latest.content);
-      if (replied !== null) {
-        logger?.info(
-          { qRunId: request.runId, reply: replied.log },
-          "a reply to Q's offer to open a page",
-        );
-        return recordAnswer(
-          request,
-          conversationId,
-          replied.said,
-          replied.blocks.length === 0 ? undefined : replied.blocks,
-        );
-      }
-    }
     if (conversationId !== undefined && latest !== undefined) {
       const pleasantry = pleasantryOf(latest.content);
       const spokenTurn = latest.utteranceRef !== undefined;
@@ -7099,8 +7085,9 @@ export function createSpecialistQAnswer(
       speculative.current?.cancel("ACTED");
       return recordAnswer(request, conversationId, OFFER_NOT_AVAILABLE_LINE);
     }
-    // N1 by meaning: a yes to Q's offer of a page that the word rule did
-    // not take ("go for it", "sí, ábrela") opens exactly the offered page.
+    // N1 by meaning (C3): a yes to Q's offer of a page -- "yes, open it",
+    // "sí, ábrela" -- is the reading's acceptsOffer, never its words; it
+    // opens exactly the offered page. Anything else is answered as a turn.
     if (takesOffer && offerTaken === null && conversationId !== undefined) {
       const page = navigationOfferOf(history);
       if (page !== null) {
@@ -8443,6 +8430,8 @@ export function createSpecialistQAnswer(
             },
       // Row 5: the conversation this turn already read, not read again.
       history,
+      // C3: what the company specialist's one offer may be bound to.
+      offers: specialistOffersOf(capabilities, artifacts !== undefined),
     };
     // The turn's own path has arrived at its answer: the speculation is
     // adopted only when that answer is the one it is already writing.
@@ -8644,6 +8633,8 @@ export function createSpecialistQAnswer(
       readonly reading?: QSpecialistTurnReading | null;
       /** The run's conversation as the turn already read it (row 5). */
       readonly history?: readonly QConversationMessage[];
+      /** C3: the run's tools the specialist's offer may name. */
+      readonly offers?: SpecialistOffers;
     } = {},
   ): Promise<QAnswerOutcome> => {
     // The conversation, not the run: a voice turn is its own run, and a
@@ -8685,9 +8676,13 @@ export function createSpecialistQAnswer(
     // the video, which the conversational path reads (get_pitch_moment);
     // the company analysis has no transcript. Decided by the structured
     // context the Q API authorised, never by the question's words.
+    // C3: a yes to an offer runs on the path holding its tool, or says
+    // there plainly that the offer was not kept.
     if (
       request.plan.viewing !== undefined ||
       route.ownRecords === true ||
+      request.offerTaken !== undefined ||
+      request.offerTakenUnrecorded === true ||
       !specialist.supports(probe)
     ) {
       return delegated(request);
@@ -8760,6 +8755,7 @@ export function createSpecialistQAnswer(
         company,
         question: latest.content,
         conversation: earlierTurns(history, latest.id),
+        ...(route.offers === undefined ? {} : { offers: route.offers }),
         publicResearch:
           directive?.mode === "EXPLICIT" &&
           !adviceOnCapitalQRecord(request, latest.content),
@@ -8989,11 +8985,14 @@ ${line}`;
       "specialist answer recorded",
     );
 
+    // C3: its bound offer is recorded only while its sentence stands.
+    const offer = standingSpecialistOffer(result.offer, said);
     return {
       kind: "ANSWERED",
       messageId: message.id,
       modelPolicyVersion: result.telemetry.routingPolicyCode ?? "none",
       promptBundleVersion: result.telemetry.promptBundleVersion ?? "none",
+      ...(offer === null ? {} : { offer }),
     };
   };
 

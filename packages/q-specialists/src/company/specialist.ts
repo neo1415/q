@@ -55,6 +55,7 @@ import {
   type QMemoryRecall,
   type QProfileUpdateNotebook,
   type QUserStatementRecorder,
+  type OfferBinding,
 } from "@capital-q/model-gateway/q";
 import type { QToolExecutionContext } from "@capital-q/q-runtime";
 
@@ -89,6 +90,16 @@ import type {
   CompanyResearchRead,
 } from "./ports.js";
 import { validateModelFindings } from "./validation.js";
+import {
+  boundOffer,
+  bindSpecialistOffer,
+  specialistOfferNote,
+  type SpecialistOffers,
+  withUnboundOffer,
+} from "./specialist-offer.js";
+
+/** No tool of the run is offered: any offer the answer makes is removed. */
+const NO_OFFERS: SpecialistOffers = { tools: [], documents: false };
 
 /**
  * The Company Intelligence specialist (CQ-Q-020).
@@ -806,7 +817,9 @@ export function createCompanyIntelligenceSpecialist(
         environmentNotes: [
           assembled.facts.length === 0
             ? "No authorised facts about this company are available in this context. Say so plainly; do not answer from general knowledge."
-            : `${String(assembled.facts.length)} authorised facts are supplied. No tools are available to you and no scoring service exists; do not produce scores.`,
+            : `${String(assembled.facts.length)} authorised facts are supplied. No scoring service exists; do not produce scores.`,
+          // C3: what the one closing offer may name (specialist-offer.ts).
+          specialistOfferNote(request.offers ?? NO_OFFERS),
           // First, and stated as a fact about their conversation rather
           // than as advice: a model that does not know a document exists
           // reads "make the summary shorter" as being about its own
@@ -821,7 +834,7 @@ export function createCompanyIntelligenceSpecialist(
           DISPLAY_NAME_NOTE,
           // How every reply ends, here too (live smoke 2026-10-01: a raise
           // summary from this seam ended with no next step). With no tools
-          // here, the offer is taken up on their next turn.
+          // here, the offer is recorded and taken up on their next turn.
           NEXT_STEP_NOTE,
           ...(researchRead !== null && researchRead.sources.length > 0
             ? [PUBLIC_RESEARCH_NOTE]
@@ -958,6 +971,7 @@ export function createCompanyIntelligenceSpecialist(
       // ---- 5. validate what the model wrote (§61, §89) --------------------
       let findings: readonly CompanyFinding[] = computed;
       let synthesis: string | null = null;
+      let offerBinding: OfferBinding = { kind: "NONE" };
       let rejectedFindingCount = 0;
       let rejectedCitationCount = 0;
       if (analyst !== undefined) {
@@ -979,11 +993,14 @@ export function createCompanyIntelligenceSpecialist(
         // What the model said about acting is Capital Q's to say, from
         // the action it actually holds (CQ-QX-007): the sentences the
         // model itself named as such never reach the person.
+        // C3: the one offer is bound to a tool this run holds, or its
+        // sentence is removed with the action talk (specialist-offer.ts).
+        offerBinding = bindSpecialistOffer(analyst, request.offers);
         synthesis = citeAuthorisedFacts(
           citePublicSources(
             withoutActionTalk(
               analyst.answer,
-              analyst.actionTalk,
+              withUnboundOffer(analyst.actionTalk, offerBinding),
               requestedChangeValues(analyst, request.question),
             ).text,
             researchRead?.sources ?? [],
@@ -1151,6 +1168,7 @@ export function createCompanyIntelligenceSpecialist(
         contradictions,
         informationConfidence: informationConfidence(assembled.facts, disputes),
         synthesis,
+        offer: boundOffer(offerBinding),
         research:
           researchRead === null
             ? null

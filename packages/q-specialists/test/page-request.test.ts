@@ -10,7 +10,6 @@ import {
   asksToGoExplicitly,
   cardAt,
   cardsOnScreen,
-  offerReplyOf,
   offeredFirst,
   ordinalOf,
   PAGE_NAMES,
@@ -389,41 +388,5 @@ describe("show versus go (N1)", () => {
     expect(asksToGoExplicitly("Thanks. Open the pipeline")).toBe(true);
     expect(asksToGoExplicitly("Show me my pipeline")).toBe(false);
     expect(asksToGoExplicitly("Where's my pipeline at?")).toBe(false);
-  });
-
-  it("reads a short reply to the offer, and nothing else", () => {
-    for (const said of [
-      "yes",
-      "Yes, open it.",
-      "sure",
-      "yeah please",
-      "Okay, take me there",
-      "open it",
-      "go ahead",
-      "yes please open it",
-      "Let's go",
-    ]) {
-      expect(offerReplyOf(said), said).toBe("OPEN");
-    }
-    for (const said of [
-      "stay here",
-      "No thanks",
-      "no",
-      "Not now.",
-      "I'll stay here",
-      "no, let's stay here",
-      "maybe later",
-    ]) {
-      expect(offerReplyOf(said), said).toBe("STAY");
-    }
-    for (const said of [
-      "who is waiting for my reply?",
-      "yes, and who is waiting?",
-      "no, open Discover",
-      "tell me more about Savanna",
-      "",
-    ]) {
-      expect(offerReplyOf(said), said).toBeNull();
-    }
   });
 });
