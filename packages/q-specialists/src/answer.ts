@@ -101,7 +101,6 @@ import {
 } from "@capital-q/q-core";
 import {
   buildShownSheet,
-  eligibleCapabilities,
   INVESTOR_SCREENS,
   MANAGER_SCREENS,
   ORGANISATION_SCREENS,
@@ -143,6 +142,7 @@ import {
   composeAnswerDocument,
   workTitle,
 } from "./answer-document.js";
+import { runCapabilities } from "./run-capabilities.js";
 import {
   composeOwnMandateDocument,
   OWN_MANDATE_ARTIFACT_TYPE,
@@ -2602,33 +2602,10 @@ export function createSpecialistQAnswer(
    * read; how the answer ended is noted against the conversation, so a
    * failing subsystem is named once and never in the same words twice.
    */
-  /**
-   * What this run can do beyond the model's tools, from what is composed
-   * here and what the plan holds (CQ-QX-008). Built by code, so Q can
-   * neither deny a capability it has nor claim one it has not.
-   */
-  const capabilitiesOf = async (
-    request: QAnswerRequest,
-  ): Promise<readonly QCapability[]> => {
-    const [offeredTools, organisationRole] = await Promise.all([
-      dependencies.offeredTools === undefined
-        ? []
-        : dependencies.offeredTools(request).catch(() => []),
-      dependencies.organisationRole === undefined
-        ? null
-        : dependencies.organisationRole(request.actor).catch(() => null),
-    ]);
-    return eligibleCapabilities({
-      surface: "HOME_Q",
-      offeredTools: new Set(offeredTools),
-      company: request.subjects.some((subject) => subject.kind === "COMPANY"),
-      ownInvestorOrganisation: askerSideOf(request) === "INVESTOR",
-      artifacts: artifacts !== undefined,
-      ownMandate: dependencies.ownMandate !== undefined,
-      visibility: dependencies.visibility !== undefined,
-      organisationRole,
-    });
-  };
+  // What this run can do beyond the model's tools (CQ-QX-008), narrowed by
+  // the actor's billing plan and logged with its version and hash (C2).
+  const capabilitiesOf = (request: QAnswerRequest) =>
+    runCapabilities(dependencies, request);
   /** The manifest the answer's note renders, from the registry's hands. */
   const manifestOf = (
     capabilities: readonly QCapability[],

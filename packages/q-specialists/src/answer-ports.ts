@@ -24,7 +24,10 @@ import {
   type QLiveDeltaBus,
   type QRuntimeRepositories,
 } from "@capital-q/q-runtime";
-import { type GetInvestorMandateOutput } from "@capital-q/q-tools";
+import {
+  type GetInvestorMandateOutput,
+  type QEntitlementPort,
+} from "@capital-q/q-tools";
 import { type ActorContext } from "@capital-q/security";
 
 import { type QVisibilityNotebook } from "./answer-board.js";
@@ -438,6 +441,13 @@ export type SpecialistQAnswerDependencies = {
   readonly organisationRole?:
     | ((actor: ActorContext) => Promise<"OWNER" | "ADMIN" | "MEMBER" | null>)
     | undefined;
+  /**
+   * C2: the actor's billing plan, read on the server for their own account
+   * (the same port q-tools' plan gate uses). A capability whose tool draws
+   * on a plan feature is offered only when the plan has it; a failed read
+   * is UNKNOWN and not offered. Absent: no tool is plan-gated either.
+   */
+  readonly entitlements?: Pick<QEntitlementPort, "summary"> | undefined;
   /**
    * The person's own investment mandate, read under this run's plan (the
    * firewall binds it only to the investor's own organisation). NOT_AN_

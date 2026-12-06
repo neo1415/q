@@ -7,6 +7,7 @@ import {
 import type { DatabaseExecutor, TransactionManager } from "@capital-q/database";
 import { createPostgresCompanyKnowledge } from "@capital-q/discovery";
 import type { ActorContext } from "@capital-q/security";
+import type { QEntitlementPort } from "@capital-q/q-tools";
 import { createPostgresContextEpochReader } from "@capital-q/security/postgres";
 import type { ModelGateway } from "@capital-q/model-gateway";
 import type {
@@ -369,6 +370,8 @@ export type QIntelligenceDependencies = {
   readonly organisationRole?:
     | ((actor: ActorContext) => Promise<"OWNER" | "ADMIN" | "MEMBER" | null>)
     | undefined;
+  /** C2: the actor's plan, so Q offers only what the plan includes. */
+  readonly entitlements?: Pick<QEntitlementPort, "summary"> | undefined;
   readonly logger?: Logger | undefined;
 };
 
@@ -921,6 +924,9 @@ export function composeQIntelligence(
     ...(dependencies.organisationRole === undefined
       ? {}
       : { organisationRole: dependencies.organisationRole }),
+    ...(dependencies.entitlements === undefined
+      ? {}
+      : { entitlements: dependencies.entitlements }),
     ...(logger === undefined ? {} : { logger }),
     // Every turn is read before it is answered (CQ-QX-005): research and
     // failure notices are decided by the conversation core, not by a word

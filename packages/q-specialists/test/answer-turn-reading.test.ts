@@ -30,7 +30,11 @@ import {
 } from "@capital-q/model-gateway/q";
 import { ModelGatewayError } from "@capital-q/model-gateway";
 import { createLogger, type Logger } from "@capital-q/observability";
-import { Q_CAPABILITIES } from "@capital-q/q-tools";
+import {
+  CAPABILITY_PROJECTION_VERSION,
+  Q_CAPABILITIES,
+  type QEntitlementPort,
+} from "@capital-q/q-tools";
 import { PLAN_OFFER_LINES } from "@capital-q/q-core";
 import { PLAN_OFFER_QUESTION } from "../src/plan-job-port.js";
 import type {
@@ -203,6 +207,8 @@ function seam(options: {
   >[0]["localiseWords"];
   /** A recording logger (lead 2026-10-03: the route is observable). */
   readonly logger?: Logger;
+  /** C2: the actor's plan, as the billing port reads it. */
+  readonly entitlements?: Pick<QEntitlementPort, "summary">;
   /** The quick first read (a model), faked. */
   readonly turnSkim?: Parameters<typeof createSpecialistQAnswer>[0]["turnSkim"];
   /** What goes out live (owner 2026-10-23: the holding line). */
@@ -405,6 +411,9 @@ function seam(options: {
       ? {}
       : { openRecord: options.openRecord }),
     ...(options.logger === undefined ? {} : { logger: options.logger }),
+    ...(options.entitlements === undefined
+      ? {}
+      : { entitlements: options.entitlements }),
     ...(options.turnSkim === undefined ? {} : { turnSkim: options.turnSkim }),
     ...(options.deltas === undefined
       ? {}
@@ -3305,6 +3314,86 @@ describe("an action the run offers is never filed as a document (BIZ-004 founder
     expect(run.heardActions).toEqual([[]]);
     // It is declared, though: the reader may name it, marked not here.
     expect(run.declaredActions[0]).toContain("claim_q_card_handle");
+  });
+
+  // C2: the plan narrows what the run offers, and the run's log records
+  // the projection's version and hash.
+  const planWith = (included: boolean | "FAIL") => ({
+    summary: () =>
+      included === "FAIL"
+        ? Promise.reject(new Error("billing unavailable"))
+        : Promise.resolve({
+            planName: "Free",
+            source: "LAUNCH_DEFAULT",
+            endsAt: null,
+            features: [
+              {
+                key: "q.delegations",
+                name: "Q handles it",
+                included,
+                limit: 3,
+                used: 0,
+                unitSingular: "delegation",
+                unitPlural: "delegations",
+                resetsAt: "2027-01-01T00:00:00.000Z",
+              },
+            ],
+          }),
+  });
+  const projectionRun = async (plan: ReturnType<typeof planWith>) => {
+    const lines: [string, unknown][] = [];
+    const record = (fields: unknown, message?: string) => {
+      lines.push([message ?? "", fields]);
+    };
+    const logger = {
+      info: record,
+      warn: record,
+      error: record,
+      debug: record,
+      child: () => logger,
+    } as unknown as Logger;
+    const run = seam({
+      said: "take on reaching out to Kivu for me",
+      reading: ACTION_READING,
+      outcomes: [],
+      offeredTools: ["propose_errand", "get_company"],
+      entitlements: plan,
+      logger,
+    });
+    await run.answer.answer(request());
+    const projection = lines.find(
+      ([message]) => message === "q capability projection",
+    )?.[1] as { capabilityProjection: Record<string, unknown> } | undefined;
+    return { run, projection: projection?.capabilityProjection };
+  };
+
+  it("an action the plan includes is offered; the projection is logged with its version and hash", async () => {
+    const { run, projection } = await projectionRun(planWith(true));
+    expect(run.heardActions).toEqual([[actionOf("propose_errand")]]);
+    expect(projection).toMatchObject({
+      version: CAPABILITY_PROJECTION_VERSION,
+      plan: "READ",
+      withheld: [],
+    });
+    expect(projection?.["hash"]).toMatch(/^[0-9a-f]{32}$/u);
+  });
+
+  it("an action the plan does not include is not offered (C2), only declared as not here", async () => {
+    const { run, projection } = await projectionRun(planWith(false));
+    expect(run.heardActions).toEqual([[]]);
+    expect(run.declaredActions[0]).toContain("propose_errand");
+    expect(projection).toMatchObject({
+      withheld: ["tool.propose_errand:NOT_IN_PLAN"],
+    });
+  });
+
+  it("a failed plan read is UNKNOWN: the action is not offered as available", async () => {
+    const { run, projection } = await projectionRun(planWith("FAIL"));
+    expect(run.heardActions).toEqual([[]]);
+    expect(projection).toMatchObject({
+      plan: "FAILED",
+      withheld: ["tool.propose_errand:UNKNOWN"],
+    });
   });
 });
 

@@ -5587,6 +5587,8 @@ const qIntelligence = composeQIntelligence({
   // Batch 13: the side their membership puts them on, for every answer.
   askerSide: askerSideOfActor,
   organisationRole: organisationRoleOf,
+  // C2: the plan narrows what Q offers (read for the actor's own account).
+  entitlements: createQEntitlementPort(entitlements),
   readCache: qReadCache,
   conversationEvidence: qConversationEvidence,
   // Situation-first planning (S5, S6): the reader's planAsk starts the plan

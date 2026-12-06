@@ -707,6 +707,18 @@ export {
   type QToolGate,
 } from "./tools/plan.js";
 export { Q_TOOL_GATES } from "./default-tools.js";
+// C2: the versioned, plan-aware capability projection.
+export {
+  CAPABILITY_PLAN_FEATURES,
+  CAPABILITY_PROJECTION_VERSION,
+  capabilityProjectionRecord,
+  projectCapabilities,
+  readCapabilityPlan,
+  type QCapabilityPlanEntry,
+  type QCapabilityPlanRead,
+  type QCapabilityPlanStanding,
+  type QCapabilityProjection,
+} from "./capability-projection.js";
 // end BILLING block
 
 // ADMIN-3 block
