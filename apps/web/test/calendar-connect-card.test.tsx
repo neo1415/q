@@ -178,9 +178,15 @@ describe("the calendar connect card (Q room R5)", () => {
         data: { type: "cq.google.connect", outcome: "connected" },
       }),
     );
-    await vi.waitFor(() => {
-      expect(readConnection).toHaveBeenCalledTimes(2);
-    });
+    // The re-read follows a window message; under the full parallel suite it
+    // can take longer than waitFor's 1 s default (gate b5962676d), so allow
+    // more time. The assertion itself is unchanged.
+    await vi.waitFor(
+      () => {
+        expect(readConnection).toHaveBeenCalledTimes(2);
+      },
+      { timeout: 5000 },
+    );
     await vi.waitFor(() => {
       expect(
         screen.getByText(
