@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
@@ -27,7 +28,6 @@ import {
 
 import { DeckReadingReview } from "./deck-review";
 import { DeckCarousel, DeckReadSummary } from "./deck-sections";
-import { FigureConflicts } from "./figure-conflicts";
 import { Watermark } from "./file-viewer";
 import {
   confirmReadingAction,
@@ -41,6 +41,12 @@ import {
   materialUploadCompleteAction,
   materialUploadTargetAction,
 } from "@/features/onboarding-kit/material-actions";
+
+// Loaded with the deck tab rather than the company page bundle (budget).
+const FigureConflicts = dynamic(
+  () => import("./figure-conflicts").then((m) => m.FigureConflicts),
+  { ssr: false },
+);
 
 /**
  * The Pitch deck tab (overnight plan A4-A6; design-a "deck-*" and "coach-*").
