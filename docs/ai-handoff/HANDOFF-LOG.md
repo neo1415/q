@@ -2559,3 +2559,10 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Two gate failures were mine and are fixed: `work-inbox.tsx` grew past its baseline, so helpers moved to `work-inbox-parts.ts` (`94b492571`); the capability-parity matrix was then stale (`8738c7f97`).
 - Live at phone size: D4 PASS, with Accept and Decline clear of the opened briefing.
 - Next queue item: B4/B5/B12 (GateQ application → interview → inbox).
+
+## 6 Dec 2026, 17:15 Lagos — integration lead (Claude)
+
+- B12 audited: the plan gate is enforced on the server. Race tests added (`849eacc97`); matrix row updated.
+- Released `d5ceeaf9f` (gate PASS on re-run; first run failed only because Docker had a stale pid file; all four services SUCCESS 16:02 UTC; rollback `8738c7f97`; no migration): C2 plan-aware, versioned capability projection.
+- Live smoke as Savanna: normal answer.
+- Next: C3 remainder (the company specialist's offers; word-rule page-offer fast path).
