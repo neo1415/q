@@ -2588,3 +2588,17 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Seen, not fixed: turn 1 also said "I've opened the company profile" (the open owner question on unrequested page moves, C3/C10).
 - Queue state: the remaining items need the owner (A3 service key or a reviewed migration; A5 question; B5 paid video; B10 real Gmail; publish route).
 - Next unblocked work: the leaked-setState test flake (needs-you-queue / commitment-sheet).
+
+## 6 Dec 2026, 22:40 Lagos — integration lead (Claude)
+
+- Released `f671d7cd5` (gate PASS; rollback `527168fde`; no migration): the commitment sheet's closing timer is cleared on unmount. This fixes the gate-load-only "window is not defined" leak from `relationship-hub.test.tsx` (setState after teardown via needs-you-queue `onOpenChange`). No user-visible change.
+- The unblocked queue is now empty. Every remaining item waits on the owner:
+  - A3 service key or a reviewed migration.
+  - A5 revoked-raise question.
+  - A8 publish route design.
+  - B5 paid video.
+  - B10 real Gmail.
+  - C2 questions.
+  - B12 sweep fix.
+  - Decline-path live test on a demo interest.
+  - `CQ_RESEARCH_FIGURE_CARDS`.
