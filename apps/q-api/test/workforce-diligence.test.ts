@@ -203,6 +203,8 @@ describe("the diligence specialist", () => {
       .object({ input: z.object({ conversationId: QConversationIdSchema }) })
       .parse(w.createRun.mock.calls[0]?.[0]);
     expect(createdInput.input.conversationId).toBe(w.conversationId);
+    // A8: the card's line is Q's, never shown as "You: ...".
+    expect(w.createRun.mock.calls[0]?.[0]).toMatchObject({ openedBy: "Q" });
     const card = w.propose.mock.calls[0]?.[0] as {
       actionType: string;
       payload: {

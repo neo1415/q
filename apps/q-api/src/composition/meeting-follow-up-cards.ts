@@ -441,6 +441,9 @@ export function createMeetingFollowUpCards(dependencies: {
       },
       idempotencyKey: `meet-card:${key}`.slice(0, 255),
       correlationId,
+      // Q prepared the follow-up after the call; the person typed nothing
+      // (A8: card lines were shown as "You: ...").
+      openedBy: "Q",
     });
     // Already proposed (a retried settle): the card stands as it was.
     if (!created.created) {

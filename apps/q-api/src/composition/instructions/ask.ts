@@ -74,6 +74,9 @@ export function createInstructionAsk(dependencies: {
       },
       idempotencyKey: card.key,
       correlationId,
+      // Q acts on their standing instruction; the card's line is Q's, not
+      // words they typed (A8: card lines were shown as "You: ...").
+      openedBy: "Q",
     });
     if (instruction.conversation_id === null) {
       await dependencies.store.setConversation(

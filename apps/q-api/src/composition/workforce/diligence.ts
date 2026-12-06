@@ -123,6 +123,9 @@ export function createWorkforceDiligence(dependencies: {
       },
       idempotencyKey: key,
       correlationId,
+      // Q prepared these questions; the person typed nothing (A8: card
+      // lines were shown as "You: ..."). Their approval stays theirs.
+      openedBy: "Q",
     });
     const ref = runRef(created.run);
     try {
