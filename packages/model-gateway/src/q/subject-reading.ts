@@ -46,7 +46,7 @@ const wasRead = (reading: SubjectReading): boolean =>
   reading.turnKind !== undefined;
 
 /** The same company by name: equal, or one a 4+ character prefix of the other. */
-function sameCompanyName(a: string, b: string): boolean {
+export function sameCompanyName(a: string, b: string): boolean {
   const left = nameKey(a);
   const right = nameKey(b);
   return (

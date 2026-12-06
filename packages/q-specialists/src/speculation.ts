@@ -264,6 +264,12 @@ export function speculationMisfit(input: {
     // v105: what a comparison weighs follows the reading, which the
     // speculation wrote without (a PROGRESS one reads and shows no fit).
     (final.compare?.basis ?? null) !== (speculative.compare?.basis ?? null) ||
+    // Audit item 9: the companies the reading means decide which named
+    // reads reach the answer; the speculation wrote with others or none.
+    companiesMeant(final) !== companiesMeant(speculative) ||
+    // Items 15, 16: a yes by reading decides arrival replies and deferred
+    // work, which the speculation wrote without.
+    final.acceptsOffer === true ||
     final.discoverCompanies !== undefined ||
     JSON.stringify(final.capabilities) !==
       JSON.stringify(speculative.capabilities)
@@ -271,6 +277,16 @@ export function speculationMisfit(input: {
     return "NOTE";
   }
   return null;
+}
+
+/** The companies a request's reading means, by name and bound record. */
+function companiesMeant(request: QAnswerRequest): string {
+  return JSON.stringify([
+    request.namedOther?.name ?? null,
+    request.compare?.names ?? [],
+    request.referenceReading?.names ?? [],
+    request.retrievalFocus?.boundRefs ?? [],
+  ]);
 }
 
 /** A reading that cannot end in the speculation's answer, known at once. */

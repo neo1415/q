@@ -258,6 +258,11 @@ const when = (iso: string | null): string =>
 export type ArrivalReply = {
   readonly text: string;
   readonly itemKey: string;
+  /**
+   * Whom an arrival reply is about (the item's counterpart), for the
+   * reading to agree with (arrival-reading.ts). Absent for a Daily story.
+   */
+  readonly about?: string | null;
   readonly open?: {
     readonly page:
       | "RELATIONSHIP_COMPANY"
@@ -299,26 +304,44 @@ export function arrivalAspectAnswer(
     const next = item.facts.suggestedNextAction;
     const name = item.counterpart?.name ?? "them";
     if (item.availability === "UNAVAILABLE" || next === null) {
-      return item.availability === "UNAVAILABLE"
-        ? unavailable(item)
-        : {
-            itemKey: item.key,
-            text: `There is nothing waiting on you with ${name} right now.`,
-          };
+      return withAbout(
+        item.availability === "UNAVAILABLE"
+          ? unavailable(item)
+          : {
+              itemKey: item.key,
+              text: `There is nothing waiting on you with ${name} right now.`,
+            },
+        item,
+      );
     }
-    return {
-      itemKey: item.key,
-      text: `With ${name}: ${next.label}${next.owner === "THEM" ? " (waiting on them)" : ""}.`,
-    };
+    return withAbout(
+      {
+        itemKey: item.key,
+        text: `With ${name}: ${next.label}${next.owner === "THEM" ? " (waiting on them)" : ""}.`,
+      },
+      item,
+    );
   }
-  return answerFor(
-    aspect === "REQUEST"
-      ? "REQUEST"
-      : aspect === "THEIR_MESSAGE"
-        ? "SAID"
-        : "ACCEPTED",
+  return withAbout(
+    answerFor(
+      aspect === "REQUEST"
+        ? "REQUEST"
+        : aspect === "THEIR_MESSAGE"
+          ? "SAID"
+          : "ACCEPTED",
+      item,
+    ),
     item,
   );
+}
+
+function withAbout(
+  reply: ArrivalReply | null,
+  item: ArrivalSnapshotItem,
+): ArrivalReply | null {
+  return reply === null
+    ? null
+    : { ...reply, about: item.counterpart?.name ?? null };
 }
 
 function unavailable(item: ArrivalSnapshotItem) {
@@ -344,7 +367,7 @@ export function arrivalFollowUpAnswer(
   // ask and never guess: the answer path reads everyone who has shown
   // interest, with their requests, through its own tools.
   if (picked.kind !== "ONE") return null;
-  return answerFor(kind, picked.item);
+  return withAbout(answerFor(kind, picked.item), picked.item);
 }
 
 function answerFor(

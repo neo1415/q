@@ -35,7 +35,12 @@ const PROMISE = new RegExp(
   "iu",
 );
 
-/** Their yes to what Q offered ("Yes", "Yes. No, not Halyard. Capital Q"). */
+/**
+ * Their yes to what Q offered ("Yes", "Yes. No, not Halyard. Capital Q").
+ * The no-reading fallback only (audit 2026-11-13 item 16): a turn that was
+ * read takes the reading's `acceptsOffer` (TURN_READER v74, by meaning, in
+ * any language); see `Asked.acceptsOffer`.
+ */
 const YES = /^(?:yes|yeah|yep|sure|ok(?:ay)?|please|go\s+ahead|do\s+it)\b/iu;
 
 const STOP = new Set(
@@ -71,7 +76,18 @@ export type Asked = {
   readonly latest: string;
   /** Their earlier turns, oldest first (a few at most). */
   readonly before: readonly string[];
+  /**
+   * The reading's `acceptsOffer` (v74): whether this turn takes Q up on what
+   * Q's last turn offered. Undefined: the turn was not read, and the YES
+   * words decide.
+   */
+  readonly acceptsOffer?: boolean | undefined;
 };
+
+/** Whether they said yes to Q: the reading's, else the words. */
+function saidYes(asked: Asked): boolean {
+  return asked.acceptsOffer ?? YES.test(asked.latest.trim());
+}
 
 /**
  * The sentence offers to do what they asked: a read, about what their words
@@ -94,11 +110,7 @@ function offersWhatWasAsked(
   ) {
     return true;
   }
-  return (
-    lastQ !== null &&
-    YES.test(asked.latest.trim()) &&
-    shared(offered, lastQ) >= 2
-  );
+  return lastQ !== null && saidYes(asked) && shared(offered, lastQ) >= 2;
 }
 
 export type DeferredWork = {

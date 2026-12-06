@@ -11,7 +11,12 @@
 const WHO_CAN_SEE =
   /\b(?:who|which\s+investors?|anyone|anybody)\b[^.?!]*\b(?:see|access|open|view|read|look\s+at|has|have|got)\b[^.?!]*\b(?:data[\s-]?room|documents?|files?|deck|financials|financial\s+model)\b|\b(?:data[\s-]?room|documents?)\b[^.?!]*\b(?:access|visibility|permissions?|who\s+(?:can|has))\b|\baccess\s+(?:to|settings\s+(?:for|on))\s+(?:my|our)\s+(?:data[\s-]?room|documents?)\b/iu;
 
-/** They ask who can see their own data room or documents. */
+/**
+ * They ask who can see their own data room or documents. Audit 2026-11-13
+ * item 16: a prefetch gate only (latency). It starts read_my, as the asker,
+ * before the turn is read (the prepare is warmed then); the fact only adds
+ * context the model can read itself with the same tool, for any wording.
+ */
 export function asksWhoCanSeeDataRoom(text: string): boolean {
   const plain = text.replace(/[’]/gu, "'");
   return (

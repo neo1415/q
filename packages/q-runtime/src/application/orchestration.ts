@@ -776,6 +776,13 @@ export type QAnswerRequest = QOrchestrationSubjectContext & {
    */
   readonly offerTaken?: QRecordedOffer | undefined;
   /**
+   * Audit 2026-11-13 items 15 and 16: the reading's own acceptsOffer
+   * (TURN_READER v74, by meaning, in any language), recorded or not.
+   * Present only when the turn was read; absent, the words decide where a
+   * yes matters (deferred work, arrival replies). Grants nothing.
+   */
+  readonly acceptsOffer?: boolean | undefined;
+  /**
    * Live 14 Nov 2026 (D14): the conversation's open resolution item, if
    * one stands. A document request the answer prepares toward that same
    * counterparty carries what it resolves from here. Grants nothing.

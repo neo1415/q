@@ -601,7 +601,12 @@ export const JOURNEYS: readonly Journey[] = [
     needs: { companies: ["Northwind Ledger"], web: false, cards: false },
     answerTokens: 1_100,
     answerShare: 0.29,
-    reading: question("ANALYSIS", "What are the risks with Northwind Ledger?"),
+    // Audit item 9: the reading names the company (namedOther), as the
+    // reader does; the words' candidates only prewarm its read.
+    reading: {
+      ...question("ANALYSIS", "What are the risks with Northwind Ledger?"),
+      namedOther: { name: "Northwind Ledger", kind: "COMPANY" },
+    },
   },
   {
     // Typed in lowercase, so code does not take it for a name: the model
@@ -612,7 +617,10 @@ export const JOURNEYS: readonly Journey[] = [
     needs: { companies: ["Northwind Ledger"], web: false, cards: false },
     answerTokens: 1_100,
     answerShare: 0.29,
-    reading: question("ANALYSIS", "what are the risks with northwind ledger?"),
+    reading: {
+      ...question("ANALYSIS", "what are the risks with northwind ledger?"),
+      namedOther: { name: "Northwind Ledger", kind: "COMPANY" },
+    },
   },
   {
     name: "comparison of two companies",
@@ -625,10 +633,10 @@ export const JOURNEYS: readonly Journey[] = [
     },
     answerTokens: 2_280,
     answerShare: 0.21,
-    reading: question(
-      "COMPARISON",
-      "Compare Northwind Ledger and Halyard Health",
-    ),
+    reading: {
+      ...question("COMPARISON", "Compare Northwind Ledger and Halyard Health"),
+      compare: { count: null, names: ["Northwind Ledger", "Halyard Health"] },
+    },
   },
   {
     name: "public web search by name",

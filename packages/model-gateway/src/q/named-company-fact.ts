@@ -474,6 +474,12 @@ function opensASentence(text: string, at: number, match: string): boolean {
  * "risks with Ledgerfold"), as candidates to look up exactly. A candidate
  * is only a search term: nothing is read unless the search, under the
  * plan, returns exactly one visible company of exactly that name.
+ *
+ * Audit 2026-11-13 item 9: never what decides which company a read turn is
+ * about. They prewarm authorised, memoised reads; with a reading, what they
+ * found reaches the answer only for a company the reading means
+ * (named-reads-reading.ts). Elsewhere they are no-reading fallbacks only
+ * (namesToCompare, companiesMapAskOf, namesOnlyCompany).
  */
 export function companyNameCandidates(
   text: string,

@@ -143,7 +143,8 @@ function boundNames(binding: ReferenceBinding | null): readonly string[] {
 
 /**
  * The answer request's view of the reading for follow-ups (audit items 13,
- * 14): `wantsFresh` (v104; a reading's null is false) and what its
+ * 14): `wantsFresh` (v104; a reading's null is false), `acceptsOffer` (v74;
+ * items 15, 16) and what its
  * references pointed at. Empty when the turn was not read, so the words
  * remain the fallback downstream.
  */
@@ -151,10 +152,13 @@ export function followUpFieldsOfReading(
   read:
     | (ReadingOfReferences & {
         readonly wantsFresh?: boolean | null | undefined;
+        readonly acceptsOffer?: boolean | undefined;
+        readonly confidence?: string | undefined;
       })
     | null,
   binding: ReferenceBinding | null,
 ): {
+  readonly acceptsOffer?: boolean;
   readonly wantsFresh?: boolean;
   readonly referenceReading?: {
     readonly pointsBack: boolean;
@@ -163,6 +167,9 @@ export function followUpFieldsOfReading(
 } {
   if (read === null) return {};
   return {
+    // Audit items 15, 16: whether they took Q up on its offer, by meaning
+    // (v74); a low-confidence reading takes nothing up, as answer.ts.
+    acceptsOffer: read.acceptsOffer === true && read.confidence !== "LOW",
     ...(read.wantsFresh === undefined
       ? {}
       : { wantsFresh: read.wantsFresh === true }),

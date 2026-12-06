@@ -14,7 +14,13 @@ const ASKS_CHEQUE =
 const ASKS_FIT =
   /\b(?:fit|fits|within|match|matches|work|works|compatible|too\s+(?:big|small|large)|enough|room|size)\b/iu;
 
-/** They ask whether their cheque fits a company's round. */
+/**
+ * They ask whether their cheque fits a company's round. Audit 2026-11-13
+ * item 16: a prefetch gate only (latency). It starts fit_profile, through
+ * the same tools and plan the model has, before the turn is read (the
+ * prepare is warmed then); it decides nothing: the model may call the same
+ * read for any wording, and nothing is answered by code from it.
+ */
 export function asksChequeFit(text: string): boolean {
   return ASKS_CHEQUE.test(text) && ASKS_FIT.test(text);
 }

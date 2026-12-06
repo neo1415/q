@@ -356,12 +356,19 @@ export function missFacts(
   return dependencies.screenMisses(actor, Number.isNaN(since) ? null : since);
 }
 
-/** Their words this turn and their last two before it (deferred-work.ts). */
+/**
+ * Their words this turn and their last two before it (deferred-work.ts),
+ * with the reading's acceptsOffer when the turn was read.
+ */
 export function askedOf(
   latest: string,
   earlier: readonly { readonly role: string; readonly content: string }[],
+  reading?: Pick<QAnswerRequest, "turnKind" | "acceptsOffer">,
 ): Asked {
   return {
+    ...(reading?.turnKind === undefined
+      ? {}
+      : { acceptsOffer: reading.acceptsOffer === true }),
     latest,
     before: earlier
       .filter((message) => message.role === "USER")

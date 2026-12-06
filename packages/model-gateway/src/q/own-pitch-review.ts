@@ -14,6 +14,11 @@ import type { AuthorisedFact } from "@capital-q/q-core";
 const OWN_PITCH =
   /\b(?:my|our)\s+(?:(?:pitch|founder|intro)\s+)?(?:pitch|video)\b|\bthe\s+pitch\s+video\b/iu;
 
+/**
+ * Audit 2026-11-13 item 16: a prefetch gate only (latency): the transcript
+ * read starts before the turn is read, through the tool the model has.
+ * Whether the run is review-only is the reading's (own-pitch-reading.ts).
+ */
 export function asksAboutOwnPitch(text: string): boolean {
   return OWN_PITCH.test(text);
 }
@@ -25,6 +30,8 @@ const CHANGE_ASKED =
 /**
  * QA F-107: a review of their own pitch, with no change to a document
  * asked for. Such a turn reads; it never prepares a document revision.
+ * The no-reading fallback only: a read turn is settled by its reading
+ * (reviewOnlyOfReading, own-pitch-reading.ts).
  */
 export function asksOnlyToReviewOwnPitch(text: string): boolean {
   return asksAboutOwnPitch(text) && !CHANGE_ASKED.test(text);

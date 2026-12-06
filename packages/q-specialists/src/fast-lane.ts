@@ -22,6 +22,7 @@ import type { QResultBlock } from "@capital-q/contracts/q";
 import type { QAnswerRequest } from "@capital-q/q-runtime";
 
 import { cardsIntentOf, cardsLineOf, cardsRequestOf } from "./cards-request.js";
+import { shortcutWords } from "./page-request.js";
 
 /**
  * The fast lane (founder brief K, 2026-10-09): a turn the short first read
@@ -485,8 +486,10 @@ export function dailyLaneOf(
   /** Q's last line in this conversation; null when Q has not spoken yet. */
   lastQLine: string | null = null,
 ): FastLane | null {
+  // Audit item 15: one sentence of 60 characters or less (shortcutWords),
+  // the discipline of every pre-reader lane; anything longer is read.
+  if (shortcutWords(utterance) === null) return null;
   const text = utterance.trim();
-  if (text.length === 0 || text.length > 120) return null;
   if (lastQLine !== null && !isQDailyLine(lastQLine)) return null;
   // "the other one" / "the first one" after Q talked about stories (not
   // after cards, where it means a card): the Daily lane, no first reads.

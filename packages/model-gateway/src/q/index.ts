@@ -175,15 +175,13 @@ import {
 import {
   capitalQCompanyAskedOf,
   companyFactAskOfReading,
+  sameCompanyName,
   selectedCompanyOnly,
 } from "./subject-reading.js";
 import {
-  followsReplyAboutACompany,
-  companyNameCandidates,
   isCapitalQCompanyRead,
   itemsOf,
   nameKey,
-  lowercaseNameCandidates,
   profileOf,
   readNamedVisibleCompany,
   readVisibleCompanyById,
@@ -199,6 +197,19 @@ import {
   companyCardNamesInConversation,
 } from "./shown-list-explanation.js";
 import { boundCompaniesOf } from "./bound-companies.js";
+import { createReviewOnlyRuns } from "./own-pitch-reading.js";
+import {
+  arrivalReplyOfReading,
+  arrivalReplyStands,
+} from "./arrival-reading.js";
+import {
+  namesOfReading,
+  prewarmNameCandidates,
+  turnNamesACompany,
+  warmsWideReads,
+  withNamedByReading,
+  type WordNamedRead,
+} from "./named-reads-reading.js";
 import {
   FIRST_CONTACT_TOOL,
   FIRST_CONTACT_REPLY,
@@ -444,11 +455,7 @@ import {
 import { tiedToRecordPerson, type PersonAnchor } from "./person-anchor.js";
 import { createWebDiscoveryReader } from "./web-discovery-reader.js";
 import { pitchMomentFact } from "./pitch-moment-fact.js";
-import {
-  asksAboutOwnPitch,
-  asksOnlyToReviewOwnPitch,
-  ownPitchReviewFact,
-} from "./own-pitch-review.js";
+import { asksAboutOwnPitch, ownPitchReviewFact } from "./own-pitch-review.js";
 import {
   discoverFilterDecision,
   newestAnswerListsCompanies,
@@ -1058,7 +1065,6 @@ import {
   WEB_LANE_DROPPED_NOTE,
   askedOf,
   canActFor,
-  companyCardNamesOfLastQ,
   conversationStateNote,
   heldNamedIn,
   heldOnRecord,
@@ -1352,17 +1358,9 @@ export function createModelGatewayQAnswer(
   };
   /**
    * QA F-107 (run bad4b716): runs that review a founder's own pitch video
-   * with no change asked. Their answer reads; a document revision is
-   * refused here, whatever the model calls. Bounded.
+   * with no change asked, settled by the reading (own-pitch-reading.ts).
    */
-  const reviewOnlyRuns = new Set<string>();
-  const markReviewOnly = (runId: string): void => {
-    reviewOnlyRuns.add(runId);
-    if (reviewOnlyRuns.size > 256) {
-      const [oldest] = reviewOnlyRuns;
-      if (oldest !== undefined) reviewOnlyRuns.delete(oldest);
-    }
-  };
+  const reviewOnlyRuns = createReviewOnlyRuns();
   /**
    * Live 2026-10-30: runs whose turn took Q up on an offer code did not
    * record (offerTakenUnrecorded). No tool result moves their screen in
@@ -1928,6 +1926,8 @@ export function createModelGatewayQAnswer(
   /** S2: what the wide reads fill in; see `wide` in prepareTurn. */
   type WideReads = {
     readonly namedCompanies: readonly AuthorisedFact[];
+    /** Item 9: companies read for word candidates only (prewarm). */
+    readonly namedByWords?: readonly WordNamedRead[] | undefined;
     /** "Capital Q" was read as the company this turn (owner 2026-10-23). */
     readonly capitalQAsCompany: boolean;
     readonly namedCompanyCalls: readonly QToolCallObservation[];
@@ -3729,6 +3729,9 @@ export function createModelGatewayQAnswer(
      * own records only, then read through get_company under the plan.
      */
     const namedCompanies: AuthorisedFact[] = [];
+    const wordGroups = new Map<string, WordNamedRead>();
+    const sinkOf = (companyId: string): AuthorisedFact[] =>
+      wordGroups.get(companyId.toLowerCase())?.facts ?? namedCompanies;
     /** "Capital Q" in this turn was read as the company (owner 2026-10-23). */
     let capitalQAsCompany = false;
     const namedCompanyCalls: QToolCallObservation[] = [];
@@ -3756,10 +3759,9 @@ export function createModelGatewayQAnswer(
       // the companies the reader heard the turn mean, or all of them when
       // the turn names none -- a follow-up pointing back at what Q listed
       // ("compare those three").
-      const heard = heardNames(request);
-      const turnNamesOne =
-        heard.length > 0 ||
-        companyNameCandidates(latest.content, 2, heard).length > 0;
+      // Audit item 9: whether the turn names one is the reading's.
+      const heard = namesOfReading(request) ?? heardNames(request);
+      const turnNamesOne = turnNamesACompany(request, latest.content);
       const heardKeys = new Set(heard.map((name) => name.trim().toLowerCase()));
       const named = [
         ...companiesNamedIn(latest.content, known),
@@ -3912,21 +3914,20 @@ export function createModelGatewayQAnswer(
         investorSide: ownInvestor !== null,
         onboarding: plan.screen?.route === "ONBOARDING",
       });
+      // Audit item 9: the names the reading means (namedOther, compare,
+      // references), as said, in any language; the words' candidates
+      // follow as prewarm search terms only (a word opening a sentence
+      // only when the reader heard it: live 2026-10-28, "My" was searched).
+      const meant = namesOfReading(request) ?? [];
       const names = [
         ...(capitalQAsked ? ["Capital Q"] : []),
-        // v62: the companies the reader heard them name for a comparison,
-        // as said, in any language (the words' own candidates follow).
-        ...(request.compare?.names ?? []),
-        ...companyNameCandidates(
+        ...meant,
+        ...prewarmNameCandidates(
           latest.content,
+          earlier,
           comparisonAsked(request, latest.content, asksToCompare) ? 4 : 2,
-          // A word opening a sentence is a name only when the reader heard
-          // it as one (live 2026-10-28: "My" was searched).
           heardNames(request),
         ),
-        ...(followsReplyAboutACompany(earlier)
-          ? []
-          : lowercaseNameCandidates(latest.content)),
       ].filter(
         (name, index, all) =>
           all.findIndex(
@@ -3976,7 +3977,7 @@ export function createModelGatewayQAnswer(
         }),
       ]);
       await own.catch(() => undefined);
-      for (const read of found) {
+      for (const [at, read] of found.entries()) {
         if (read === null) continue;
         if (
           read.deck !== null &&
@@ -4021,19 +4022,35 @@ export function createModelGatewayQAnswer(
         if (capitalQAsked && isCapitalQCompanyRead(read.data)) {
           capitalQAsCompany = true;
         }
+        // Item 9: found for a word candidate only, its facts (and every
+        // later read for it) wait for the reading (withNamedByReading).
+        const said = names[at];
+        const name = typeof readName === "string" ? readName : null;
+        if (
+          said !== undefined &&
+          !meant.some((m) => sameCompanyName(m, said))
+        ) {
+          const companyId = read.companyId;
+          wordGroups.set(companyId.toLowerCase(), {
+            said,
+            name,
+            companyId,
+            facts: [],
+          });
+        }
         const fact = onScreenCompanyFact(
           read.data,
           "A company on Capital Q this turn names",
         );
-        if (fact !== null) namedCompanies.push(fact);
+        if (fact !== null) sinkOf(read.companyId).push(fact);
         // Its published figures, each the company's own statement.
-        const name = (read.data as { readonly canonicalName?: unknown })
-          .canonicalName;
-        if (typeof name === "string") {
-          namedCompanies.push(...companyFiguresFacts(read.figures, name));
+        if (name !== null) {
+          sinkOf(read.companyId).push(
+            ...companyFiguresFacts(read.figures, name),
+          );
           // A4: the deck's figures, as their Deck tab reads them, and
           // what any figure not given means (unknown to Q, not absent).
-          namedCompanies.push(
+          sinkOf(read.companyId).push(
             ...companyDeckFiguresFacts(read.deck, name),
             companyFiguresLimitFact(name, {
               published: read.figures !== null,
@@ -4091,7 +4108,7 @@ export function createModelGatewayQAnswer(
                 )
               : null;
           if (limit !== null) {
-            namedCompanies.push({
+            sinkOf(companyId).push({
               scope: "RELATIONSHIP_CONTEXT",
               statement: stageLimitNote(limit.line),
               truthClass: "VERIFIED",
@@ -4114,7 +4131,7 @@ export function createModelGatewayQAnswer(
             followUps,
           });
           if (note === null) return;
-          namedCompanies.push({
+          sinkOf(companyId).push({
             scope: "RELATIONSHIP_CONTEXT",
             statement: note.slice(0, 7_000),
             truthClass: "VERIFIED",
@@ -4360,7 +4377,7 @@ export function createModelGatewayQAnswer(
             : null) ??
           "The company";
         const listed = sharedDocumentsFact(name, documents);
-        if (listed !== null) namedCompanies.push(listed);
+        if (listed !== null) sinkOf(companyId).push(listed);
         if (reads.length === 0) return;
         const share = Math.floor(
           DATA_ROOM_FACTS_MAX_CHARS / (reads.length * started.length),
@@ -4388,7 +4405,7 @@ export function createModelGatewayQAnswer(
           );
           if (facts.length === 0) continue;
           sharedWasRead = true;
-          namedCompanies.push(...facts);
+          sinkOf(companyId).push(...facts);
           const titles = sharedReadTitles.get(name.toLowerCase()) ?? [];
           if (!titles.includes(document.title)) titles.push(document.title);
           sharedReadTitles.set(name.toLowerCase(), titles);
@@ -4414,7 +4431,7 @@ export function createModelGatewayQAnswer(
                 typeof data === "object" &&
                 data !== null
               ) {
-                namedCompanies.push(
+                sinkOf(companyId).push(
                   ...dataRoomDocumentFacts(
                     { ...data, pages: carried },
                     {
@@ -4459,7 +4476,7 @@ export function createModelGatewayQAnswer(
             },
           });
           if (difference !== null) {
-            namedCompanies.push(difference);
+            sinkOf(companyId).push(difference);
             differenceGiven = true;
           }
         }
@@ -4517,7 +4534,7 @@ export function createModelGatewayQAnswer(
             data,
           );
           if (statement === null) return;
-          namedCompanies.push({
+          sinkOf(companyId).push({
             scope: "NETWORK_VISIBLE_DATA",
             statement,
             truthClass: "Q_INFERENCE",
@@ -4720,9 +4737,7 @@ export function createModelGatewayQAnswer(
           },
           toolContext,
         );
-        if (asksOnlyToReviewOwnPitch(latest.content)) {
-          markReviewOnly(request.runId);
-        }
+        reviewOnlyRuns.pitchRead(request.runId);
         if (outcome.result.ok) {
           pitchMoment = ownPitchReviewFact(outcome.result.data);
         }
@@ -4828,6 +4843,7 @@ export function createModelGatewayQAnswer(
         prepareMs["wide"] = Date.now() - wideStarted;
         const reads: WideReads = {
           namedCompanies,
+          namedByWords: [...wordGroups.values()],
           capitalQAsCompany,
           namedCompanyCalls,
           ownDay,
@@ -5203,38 +5219,16 @@ export function createModelGatewayQAnswer(
       // is still being read, not after; the same memoised, read-only reads.
       started
         .then((prepared) => {
-          if (prepared === null) return undefined;
-          // Live re-check of 9913a5b64 (turn C): right after Q showed
-          // company cards, a turn that names nothing beyond them is most
-          // likely a follow-up on those cards, which the answer may take
-          // from the card alone (no wide reads); the reading decides, so
-          // the reads wait for it rather than start here.
-          // Live re-check of cb28c00e5 (turn D): a why about a card of an
-          // earlier list ("why is MedTrail ranked first in the earlier
-          // list?") is a card follow-up too: every card Q showed here.
-          const cardNames = asksReasonForPlace(prepared.latest.content)
-            ? new Set(
-                companyCardNamesInConversation(prepared.earlier).map(nameKey),
-              )
-            : companyCardNamesOfLastQ(prepared.earlier);
-          const candidates = [
-            ...companyNameCandidates(
-              prepared.latest.content,
-              2,
-              heardNames(request),
-            ),
-            ...(followsReplyAboutACompany(prepared.earlier)
-              ? []
-              : lowercaseNameCandidates(prepared.latest.content)),
-          ].filter((name) => !cardNames.has(nameKey(name)));
-          if (cardNames.size > 0 && candidates.length === 0) return undefined;
-          if (
-            candidates.length === 0 &&
-            request.plan.screen?.manifest?.focus === undefined
-          ) {
-            return undefined;
-          }
-          return prepared.wide();
+          // Live re-check of 9913a5b64 (turn C): a card follow-up waits for
+          // the reading. Name candidates only prewarm (audit item 9).
+          return prepared !== null &&
+            warmsWideReads(
+              prepared,
+              request,
+              request.plan.screen?.manifest?.focus !== undefined,
+            )
+            ? prepared.wide()
+            : undefined;
         })
         .catch(() => undefined);
       warming.set(request.runId, started);
@@ -5371,7 +5365,8 @@ export function createModelGatewayQAnswer(
           ),
           early,
         ]);
-        if (first !== null) {
+        // Audit item 15: code's reply stands only where the reading agrees.
+        if (first !== null && arrivalReplyStands(request, first.reply)) {
           return answerArrivalEarly(request, first, leadLines, startedAt);
         }
       }
@@ -5382,6 +5377,7 @@ export function createModelGatewayQAnswer(
       // RC3: the turn is read now; a warmed prepare's evidence decision is
       // taken from its execution class (absent: read as before).
       prepared.settleEvidence(request.executionClass);
+      reviewOnlyRuns.settle(request, prepared.latest?.content);
       const {
         history,
         conversationId,
@@ -6200,7 +6196,10 @@ export function createModelGatewayQAnswer(
           ? { ...NO_WIDE_READS, namedCompanies: [coveredFollowUp] }
           : withoutWideReads
             ? NO_WIDE_READS
-            : await prepared.wideFor(request.executionClass);
+            : withNamedByReading(
+                await prepared.wideFor(request.executionClass),
+                request,
+              );
       // The records lane's landing, beside the web lane's (owner
       // 2026-10-23: both start with the turn; each one's time is logged).
       logger?.info(
@@ -8002,14 +8001,16 @@ export function createModelGatewayQAnswer(
       // its own, so S2's route gating of the wide reads cannot skip it.
       // A follow-up the reading bound to a card Q showed is that card's,
       // never the arrival skim's (live re-check of 6f9b63cc5).
-      const followUp =
+      const followUp = arrivalReplyOfReading(
+        request,
         prepared.arrivalAnswer ??
-        (prepared.arrivalLate === null || coveredCard !== null
-          ? null
-          : await settledWithin(
-              prepared.arrivalLate,
-              dependencies.arrivalSkimGraceMs ?? ARRIVAL_SKIM_GRACE_MS,
-            ));
+          (prepared.arrivalLate === null || coveredCard !== null
+            ? null
+            : await settledWithin(
+                prepared.arrivalLate,
+                dependencies.arrivalSkimGraceMs ?? ARRIVAL_SKIM_GRACE_MS,
+              )),
+      );
       if (followUp !== null) {
         const message = await persistCodeAnswer(
           leadLines === undefined
@@ -8865,7 +8866,7 @@ export function createModelGatewayQAnswer(
         coveredFollowUp === null &&
         (provisionalRoute.path !== "PREPARED_CONTEXT" || personByCode)
       ) {
-        wideReads = await prepared.wide();
+        wideReads = withNamedByReading(await prepared.wide(), request);
         assembled0 = await assemblePrompt(wideReads);
         facts = assembled0.facts;
         rendered = assembled0.rendered;
@@ -9607,7 +9608,7 @@ export function createModelGatewayQAnswer(
             [...earlier].reverse().find((message) => message.role === "Q")
               ?.content ?? null;
           /** What they asked: this turn and their last few before it. */
-          const askedNow = askedOf(latest.content, earlier);
+          const askedNow = askedOf(latest.content, earlier, request);
           /** Work this turn started or prepared (a non-read tool succeeded). */
           const startedWork = (): boolean =>
             toolCalls.some((call) => {
@@ -11622,7 +11623,7 @@ export function createModelGatewayQAnswer(
           ? { text: spoken.text, removed: 0 }
           : withoutDeferredWork(
               spoken.text,
-              askedOf(latest.content, earlier),
+              askedOf(latest.content, earlier, request),
               [...earlier].reverse().find((message) => message.role === "Q")
                 ?.content ?? null,
             );
@@ -11840,7 +11841,7 @@ export function createModelGatewayQAnswer(
             deferred: startedThisTurn
               ? null
               : {
-                  asked: askedOf(latest.content, earlier),
+                  asked: askedOf(latest.content, earlier, request),
                   previous:
                     [...earlier].reverse().find((m) => m.role === "Q")
                       ?.content ?? null,
