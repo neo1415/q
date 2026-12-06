@@ -90,6 +90,7 @@ export {
   webFigureCardInput,
 } from "./actions/company-figures.js";
 export { WITHDRAW_CLAIM } from "./actions/claim-withdraw.js";
+export { SETTLE_FIGURE_CONTRADICTION } from "./actions/figure-contradictions.js";
 export { scheduleProblem } from "./actions/schedule.js";
 export {
   OWN_READ_KINDS,

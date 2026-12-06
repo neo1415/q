@@ -432,6 +432,12 @@ describe("the action registry", () => {
         "propose_withdraw_company_claim",
         "CONSEQUENTIAL",
       ],
+      // A8: a founder settles their company's figures that disagree.
+      [
+        "company.figure.settle",
+        "propose_settle_company_figures",
+        "CONSEQUENTIAL",
+      ],
       // Decision 107: a download of their own data (deletion is page-only).
       ["person.data.export.request", "request_my_data_download", "INSTANT"],
     ]);

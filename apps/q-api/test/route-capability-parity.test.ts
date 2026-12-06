@@ -965,6 +965,10 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   ),
   // Q.03/Q.04/Q.01: the founder's own readiness, plan and questions.
   "api/http/readiness.ts GET READINESS_PATH": cap("tool.read_my"),
+  // A8: the founder's figures that disagree; Q finds and settles the same
+  // readings through its declared action's tool (company.figure.settle).
+  "api/http/figure-contradictions.ts GET COMPANY_FIGURE_CONTRADICTIONS_PATH":
+    cap("tool.propose_settle_company_figures"),
   // end BILLING-2 block
   // MEET-HOST (ADR 0037): Recall's live events, signed per meeting.
   "q-api/http/meeting-host.ts POST MEETING_HOST_WEBHOOK_PATH": WEBHOOK,

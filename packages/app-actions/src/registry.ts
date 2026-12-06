@@ -43,6 +43,7 @@ import { DEAL_CLOSE_ACTIONS } from "./actions/deal-close.js";
 import { ENGAGEMENT_ACTIONS } from "./actions/engagement.js";
 import { COMPANY_FIGURE_ACTIONS } from "./actions/company-figures.js";
 import { CLAIM_WITHDRAW_ACTIONS } from "./actions/claim-withdraw.js";
+import { FIGURE_CONTRADICTION_ACTIONS } from "./actions/figure-contradictions.js";
 import { DATA_RIGHTS_ACTIONS } from "./actions/data-rights.js";
 
 /**
@@ -97,6 +98,7 @@ export const APP_ACTIONS: readonly AnyAppAction[] = Object.freeze([
   ...COMPANY_FIGURE_ACTIONS,
   // 17 Nov 2026: a founder withdraws one of their company's claims.
   ...CLAIM_WITHDRAW_ACTIONS,
+  ...FIGURE_CONTRADICTION_ACTIONS,
   // Decision 107: the person asks Q for a download of their own data.
   ...DATA_RIGHTS_ACTIONS,
 ]);

@@ -32,3 +32,6 @@ export const WithdrawClaimResponseSchema = z
   })
   .strict();
 export type WithdrawClaimResponse = z.infer<typeof WithdrawClaimResponseSchema>;
+
+// A8 remainder: the founder settles figures that disagree.
+export * from "./figure-contradictions.js";

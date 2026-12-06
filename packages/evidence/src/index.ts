@@ -214,6 +214,23 @@ export {
   type ClaimWithdrawalOutcome,
 } from "./interpretation/claim-withdrawal.js";
 export {
+  figureContradictionGroups,
+  figureContradictionOf,
+  figureContradictionSettled,
+  figureLabelOf,
+  figureValueOf,
+  FIGURE_CONTRADICTIONS_MAX,
+  FIGURE_READINGS_MAX,
+  listFigureContradictions,
+  settleFigureContradiction,
+  type FigureContradiction,
+  type FigureContradictionEvidence,
+  type FigureContradictionGroup,
+  type FigureContradictionSettlement,
+  type FigureReading,
+  type FigureReadingSource,
+} from "./interpretation/figure-contradiction.js";
+export {
   adoptableMetric,
   linkResearchReadings,
   listResearchReadings,

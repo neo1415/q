@@ -27,6 +27,7 @@ import {
 
 import { DeckReadingReview } from "./deck-review";
 import { DeckCarousel, DeckReadSummary } from "./deck-sections";
+import { FigureConflicts } from "./figure-conflicts";
 import { Watermark } from "./file-viewer";
 import {
   confirmReadingAction,
@@ -552,6 +553,7 @@ export function DeckCoach({
         {/* Owner 2026-10-28: figures read by code from their financial
             documents wait here too, beside the deck they are set against. */}
         <DocumentFiguresReview />
+        <FigureConflicts companyId={companyId} />
         {message === null ? null : (
           <p role="status" className="cq-body-sm text-(--cq-text-secondary)">
             {message}

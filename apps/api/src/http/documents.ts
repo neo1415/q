@@ -24,6 +24,8 @@ import {
   type ActorContextDependencies,
 } from "../security/actor-context.js";
 
+import { registerFigureContradictionRoutes } from "./figure-contradictions.js";
+
 /**
  * `/v1/documents` — the secure upload boundary (doc 22 §64, doc 15 §25).
  *
@@ -111,6 +113,8 @@ export function registerDocumentRoutes(
 ): void {
   const withContext = requireActorContextHook(dependencies);
   const service = dependencies.evidence;
+  // A8: the founder's figures that disagree, read through the same service.
+  registerFigureContradictionRoutes(app, dependencies);
   const sessionById = `${DOCUMENT_UPLOAD_SESSIONS_PATH}/:uploadSessionId`;
 
   // Starting, completing and cancelling an upload are generated from the
