@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import type { LedgerCommitmentDto } from "@capital-q/contracts";
 import { MoneyInput } from "@capital-q/ui/money-input";
@@ -66,6 +66,10 @@ function useStep() {
   const toast = useCrmToast();
   const [phase, setPhase] = useState<Phase>("idle");
   const [message, setMessage] = useState<string | null>(null);
+  // The closing beat must not outlive the sheet: a timer that fires after
+  // unmount updates state on a gone component (and a torn-down test window).
+  const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(closing.current), []);
   const run = (
     work: () => Promise<
       CapitalResult | { readonly ok: boolean; readonly message?: string }
@@ -87,7 +91,8 @@ function useStep() {
       }
       setPhase("done");
       // The done state is seen, then the sheet closes on the new truth.
-      setTimeout(() => {
+      clearTimeout(closing.current);
+      closing.current = setTimeout(() => {
         close();
         setPhase("idle");
         toast(done);
