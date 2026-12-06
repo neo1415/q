@@ -2566,3 +2566,13 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Released `d5ceeaf9f` (gate PASS on re-run; first run failed only because Docker had a stale pid file; all four services SUCCESS 16:02 UTC; rollback `8738c7f97`; no migration): C2 plan-aware, versioned capability projection.
 - Live smoke as Savanna: normal answer.
 - Next: C3 remainder (the company specialist's offers; word-rule page-offer fast path).
+
+## 6 Dec 2026, 18:55 Lagos — integration lead (Claude)
+
+- Released `b4932b88d` (gate PASS; all four services SUCCESS 17:32 UTC; rollback `d5ceeaf9f`; no migration).
+  - C3: the company specialist records its one offer.
+  - The page-offer word fast path is removed (C10).
+- Live (Savanna, 6 turns): the offer accepted in Spanish ran exactly the offered thing; the page offer was accepted in Spanish; "stay here" moved nothing.
+- Next queue items:
+  - A3 remainder (LedgerBridge, MoneyHash, ekko): needs the service key or a reviewed migration.
+  - B7/B6/B10.
