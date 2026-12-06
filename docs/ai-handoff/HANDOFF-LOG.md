@@ -2576,3 +2576,15 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Next queue items:
   - A3 remainder (LedgerBridge, MoneyHash, ekko): needs the service key or a reviewed migration.
   - B7/B6/B10.
+
+## 6 Dec 2026, 20:50 Lagos — integration lead (Claude)
+
+- Released `527168fde` (gate PASS; all four services SUCCESS 19:27 UTC; rollback `b4932b88d`; no migration): "tell me about A and B" no longer returns fit cards.
+- Cause: code built fit cards from any two recorded fit reads, and a compare without a basis defaulted to FIT. Fix: `model-gateway/src/q/fit-asked.ts`; fit cards only when the reading asked for fit or a comparison; an absent basis on an overview becomes a code-only OVERVIEW basis. No TURN_READER bump.
+- Live (Savanna, 3 turns):
+  - "tell me about Ledgerfold and Watchly": side-by-side overview, no fit scores.
+  - "do Ledgerfold and Watchly fit my mandate?": fit cards (9.2 / 8.7).
+  - "which fits my mandate better, …": fit cards.
+- Seen, not fixed: turn 1 also said "I've opened the company profile" (the open owner question on unrequested page moves, C3/C10).
+- Queue state: the remaining items need the owner (A3 service key or a reviewed migration; A5 question; B5 paid video; B10 real Gmail; publish route).
+- Next unblocked work: the leaked-setState test flake (needs-you-queue / commitment-sheet).
