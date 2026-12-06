@@ -1269,3 +1269,71 @@ describe("a bare ordinal from the Daily lane reaches the Daily answer", () => {
     expect(reply?.text).toMatch(/^Nigeria cuts fintech licence fees/u);
   });
 });
+
+describe("audit item 15: code's arrival reply stands only where the reading agrees", () => {
+  /** Warmed before the reading (as production), then answered with it. */
+  async function answeredWith(said: string, reading: Partial<QAnswerRequest>) {
+    const built = build(() => SNAPSHOT, said);
+    const unread: Partial<QAnswerRequest> = { ...built.request };
+    delete unread.turnKind;
+    built.seam.warm?.(unread as QAnswerRequest);
+    await built.seam.answer({ ...built.request, ...reading });
+    return built;
+  }
+
+  it("a question to Q about the arrival's counterparty keeps code's reply (pointed at, named, spoken)", async () => {
+    for (const [said, reading] of [
+      ["what did they say?", {}],
+      [
+        "so uh what did they say, TensorGate I mean",
+        { namedOther: { name: "TensorGate", kind: "COMPANY" as const } },
+      ],
+      [
+        "what did they say?",
+        { referenceReading: { pointsBack: true, names: ["TensorGate"] } },
+      ],
+    ] as const) {
+      const { alpha, persisted } = await answeredWith(said, reading);
+      expect(alpha.calls).toHaveLength(0);
+      expect(persisted.join("\n")).toContain("Tensor Gate wrote");
+    }
+  });
+
+  it("the full path answers when the reading means someone else, a card, a fit question, two parts, a recorded offer or an action", async () => {
+    for (const reading of [
+      { namedOther: { name: "Ledgerfold", kind: "COMPANY" as const } },
+      { referenceReading: { pointsBack: true, names: ["Ledgerfold"] } },
+      { answersFromShown: true },
+      { questionKind: "FIT" },
+      {
+        askParts: [
+          { ask: "what did they say", kind: "LOOKUP" },
+          { ask: "compare them to Ledgerfold", kind: "COMPARISON" },
+        ],
+      },
+      {
+        acceptsOffer: true,
+        offerTaken: {
+          action: "request_document",
+          request: "Ask TensorGate for its cap table",
+          said: "Want me to ask TensorGate for its cap table?",
+        },
+      },
+      { turnKind: "TOOL_REQUEST" },
+    ] as const) {
+      const { alpha, persisted } = await answeredWith(
+        "what did they say?",
+        reading as Partial<QAnswerRequest>,
+      );
+      expect(alpha.calls.length).toBeGreaterThan(0);
+      expect(persisted.join("\n")).not.toContain("Tensor Gate wrote at");
+    }
+  });
+
+  it("a yes to Q's own words with no recorded offer may still stand", async () => {
+    const { alpha } = await answeredWith("yes, what did they say?", {
+      acceptsOffer: true,
+    });
+    expect(alpha.calls).toHaveLength(0);
+  });
+});
