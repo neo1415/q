@@ -192,6 +192,20 @@ export async function recordDocumentFigure(
     readonly figure: StatedFigure;
     readonly document: DocumentFigureSource;
     readonly correlationId: CorrelationId;
+    /**
+     * A figure read by code from a sheet (local figures, A8): its sheet and
+     * A1 cell, for the evidence locator. Absent for a deck page.
+     */
+    readonly at?:
+      | { readonly sheet: string | null; readonly cell: string | null }
+      | undefined;
+    /**
+     * Narrower than the company default for a figure from a highly
+     * confidential financial document (owner 2026-10-28: founder_private).
+     * Never wider: both are private scopes no investor reads.
+     */
+    readonly visibilityScope?:
+      "organisation_private" | "founder_private" | undefined;
   },
 ): Promise<StatedFigureOutcome> {
   const { actor, companyId, correlationId } = command;
@@ -225,6 +239,8 @@ export async function recordDocumentFigure(
     };
   }
   const structuredValue = statedFigureStructuredValue(figure);
+  const sheet = command.at?.sheet ?? null;
+  const cell = command.at?.cell ?? null;
   const validFrom =
     figure.asOf === null ? null : `${figure.asOf}T00:00:00.000Z`;
   const claim = await evidence.createClaim({
@@ -244,7 +260,7 @@ export async function recordDocumentFigure(
       validFrom,
       sourceId: source.id,
       // Private to their company; publishing is a separate founder route.
-      visibilityScope: "organisation_private",
+      visibilityScope: command.visibilityScope ?? "organisation_private",
     },
   });
   const item = await evidence.createEvidenceItem({
@@ -259,6 +275,8 @@ export async function recordDocumentFigure(
         kind: "document",
         documentVersionId: document.documentVersionId,
         ...(document.page === null ? {} : { page: document.page }),
+        ...(sheet === null ? {} : { sheet }),
+        ...(cell === null ? {} : { cell }),
         excerptHash: createHash("sha256").update(figure.said).digest("hex"),
       },
       validFrom,

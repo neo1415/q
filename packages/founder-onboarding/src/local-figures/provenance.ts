@@ -19,6 +19,10 @@ import {
  *   EVIDENCE_DOCUMENT_VERSION  the exact version it was read from
  *   LOCAL_FIGURE               "FINANCIAL_MEASURES_v1|monthly_revenue|MONTH:2026-09|2026-09-30|USD|HIGH"
  *   LOCAL_FIGURE_CELL          "p1|t1|r2|c3" (page or slide, table, row, column)
+ *   LOCAL_FIGURE_SHEET_CELL    {"page":null,"sheet":"P&L","cell":"D7","text":"$51,000"}:
+ *                              the page, sheet and A1 cell when known, and the
+ *                              cell's own text (A8: the confirmed claim's
+ *                              locator and evidence words)
  *
  * The quote is in the rationale for the founder's eyes only: a suggestion
  * carrying LOCAL_FIGURE is never put to a model (onboarding
@@ -33,6 +37,8 @@ import {
  */
 export const LOCAL_FIGURE_SOURCE = "LOCAL_FIGURE" as const;
 export const LOCAL_FIGURE_CELL_SOURCE = "LOCAL_FIGURE_CELL" as const;
+export const LOCAL_FIGURE_SHEET_CELL_SOURCE =
+  "LOCAL_FIGURE_SHEET_CELL" as const;
 /** The period in the founder's terms, for the browser. */
 export const describeFigurePeriod = describePeriod;
 
@@ -47,7 +53,62 @@ export type LocalFigureProvenance = {
   readonly documentVersionId: string | null;
   /** "page 1, table 1, row 2" in the founder's terms; null when unknown. */
   readonly where: string | null;
+  /**
+   * A8: where exactly it was read (page, or sheet and A1 cell; each null
+   * when unknown) and the cell's own text, for the claim's locator and
+   * evidence once confirmed. Null for an offer made before this was kept.
+   */
+  readonly cellAt: LocalFigureCellAt | null;
 };
+
+export type LocalFigureCellAt = {
+  readonly page: number | null;
+  readonly sheet: string | null;
+  readonly cell: string | null;
+  readonly text: string;
+};
+
+const A1 = /^[A-Z]{1,3}[1-9]\d{0,6}$/u;
+const REF_ID_MAX = 200;
+
+function cellAtRef(candidate: LocalFigureCandidate): Ref | null {
+  const { page, sheet, cell } = candidate.locator;
+  const sourceId = JSON.stringify({
+    page,
+    sheet: sheet?.slice(0, 64) ?? null,
+    cell,
+    text: candidate.cell,
+  });
+  // Bounded like every ref: a cell too long to carry is not carried.
+  return sourceId.length > REF_ID_MAX
+    ? null
+    : { sourceType: LOCAL_FIGURE_SHEET_CELL_SOURCE, sourceId };
+}
+
+function cellAtOf(raw: string | undefined): LocalFigureCellAt | null {
+  if (raw === undefined) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const { page, sheet, cell, text } = parsed as Record<string, unknown>;
+  if (typeof text !== "string" || text.trim().length === 0) return null;
+  return {
+    page:
+      typeof page === "number" && Number.isInteger(page) && page >= 1
+        ? page
+        : null,
+    sheet:
+      typeof sheet === "string" && sheet.trim().length > 0
+        ? sheet.slice(0, 64)
+        : null,
+    cell: typeof cell === "string" && A1.test(cell) ? cell : null,
+    text: text.slice(0, REF_ID_MAX),
+  };
+}
 
 type Ref = { readonly sourceType: string; readonly sourceId: string };
 
@@ -68,6 +129,7 @@ export function localFigureRefs(
       : locator.slide !== null
         ? `s${String(locator.slide)}`
         : "p0";
+  const cellAt = cellAtRef(candidate);
   return [
     { sourceType: "EVIDENCE_DOCUMENT", sourceId: document.documentId },
     {
@@ -94,6 +156,7 @@ export function localFigureRefs(
         `c${String(locator.column)}`,
       ].join("|"),
     },
+    ...(cellAt === null ? [] : [cellAt]),
   ];
 }
 
@@ -158,6 +221,10 @@ export function localFigureOf(
         ?.sourceId ?? null,
     where: whereOf(
       refs.find((ref) => ref.sourceType === LOCAL_FIGURE_CELL_SOURCE)?.sourceId,
+    ),
+    cellAt: cellAtOf(
+      refs.find((ref) => ref.sourceType === LOCAL_FIGURE_SHEET_CELL_SOURCE)
+        ?.sourceId,
     ),
   };
 }

@@ -345,6 +345,10 @@ describe("confirmation becomes the founder's own claim", () => {
     const items: { input: Record<string, unknown> }[] = [];
     await createFinancialKnowledgeRecorder({
       evidence: {
+        // The document-supported claim is covered in
+        // local-figure-claims.test.ts; here the document is not found, so
+        // only the founder's own knowledge is written.
+        getDocument: () => Promise.reject(new Error("not found")),
         registerEvidenceSource: (command: never) => {
           sources.push(command);
           return Promise.resolve({

@@ -37,6 +37,12 @@ import {
 import type { ActorContext } from "@capital-q/security";
 
 import { describePeriod, periodBounds } from "../local-figures/period.js";
+import {
+  documentFigureClaimInput,
+  recordKeptDocumentFigure,
+  type DocumentFigureClaimEvidence,
+  type DocumentFigureClaimInput,
+} from "./document-figure-claim.js";
 import type { LocalFigureProvenance } from "../local-figures/provenance.js";
 import { MEASURE_STEPS } from "../local-figures/steps.js";
 import { measureByKey } from "../local-figures/measures.js";
@@ -80,6 +86,11 @@ export type FinancialClaim = {
         /** The period the figure is for, as validity (end exclusive). */
         readonly validFrom: string;
         readonly validTo: string;
+        /**
+         * A8: kept unchanged, the figure as the company's dated claim the
+         * document supports (document-figure-claim.ts); absent otherwise.
+         */
+        readonly claim?: DocumentFigureClaimInput | undefined;
       }
     | undefined;
 };
@@ -222,6 +233,16 @@ function documentFigureClaim(
         ),
       validFrom: bounds.from,
       validTo: bounds.to,
+      ...(confirmed.edited
+        ? {}
+        : {
+            claim:
+              documentFigureClaimInput(
+                figure,
+                amount,
+                new Date().toISOString().slice(0, 10),
+              ) ?? undefined,
+          }),
     },
   };
 }
@@ -331,7 +352,8 @@ export type FinancialKnowledgeCollaborators = {
   readonly evidence: Pick<
     EvidenceService,
     "registerEvidenceSource" | "createEvidenceItem"
-  >;
+  > &
+    DocumentFigureClaimEvidence;
   readonly gate: Pick<KnowledgeWriteGate, "submit">;
 };
 
@@ -386,6 +408,18 @@ export function createFinancialKnowledgeRecorder({
           validFrom: claim.fromDocument?.validFrom ?? now,
         },
       });
+      // A8: a figure kept unchanged from their financial document is also
+      // the company's claim the document supports; the knowledge cites it.
+      const claimInput = claim.fromDocument?.claim;
+      const claimId =
+        claimInput === undefined
+          ? null
+          : await recordKeptDocumentFigure(evidence, {
+              actor,
+              companyId,
+              input: claimInput,
+              correlationId,
+            });
       return gate.submit({
         actor,
         correlationId,
@@ -400,7 +434,7 @@ export function createFinancialKnowledgeRecorder({
           statement: claim.statement,
           structuredValue: { ...claim.structuredValue },
           truthClassProposal: "USER_CLAIM",
-          supportingClaimIds: [],
+          supportingClaimIds: claimId === null ? [] : [claimId],
           supportingEvidenceItemIds: [item.id],
           supportingSourceIds: [source.id],
           validFrom: claim.fromDocument?.validFrom ?? now,

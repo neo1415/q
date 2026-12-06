@@ -21,6 +21,7 @@ import {
   type FigurePeriod,
   type PeriodGranularity,
 } from "./period.js";
+import { a1Cell, sheetOrigin, type SheetOrigin } from "./cell.js";
 
 /**
  * Local figures (owner decision 2026-10-28): the key figures of a founder's
@@ -78,6 +79,8 @@ export type LocalFigureLocator = {
   readonly page: number | null;
   readonly slide: number | null;
   readonly sheet: string | null;
+  /** The sheet cell ("D7") when read from a spreadsheet; null when unknown. */
+  readonly cell: string | null;
   /** 1-based ordinal of the table in the document (0: a labelled line). */
   readonly table: number;
   /** 1-based row and column of the cell in that table. */
@@ -116,6 +119,8 @@ type Table = {
   readonly page: number | null;
   readonly slide: number | null;
   readonly sheet: string | null;
+  /** Where a spreadsheet window's grid starts on its sheet, if known. */
+  readonly origin: SheetOrigin | null;
   /** The period a heading or caption above the table states, if any. */
   readonly contextPeriod: FigurePeriod | null;
   /** The heading or paragraph just above the table. */
@@ -509,6 +514,7 @@ function readTable(
     page: table.page,
     slide: table.slide,
     sheet: table.sheet,
+    cell: null,
     table: table.ordinal,
   };
   const drafts: Draft[] = [];
@@ -710,6 +716,7 @@ function readLine(
       page: context.page,
       slide: context.slide,
       sheet: null,
+      cell: null,
       table: 0,
       row: 0,
       column: 0,
@@ -782,6 +789,7 @@ export function extractLocalFigures(
     sheet: string | null,
     tableCaption: string | null,
     period: FigurePeriod | null,
+    origin: SheetOrigin | null = null,
   ) => {
     if (tables.length >= LOCAL_FIGURE_LIMITS.maxTables) return;
     tables.push({
@@ -790,6 +798,7 @@ export function extractLocalFigures(
       page,
       slide,
       sheet,
+      origin,
       contextPeriod: period,
       caption: tableCaption,
     });
@@ -819,6 +828,9 @@ export function extractLocalFigures(
           : (block.locator.sheet ?? null),
         caption,
         contextPeriod,
+        block.kind === "spreadsheet_range"
+          ? sheetOrigin(block.range ?? block.locator.range, block.rows.length)
+          : null,
       );
       continue;
     }
@@ -871,7 +883,23 @@ export function extractLocalFigures(
     return found === null ? [] : [found];
   });
   const drafts = [
-    ...tables.flatMap((table) => readTable(table, declared, declaredScale)),
+    ...tables.flatMap((table) =>
+      readTable(table, declared, declaredScale).map((draft) =>
+        table.origin === null
+          ? draft
+          : {
+              ...draft,
+              locator: {
+                ...draft.locator,
+                cell: a1Cell(
+                  table.origin,
+                  draft.locator.row,
+                  draft.locator.column,
+                ),
+              },
+            },
+      ),
+    ),
     ...relined,
   ];
 
