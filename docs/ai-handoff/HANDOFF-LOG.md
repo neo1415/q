@@ -2495,3 +2495,14 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - Documents by name before the reader: closed set (`document-shortcut.ts`), exact title or type only.
   - Live eval prepared, not run: `packages/q-evals/test/open-text-docs-reading.live.test.ts` (13 cases).
 - Next: gate and deploy; live re-check of the three Savanna turns and of a data-room document by exact title.
+
+## 6 Dec 2026, 02:50 Lagos — integration lead (Claude)
+
+- Released `6de5013a9`: gate PASS; all four services SUCCESS 01:37 UTC; rollback `ca3e04e8b`; no migration.
+  - The answer is told which record a turn opened (`QAnswerRequest.openedRecord`), and `openedRecordMismatch` replaces a text about another record.
+  - Documents by name act before the reader only as a closed set (`document-shortcut.ts`).
+- Live (Savanna, typed): all pass.
+  - "tell me about Watchly and Ledgerfold" → "which of them is further along?" → "open that one" opened Ledgerfold and said "Opened Ledgerfold." The stray Watchly website text is gone.
+  - On Ledgerfold's page, "open the pitch deck" opened the deck with Q's reading of it.
+  - "what does the pitch deck say about their loan losses?" answered from the deck without a move. It did not state loss rates; it cited PAR30 3.8% as delinquency, not realised loss.
+- Next: audit items 9, 15 and 16.
