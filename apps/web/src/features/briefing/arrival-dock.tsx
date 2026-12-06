@@ -12,6 +12,7 @@ import { ArrivalBriefing } from "./arrival-briefing";
 import { useArrivalStatus } from "./arrival-store";
 import {
   dockBox,
+  useArrivalReserve,
   useClearBottom,
   useOpenedPlacement,
   useOverPane,
@@ -103,7 +104,11 @@ export function ArrivalDock() {
                 }),
           }
         : undefined;
-  if (session === null || pathname === Q_PAGE || closed || pitchMode) {
+  const hidden = session === null || pathname === Q_PAGE || closed || pitchMode;
+  // A11 D4, on every page: opened on a phone, the page keeps room under its
+  // last part for it, so what it covers (registered or not) scrolls clear.
+  useArrivalReserve(box, !hidden && !tucked);
+  if (hidden) {
     return null;
   }
   return (

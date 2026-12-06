@@ -10,6 +10,8 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NotificationDto } from "@capital-q/contracts";
 
+import { controlOf } from "../src/features/q/control/registry";
+
 import {
   QApprovalViewSchema,
   QPendingApprovalSchema,
@@ -337,6 +339,52 @@ describe("Work, Tasks as an inbox with its preview (option 2, 2026-10-21)", () =
     // The same reject the chat card's Drop uses; nothing is approved.
     expect(reject).toHaveBeenCalledWith(APPROVAL);
     expect(approve).not.toHaveBeenCalled();
+  });
+
+  it("A11: the detail's Drop is a Q control (one tap to confirm), and dropping returns to the list", async () => {
+    read.mockResolvedValue({ ok: true, value: view("Hi Watchly team") });
+    reject.mockResolvedValue({ ok: true, value: null });
+    render(
+      <WorkPage
+        suggestions={[]}
+        approvals={[
+          QPendingApprovalSchema.parse({
+            approvalId: APPROVAL,
+            runId: RUN,
+            conversationId: null,
+            summary: "Message Watchly",
+            requestedAt: "2026-10-04T09:00:00Z",
+            expiresAt: "2026-10-05T09:00:00Z",
+          }),
+        ]}
+        work={[]}
+        done={null}
+      />,
+    );
+    await settle();
+    const detail = document.querySelector("[data-work-detail]");
+    const drop = within(detail as HTMLElement).getByRole("button", {
+      name: "Drop",
+    });
+    // Registered by its literal id, on the very button the person presses.
+    const control = controlOf("button.work-draft-drop");
+    expect(control?.kind).toBe("BUTTON");
+    expect(control?.approval).toBe("CONFIRM");
+    expect(control?.element()).toBe(drop);
+    expect(control?.confirmSummary?.()).toMatch(/Nothing is sent\.$/u);
+    fireEvent.click(drop);
+    await settle();
+    expect(reject).toHaveBeenCalledWith(APPROVAL);
+    // Back to the list: the dropped draft has left it, and nothing is open.
+    expect(
+      screen.queryByRole("button", { name: /Message Watchly/u }),
+    ).toBeNull();
+    expect(
+      within(
+        document.querySelector("[data-work-detail]") as HTMLElement,
+      ).getByText("You’re clear"),
+    ).toBeTruthy();
+    expect(controlOf("button.work-draft-drop")).toBeUndefined();
   });
 
   it("shows the picture of who an approval names, and initials when there is none", () => {

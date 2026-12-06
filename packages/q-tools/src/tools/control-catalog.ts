@@ -48,6 +48,7 @@ export const Q_CONTROL_CATALOG: readonly QControlCatalogEntry[] = [
   { id: "button.schedule-find", kind: "BUTTON" },
   { id: "button.send-questions", kind: "BUTTON" },
   { id: "button.team-invite", kind: "BUTTON" },
+  { id: "button.work-draft-drop", kind: "BUTTON" },
   { id: "carousel.feed", kind: "CAROUSEL" },
   { id: "dialog.book-call", kind: "DIALOG" },
   { id: "dialog.join-call", kind: "DIALOG" },

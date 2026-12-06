@@ -4,9 +4,12 @@ import { useRef } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  ARRIVAL_RESERVE_VAR,
+  arrivalReserve,
   clearBottom,
   openedPlacement,
   overlaps,
+  useArrivalReserve,
   useOpenedPlacement,
   useOverPane,
 } from "../src/features/briefing/over-pane";
@@ -181,6 +184,66 @@ describe("floating boxes and content panes", () => {
       expect(bottom).toBeGreaterThan(0);
       const placedBox = box(16, 844 - bottom - 230, 374, 844 - bottom);
       expect(overlaps(placedBox, decision)).toBe(false);
+    } finally {
+      Object.assign(window, { innerWidth: width, innerHeight: height });
+    }
+  });
+
+  /**
+   * A11 D4, any page: a control nobody registered (or one the briefing
+   * cannot rise above) is never stuck under it on a phone. The page keeps
+   * the briefing's height under its last part, so it scrolls clear.
+   */
+  it("D4: on a phone the opened briefing's height is reserved under the page, so its last controls scroll clear", () => {
+    // 390x844, 230 high from bottom-24 (96): top at 518, so 326 + an 8 gap.
+    expect(arrivalReserve(390, 844, 230)).toBe(334);
+    // Scrolled to the end, the page's last control ends above the briefing.
+    const contentEnd = 844 - arrivalReserve(390, 844, 230);
+    const lastControl = box(16, contentEnd - 44, 374, contentEnd);
+    expect(overlaps(lastControl, box(16, 518, 374, 748))).toBe(false);
+    // From 640 px it sits in a corner of a wide page: nothing reserved.
+    expect(arrivalReserve(1440, 900, 230)).toBe(0);
+    // Showing nothing (empty, hidden): nothing reserved.
+    expect(arrivalReserve(390, 844, 0)).toBe(0);
+  });
+
+  function ReserveProbe({ active }: { readonly active: boolean }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useArrivalReserve(ref, active);
+    return (
+      <div
+        ref={(element) => {
+          ref.current = element;
+          if (element !== null) {
+            const at = box(16, 518, 374, 748);
+            element.getBoundingClientRect = () => ({
+              ...at,
+              x: at.left,
+              y: at.top,
+              width: at.right - at.left,
+              height: at.bottom - at.top,
+              toJSON: () => at,
+            });
+          }
+        }}
+      />
+    );
+  }
+
+  it("D4: the reserve is on the root only while the briefing is open", () => {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    Object.assign(window, { innerWidth: 390, innerHeight: 844 });
+    const root = document.documentElement;
+    try {
+      const view = render(<ReserveProbe active />);
+      expect(root.style.getPropertyValue(ARRIVAL_RESERVE_VAR)).toBe("334px");
+      view.rerender(<ReserveProbe active={false} />);
+      expect(root.style.getPropertyValue(ARRIVAL_RESERVE_VAR)).toBe("");
+      view.rerender(<ReserveProbe active />);
+      expect(root.style.getPropertyValue(ARRIVAL_RESERVE_VAR)).toBe("334px");
+      view.unmount();
+      expect(root.style.getPropertyValue(ARRIVAL_RESERVE_VAR)).toBe("");
     } finally {
       Object.assign(window, { innerWidth: width, innerHeight: height });
     }

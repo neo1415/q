@@ -372,7 +372,13 @@
 
   .cq-shell-main {
     flex: 1 1 auto;
-    padding-bottom: calc(var(--cq-bottom-nav-height) + var(--cq-safe-bottom));
+    /* A11 D4: while Q's briefing is open on a phone, the arrival dock sets
+       --cq-arrival-reserve (its height from its corner), so the page's last
+       controls, an interest's Accept/Decline among them, scroll clear of it. */
+    padding-bottom: max(
+      calc(var(--cq-bottom-nav-height) + var(--cq-safe-bottom)),
+      var(--cq-arrival-reserve, 0px)
+    );
   }
   /* A conversation thread owns the screen: no bottom navigation under its
      composer (demo audit 2026-10-03). Back is in the thread's header. */

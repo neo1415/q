@@ -42,7 +42,7 @@ import {
   rejectQApprovalAction,
 } from "@/features/q/actions";
 import { QSection } from "@/features/q/q-section";
-import { QControl } from "@/features/q/control/q-control";
+import { QControl, useQControl } from "@/features/q/control/q-control";
 import { useQSessionOptional } from "@/features/q/q-session";
 import { CrmSheet, QRing, useCrmToast } from "@/features/relationships/crm-kit";
 import { useT } from "@/features/i18n/language";
@@ -1010,6 +1010,20 @@ export function ApprovalDetail({
   const [status, setStatus] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const leaving = useRef<number | undefined>(undefined);
+  // A11: Drop is the page's own control, so Q can do it too: the same
+  // approval-board reject, after one tap of the person's (nothing is sent;
+  // it only declines Q's own draft).
+  const dropRef = useRef<HTMLButtonElement>(null);
+  useQControl({
+    id: "button.work-draft-drop",
+    kind: "BUTTON",
+    ref: dropRef,
+    approval: "CONFIRM",
+    confirmSummary: () =>
+      view === null
+        ? "Drop this draft. Nothing is sent."
+        : `Drop "${view.action.summary}". Nothing is sent.`,
+  });
 
   useEffect(() => {
     if (initial !== null && version === 0) return;
@@ -1301,6 +1315,7 @@ export function ApprovalDetail({
             <button
               type="button"
               className={workButton("secondary")}
+              ref={dropRef}
               disabled={pending}
               onClick={dismiss}
               data-work-dismiss

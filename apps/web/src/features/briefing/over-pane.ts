@@ -251,3 +251,64 @@ export function useOpenedPlacement(
     openedPlacement(natural, avoidRects(), window.innerHeight),
   );
 }
+
+/**
+ * How much room (px) a phone page keeps under its last part while the
+ * briefing is open (A11 D4, any page): the briefing's own height from its
+ * fixed corner plus a gap, so whatever it covers can be scrolled clear of
+ * it, registered control or not. 0 from 640 px, where it sits in a
+ * corner of a wide page, and while it shows nothing. Pure, for its test.
+ */
+export function arrivalReserve(
+  viewportWidth: number,
+  viewportHeight: number,
+  height: number,
+  gap = 8,
+): number {
+  if (viewportWidth >= 640 || height <= 0) return 0;
+  const natural = dockBox(viewportWidth, viewportHeight, height);
+  return Math.ceil(viewportHeight - natural.top + gap);
+}
+
+/** The root variable the shell's main column reads (globals.css). */
+export const ARRIVAL_RESERVE_VAR = "--cq-arrival-reserve";
+
+/**
+ * Keeps `--cq-arrival-reserve` on the root equal to the opened
+ * briefing's reserve while `active`, and removes it after.
+ */
+export function useArrivalReserve(
+  ref: RefObject<Element | null>,
+  active: boolean,
+): void {
+  useBeforePaint(() => {
+    if (!active) return;
+    const root = document.documentElement;
+    const run = () => {
+      const element = ref.current;
+      const height =
+        element === null ? 0 : element.getBoundingClientRect().height;
+      const reserve = arrivalReserve(
+        window.innerWidth,
+        window.innerHeight,
+        height,
+      );
+      if (reserve > 0) {
+        root.style.setProperty(ARRIVAL_RESERVE_VAR, `${String(reserve)}px`);
+      } else root.style.removeProperty(ARRIVAL_RESERVE_VAR);
+    };
+    run();
+    const element = ref.current;
+    const observer =
+      typeof ResizeObserver === "undefined" || element === null
+        ? null
+        : new ResizeObserver(run);
+    if (observer !== null && element !== null) observer.observe(element);
+    window.addEventListener("resize", run);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", run);
+      root.style.removeProperty(ARRIVAL_RESERVE_VAR);
+    };
+  }, [ref, active]);
+}
