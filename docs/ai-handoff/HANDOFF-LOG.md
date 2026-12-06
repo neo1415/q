@@ -2522,3 +2522,17 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - C10 keyword-routing audit: all 17 items code-complete and deployed.
   - Remaining: run the prepared live reader evals (fit-reading, pre-reader-lanes, document-and-others, platform-and-fact, map-and-pipeline, team-invite, fresh-follow-up, progress-ordinal, open-text-docs, names-arrival). Each needs a model key; caps are about $1–1.50 each.
 - Owner decision still open: Portside is both saved and passed.
+
+## 6 Dec 2026, 06:25 Lagos — integration lead (Claude)
+
+- Released `024dfd4c9`: gate PASS, all four services SUCCESS at 05:17 UTC, rollback `87c259d30`, no migration.
+- A8 (queue item 2):
+  - Research → claims was already built (`5628210c1`, `55d53c7b5`). Tests added in `1d1e93a13`. It stays off in production unless `CQ_RESEARCH_FIGURE_CARDS=on`; owner decision pending, because it adds a figure-reading step after research turns.
+  - Card attribution fixed in `e33148d80`. Standing-instruction, diligence-question and meeting follow-up cards now open their run as Q.
+  - Code- and test-verified. Not live-verified, since that needs a background proposer to fire.
+- Live smoke (Savanna): an answer about Ledgerfold, normal.
+- A8 remaining:
+  - founder publish route;
+  - contradiction screen;
+  - model-free financial-document path.
+- Next in the queue, item 3: the A11/A12 journey audit as the fictional investor and founder.
