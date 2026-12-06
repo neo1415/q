@@ -324,6 +324,7 @@ describe("Lane 7: a document by its name, opened only through the document tools
   function documents(answers: {
     readonly dataRoom?: unknown;
     readonly made?: unknown;
+    readonly listed?: unknown;
     readonly denied?: boolean;
   }) {
     const calls: { name: string; arguments: unknown }[] = [];
@@ -342,7 +343,9 @@ describe("Lane 7: a document by its name, opened only through the document tools
         const data =
           proposal.name === "open_company_document"
             ? answers.dataRoom
-            : answers.made;
+            : proposal.name === "list_my_documents"
+              ? answers.listed
+              : answers.made;
         return Promise.resolve(
           data === undefined ? outcome(null, false) : outcome(data, true),
         );
@@ -367,6 +370,17 @@ describe("Lane 7: a document by its name, opened only through the document tools
     },
   };
 
+  const termSheet = {
+    status: "SCREEN_WILL_DO_IT",
+    clientAction: {
+      kind: "OPEN_RECORD_PAGE",
+      page: "DATA_ROOM_DOCUMENT",
+      id: CERT,
+      companyId: COMPANY,
+      title: "Halyard term sheet v3.pdf",
+    },
+  };
+
   it("opens the one data-room document that matches, with the screen's company as input", async () => {
     const { resolve, calls } = documents({ dataRoom: certificate });
     const decided = await resolve(
@@ -387,12 +401,26 @@ describe("Lane 7: a document by its name, opened only through the document tools
     });
   });
 
+  const ownBrief = {
+    items: [
+      {
+        artifactId: BRIEF,
+        type: "INVESTOR_BRIEF",
+        status: "READY",
+        title: "Investor brief for Halyard",
+        currentVersion: 1,
+        updatedAt: "2026-12-01T00:00:00.000Z",
+      },
+    ],
+  };
+
   it("opens a document Q made by its title (open_page DOCUMENT)", async () => {
     const { resolve } = documents({
       made: {
         status: "SCREEN_WILL_DO_IT",
         clientAction: { kind: "OPEN_RECORD_PAGE", page: "DOCUMENT", id: BRIEF },
       },
+      listed: ownBrief,
     });
     expect(await resolve(ACTOR, "open the investor brief")).toMatchObject({
       kind: "NAVIGATE",
@@ -401,7 +429,7 @@ describe("Lane 7: a document by its name, opened only through the document tools
   });
 
   it("a company named in the words goes to the tool as said, never its page", async () => {
-    const { resolve, calls } = documents({ dataRoom: certificate });
+    const { resolve, calls } = documents({ dataRoom: termSheet });
     const decided = await resolve(ACTOR, "show me Halyard's term sheet");
     expect(decided).toMatchObject({ intent: { page: "DATA_ROOM_DOCUMENT" } });
     expect(calls.map((call) => call.name)).toEqual(["open_company_document"]);
@@ -429,6 +457,59 @@ describe("Lane 7: a document by its name, opened only through the document tools
       expect(decided.kind).toBe("LEAVE_TO_Q");
       expect(Object.keys(decided).sort()).toEqual(["kind", "ms"]);
       expect(JSON.stringify(decided)).not.toMatch(/Secret|cap table/iu);
+    }
+  });
+
+  // Audit 2026-11-13 item 1 (document-shortcut.ts): before the reading,
+  // only the document whose own title or type is the one asked opens.
+  it("a near name the tools matched by meaning is the reader's, never opened early", async () => {
+    const { resolve } = documents({ dataRoom: certificate });
+    expect(
+      await resolve(ACTOR, "open the incorporation document"),
+    ).toMatchObject({ kind: "LEAVE_TO_Q" });
+  });
+
+  it("a document Q made opens by its type as well as its title", async () => {
+    const { resolve } = documents({
+      made: {
+        status: "SCREEN_WILL_DO_IT",
+        clientAction: { kind: "OPEN_RECORD_PAGE", page: "DOCUMENT", id: BRIEF },
+      },
+      listed: ownBrief,
+    });
+    expect(await resolve(ACTOR, "open the investor brief")).toMatchObject({
+      kind: "NAVIGATE",
+    });
+    // A title the list does not hold (or no list) never opens early.
+    const { resolve: unlisted } = documents({
+      made: {
+        status: "SCREEN_WILL_DO_IT",
+        clientAction: { kind: "OPEN_RECORD_PAGE", page: "DOCUMENT", id: BRIEF },
+      },
+    });
+    expect(await unlisted(ACTOR, "open the investor brief")).toMatchObject({
+      kind: "LEAVE_TO_Q",
+    });
+  });
+
+  it("questions, critiques, comparisons, longer turns and negations reach no tool", async () => {
+    for (const said of [
+      "what does the term sheet say about the valuation?",
+      "critique Halyard's investment memo for me",
+      "compare the term sheet with the cap table",
+      "open the term sheet and tell me what the liquidation preference is",
+      "open the certificate of incorporation. then the cap table",
+      "don't open the term sheet",
+      "ouvre le term sheet de Halyard",
+      "abre el term sheet de Halyard",
+    ]) {
+      const { resolve, calls } = documents({ dataRoom: termSheet });
+      expect(await resolve(ACTOR, said)).toMatchObject({
+        kind: "LEAVE_TO_Q",
+      });
+      expect(calls.map((call) => call.name)).not.toContain(
+        "open_company_document",
+      );
     }
   });
 

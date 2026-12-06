@@ -26,6 +26,7 @@ import {
   plausibleName,
   whichOneLine,
 } from "./named-record-request.js";
+import { documentShortcutOf } from "./document-shortcut.js";
 import { documentAskOf, type DocumentAsk } from "./instant-request.js";
 import {
   offeredFirst,
@@ -262,8 +263,9 @@ export async function resolveFastNavigation(input: {
   ) => Promise<OpenRecordIntent | null>;
   /**
    * Lane 7: a document by its name, opened only when exactly one document
-   * the person may open matches (the tools' own authorize steps); null
-   * for none, several or one they may not open. Absent: not read here.
+   * the person may open matches (the tools' own authorize steps) and its
+   * title or type is the one asked (documentNamedExactly); null for none,
+   * several, a near name or one they may not open. Absent: not read here.
    */
   readonly openDocument?:
     ((ask: DocumentAsk) => Promise<OpenRecordIntent | null>) | undefined;
@@ -323,7 +325,12 @@ export async function resolveFastNavigation(input: {
   // A document by its name is read before a record by its name, so
   // "Halyard's term sheet" never opens Halyard's page instead. Anything
   // but one authorised match is Q's to ask about; nothing is said here.
-  const document = documentAskOf(text);
+  // Audit item 1: only the closed-set document shortcut opens before the
+  // reading (document-shortcut.ts); any other document ask is read.
+  if (documentShortcutOf(text) === null && documentAskOf(text) !== null) {
+    return { kind: "LEAVE_TO_Q" };
+  }
+  const document = documentShortcutOf(text);
   if (document !== null) {
     const opened =
       input.openDocument === undefined

@@ -20,10 +20,8 @@ import {
   cardsIntentOf,
   cardsRequestOf,
 } from "@capital-q/q-specialists/cards-request";
-import {
-  documentAskOf,
-  instantRequestOf,
-} from "@capital-q/q-specialists/instant-request";
+import { documentShortcutOf } from "@capital-q/q-specialists/document-shortcut";
+import { instantRequestOf } from "@capital-q/q-specialists/instant-request";
 import { tabShortcutOf } from "@capital-q/q-specialists/tab-request";
 
 import { destinationPath } from "@/features/voice/destinations";
@@ -600,9 +598,10 @@ function actedNow(text: string): FastNavigationTiming | null {
 /**
  * Lane 7: the words ask for a document by its name, which the Q API finds
  * among those the person may open (the typed line waits for it, briefly).
+ * Only the closed-set shortcut (document-shortcut.ts); the rest is read.
  */
 export function documentAsked(text: string): boolean {
-  return documentAskOf(text) !== null;
+  return documentShortcutOf(text) !== null;
 }
 
 /**

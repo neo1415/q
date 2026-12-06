@@ -28,6 +28,10 @@
     "./tab-request": {
       "types": "./dist/tab-request.d.ts",
       "default": "./dist/tab-request.js"
+    },
+    "./document-shortcut": {
+      "types": "./dist/document-shortcut.d.ts",
+      "default": "./dist/document-shortcut.js"
     }
   },
   "main": "./dist/index.js",

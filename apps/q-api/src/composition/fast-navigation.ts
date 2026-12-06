@@ -17,13 +17,22 @@ import { askerSideOf } from "@capital-q/model-gateway/q";
 import type { Logger } from "@capital-q/observability";
 import type { ContextFirewallPort, QToolPort } from "@capital-q/q-runtime";
 import {
-  documentAskOf,
+  documentNamedExactly,
+  documentShortcutOf,
   namedRecordShortcutOf,
   resolveFastNavigation,
   type DocumentAsk,
   type OpenRecordIntent,
 } from "@capital-q/q-specialists";
 import type { ActorContext } from "@capital-q/security";
+import { z } from "zod";
+
+/** The part of list_my_documents' output the document shortcut reads. */
+const OwnDocumentsSchema = z.object({
+  items: z.array(
+    z.object({ artifactId: z.string(), title: z.string(), type: z.string() }),
+  ),
+});
 
 /**
  * RECOVERY-2026-10 (C, founder 2026-10-09: "stupid fast"): the fast path's
@@ -182,6 +191,39 @@ export function createFastNavigation(dependencies: {
       : null;
   };
 
+  /** The title and type of one document Q made for them (list_my_documents). */
+  const ownDocument = async (
+    context: Prepared,
+    actor: ActorContext,
+    id: string,
+  ): Promise<{ readonly title: string; readonly type: string } | null> => {
+    const granted = await planNow(context);
+    if (granted === null) return null;
+    const outcome = await dependencies.tools.execute(
+      {
+        callId: "q-fast-list_my_documents",
+        name: "list_my_documents",
+        arguments: { limit: 20 },
+      },
+      {
+        actor,
+        runId: context.runId,
+        correlationId: context.correlationId,
+        capability: "ANSWER",
+        plan: granted,
+        focus: { areas: [], tools: ["list_my_documents"] },
+      },
+    );
+    if (!outcome.result.ok) return null;
+    const listed = OwnDocumentsSchema.safeParse(outcome.result.data);
+    if (!listed.success) return null;
+    return (
+      listed.data.items.find(
+        (item) => item.artifactId.toLowerCase() === id.toLowerCase(),
+      ) ?? null
+    );
+  };
+
   /**
    * Lane 7: a document by its name, among those the person may open: one
    * Q made for them (open_page DOCUMENT) and the company's data room
@@ -212,7 +254,18 @@ export function createFastNavigation(dependencies: {
           }).catch(() => null),
         ]);
         if (made !== null && dataRoom !== null) return null;
-        return made ?? dataRoom;
+        // Audit item 1: before the reading, only the document whose own
+        // title or type is the one asked opens (a near name the tools
+        // matched by meaning is the reader's).
+        if (dataRoom !== null)
+          return documentNamedExactly(ask.document, { title: dataRoom.title })
+            ? dataRoom
+            : null;
+        if (made === null) return null;
+        const own = await ownDocument(context, actor, made.id);
+        return own !== null && documentNamedExactly(ask.document, own)
+          ? made
+          : null;
       })().catch(() => null);
       context.opened.set(key, opening);
       while (context.opened.size > OPENED_MAX) {
@@ -228,7 +281,7 @@ export function createFastNavigation(dependencies: {
     const ms = () => Math.max(0, Math.round(now() - started));
     const counter = createRoundTripCounter();
     return withRoundTripCounter(counter, async () => {
-      const asksForDocument = documentAskOf(text) !== null;
+      const asksForDocument = documentShortcutOf(text) !== null;
       const asksForRecord =
         asksForDocument || namedRecordShortcutOf(text) !== null;
       // A page by name needs no plan and no reads at all.

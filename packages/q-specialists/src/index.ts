@@ -437,6 +437,10 @@ export {
   type InstantRequest,
 } from "./instant-request.js";
 export {
+  documentNamedExactly,
+  documentShortcutOf,
+} from "./document-shortcut.js";
+export {
   contextAskOf,
   type ContextAsk,
   type ContextPart,

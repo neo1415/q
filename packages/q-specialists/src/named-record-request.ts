@@ -11,10 +11,11 @@ import {
   shortcutWords,
   verbModeOf,
   withoutLeadIn,
+  withoutHesitations,
 } from "./page-request.js";
 import { plausibleName } from "./plausible-name.js";
 
-export { plausibleName };
+export { plausibleName, withoutHesitations };
 
 /**
  * RECOVERY-2026-10 (C, INC-1 live 2026-10-08 19:20-19:22): navigation by a
@@ -188,25 +189,6 @@ function fromObject(object: string): NamedRecordRequest | null {
   const proper = /\p{Lu}/u.test(name);
   if (!proper && name.split(" ").length > 2) return null;
   return { name, facet: "PAGE", explicit: proper };
-}
-
-/** Spoken fillers, never a word of a name. */
-const HESITATION =
-  /(^|[\s,;:])(?:u+m+|u+h+m*|e+r+m*|h+m+|m{2,})(?=[\s,.;:!?\u2026]|$)[\s,]*/giu;
-
-/**
- * A spoken transcript's hesitations removed: fillers ("um", "uh", "erm")
- * and the pauses written as "..." mid-sentence. A full stop stays a
- * sentence end; only a pause is joined.
- */
-export function withoutHesitations(text: string): string {
-  return text
-    .replace(HESITATION, "$1")
-    .replace(/\s*(?:\.{2,}|\u2026)\s*(?=\S)/gu, " ")
-    .replace(/\s*(?:\.{2,}|\u2026)\s*$/u, "")
-    .replace(/\s+([,.;:!?])/gu, "$1")
-    .replace(/\s{2,}/gu, " ")
-    .trim();
 }
 
 /** Filler a language request carries ("French please", "the Swahili language"). */

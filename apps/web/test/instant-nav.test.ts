@@ -292,6 +292,15 @@ describe("a document by its name, in the viewer over this page", () => {
     const onOpen = (event: Event) => opened.push((event as CustomEvent).detail);
     window.addEventListener(Q_MATERIAL_OPEN_EVENT, onOpen);
     expect(documentAsked("open the certificate of incorporation")).toBe(true);
+    // Audit item 1: the typed line waits only for the closed-set shortcut;
+    // a question, a longer turn or a negation goes to the reader.
+    for (const said of [
+      "what does the certificate of incorporation say?",
+      "open the certificate of incorporation and tell me who signed it",
+      "don't open the certificate of incorporation",
+    ]) {
+      expect(documentAsked(said)).toBe(false);
+    }
     const timing = await navigationHeard(
       "open the certificate of incorporation",
     );
