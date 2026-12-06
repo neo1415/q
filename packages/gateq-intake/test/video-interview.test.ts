@@ -884,3 +884,49 @@ describe("B12: plan-based video interview availability", () => {
     });
   });
 });
+
+/**
+ * B12 audit (6 Dec): two starts at once never spend more than the plan.
+ * The database serialises billing.consume per account and feature (an
+ * advisory lock) and reserves the session under the application's row
+ * lock; these tests prove the service's order on top of that: the unit is
+ * taken before any room, and a start that gets no room gives it back.
+ */
+describe("B12: simultaneous starts never overspend the plan", () => {
+  it("two applicants racing for the last unit: one room, one unit, one refusal", async () => {
+    const plan = planMeter(1);
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    const results = await Promise.allSettled([
+      w.video.start({ token: TOKEN, correlationId: "c1" }),
+      w.video.start({ token: OTHER_TOKEN, correlationId: "c2" }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const refused = results.find((r) => r.status === "rejected");
+    expect(refused?.status === "rejected" ? refused.reason : null).toEqual(
+      new GateqVideoRefusedError("LIMIT_REACHED"),
+    );
+    expect(w.provider.createRoom).toHaveBeenCalledTimes(1);
+    expect(plan.used()).toBe(1);
+    expect(w.store.rows).toHaveLength(1);
+  });
+
+  it("a double start by one applicant opens one room and keeps one unit", async () => {
+    const plan = planMeter(5);
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    const [a, b] = await Promise.all([
+      w.video.start({ token: TOKEN, correlationId: "c1" }),
+      w.video.start({ token: TOKEN, correlationId: "c2" }),
+    ]);
+    expect(a.id).toBe(b.id);
+    expect(w.provider.createRoom).toHaveBeenCalledTimes(1);
+    // Each start may have taken a unit; the one without a room gave it back.
+    expect(plan.used()).toBe(1);
+    expect(w.store.rows).toHaveLength(1);
+  });
+});
