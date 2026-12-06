@@ -2506,3 +2506,19 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - On Ledgerfold's page, "open the pitch deck" opened the deck with Q's reading of it.
   - "what does the pitch deck say about their loan losses?" answered from the deck without a move. It did not state loss rates; it cited PAR30 3.8% as delinquency, not realised loss.
 - Next: audit items 9, 15 and 16.
+
+## 6 Dec 2026, 05:30 Lagos — integration lead (Claude)
+
+- Released `87c259d30`: gate PASS; all four services SUCCESS 04:19 UTC; rollback `6de5013a9`; no migration.
+  - Audit item 9: name candidates are prewarm only; the reading decides the company.
+  - Audit item 15: arrival and Daily code replies stand only when the reading agrees.
+  - Audit item 16: review-only and offer "yes" come from the reading; the three prefetch gates are documented as latency only.
+  - Gate `b5962676d` failed once on a timing flake in `apps/web/test/calendar-connect-card.test.tsx` (it passes 5/5 alone). The re-read wait is now 5 s; the assertion is unchanged.
+  - The leaked "window is not defined" from needs-you-queue / commitment-sheet setState after teardown is still open.
+- Live (Savanna, typed), all pass:
+  - "how is ledgerfold doing?" (lowercase) opened and answered Ledgerfold.
+  - "Would Monday be a good day to call them?": Monday was not taken as a company, and "them" was Ledgerfold.
+  - "what should I look at first today?" was grounded in her records.
+- C10 keyword-routing audit: all 17 items code-complete and deployed.
+  - Remaining: run the prepared live reader evals (fit-reading, pre-reader-lanes, document-and-others, platform-and-fact, map-and-pipeline, team-invite, fresh-follow-up, progress-ordinal, open-text-docs, names-arrival). Each needs a model key; caps are about $1–1.50 each.
+- Owner decision still open: Portside is both saved and passed.
