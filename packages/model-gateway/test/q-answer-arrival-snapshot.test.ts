@@ -1274,9 +1274,7 @@ describe("audit item 15: code's arrival reply stands only where the reading agre
   /** Warmed before the reading (as production), then answered with it. */
   async function answeredWith(said: string, reading: Partial<QAnswerRequest>) {
     const built = build(() => SNAPSHOT, said);
-    const unread: Partial<QAnswerRequest> = { ...built.request };
-    delete unread.turnKind;
-    built.seam.warm?.(unread as QAnswerRequest);
+    built.seam.warm?.({ ...built.request, turnKind: undefined });
     await built.seam.answer({ ...built.request, ...reading });
     return built;
   }
@@ -1323,7 +1321,7 @@ describe("audit item 15: code's arrival reply stands only where the reading agre
     ] as const) {
       const { alpha, persisted } = await answeredWith(
         "what did they say?",
-        reading as Partial<QAnswerRequest>,
+        reading,
       );
       expect(alpha.calls.length).toBeGreaterThan(0);
       expect(persisted.join("\n")).not.toContain("Tensor Gate wrote at");

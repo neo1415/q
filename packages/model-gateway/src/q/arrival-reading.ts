@@ -32,6 +32,10 @@ import { sameCompanyName } from "./subject-reading.js";
  * one pre-reader lane: an exact Daily form, one sentence of 60 characters
  * or less, right after Q's own Daily line; it reaches here as the question
  * kind DAILY_FOLLOW_UP, and only a Daily reply stands for it.
+ *
+ * Tradeoff: a reply found before the reading skipped the prefetch reads
+ * and memory recall; when the reading vetoes it, the full path answers
+ * without them (the model reads what it needs through its own tools).
  */
 export type ArrivalReading = Pick<
   QAnswerRequest,

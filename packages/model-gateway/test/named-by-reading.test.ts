@@ -81,7 +81,8 @@ const base = {
 function outcome(proposal: QToolProposal): Omit<QToolCallOutcome, "callId"> {
   const args = proposal.arguments as Record<string, unknown>;
   if (proposal.name === "search_companies") {
-    const query = String(args["query"] ?? "").toLowerCase();
+    const raw = args["query"];
+    const query = (typeof raw === "string" ? raw : "").toLowerCase();
     const items = Object.entries(NAMES)
       .filter(([, name]) => name.toLowerCase() === query)
       .map(([companyId, canonicalName]) => ({ companyId, canonicalName }));
