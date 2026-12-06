@@ -1066,7 +1066,6 @@ import {
   namedOnRecord,
   noMatchLast,
   pagesMatchThem,
-  referencesNote,
   screenActMissLine,
   screenActsNote,
   screenSubjectNote,
@@ -1140,6 +1139,8 @@ import {
   withoutRememberTalk,
   withoutTrailingAsks,
 } from "./answer-lines.js";
+
+import { turnSubjectNotes } from "./opened-record.js";
 
 export function createModelGatewayQAnswer(
   dependencies: ModelGatewayQAnswerDependencies,
@@ -9260,9 +9261,8 @@ export function createModelGatewayQAnswer(
       // RECOVERY-2026-10 B6: what their words point at, bound by code to
       // records they already saw ("the second one", "compare those two",
       // "him"). Ids, so a tool can read the record; it grants nothing.
-      if (request.references !== undefined) {
-        messages = [...messages, referencesNote(request.references)];
-      }
+      // C10: the record this turn opens is its subject (opened-record.ts).
+      messages = [...messages, ...turnSubjectNotes(request)];
       // Q intelligence step 2: who and what this conversation has named,
       // in order, with corrections, as Capital Q's own record.
       if (request.conversationState !== undefined) {

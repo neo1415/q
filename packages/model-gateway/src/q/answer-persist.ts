@@ -58,6 +58,7 @@ import {
 } from "./fit-integrity.js";
 import { claimsLeftOutContacts, inContactOf } from "./in-contact.js";
 import { withoutInternalFailureLines } from "./internal-failure-lines.js";
+import { openedRecordMismatch } from "./opened-record.js";
 import {
   othersInterestAsked,
   withOthersInterestWithheld,
@@ -357,6 +358,25 @@ export async function persistAnswerWith(
   await stages.queue;
   // W4: the page pane's move joins the answer before it is stored.
   const blocks = await movedBlocks(request, answerBlocks);
+  // C10 (live 6 Dec, ca3e04e8b): an answer that opens a record speaks of
+  // that record. Text about another company they did not ask about is
+  // replaced by the plain opening line (opened-record.ts).
+  const misfit = openedRecordMismatch({
+    content,
+    blocks,
+    published: dependencies.pageMoves?.movedTo?.(request),
+    request,
+    said: latest.content,
+    earlier,
+  });
+  if (misfit !== null) {
+    logger?.warn(
+      { qRunId: request.runId, others: misfit.others.length },
+      "q answer spoke of another record than the one it opened; replaced by the opening line",
+    );
+    content = (await inTheirLanguage(misfit.line)).slice(0, ANSWER_LIMIT_CHARS);
+    spokenCandidate = null;
+  }
   // Voice directive 15 Nov: the spoken form goes through the same
   // sentence rewrites the answer just did (failure lines, person,
   // others' interest, relationship stages) before it is held to it.

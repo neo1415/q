@@ -788,6 +788,20 @@ export type QAnswerRequest = QOrchestrationSubjectContext & {
    */
   readonly leadBlocks?: readonly QResultBlock[] | undefined;
   /**
+   * C10 (live 6 Dec 2026, production ca3e04e8b): the record this turn
+   * opens on their screen (the move in `leadBlocks`), as code resolved it.
+   * The answer's subject is this record: it is told so, and a stored text
+   * about another company they did not ask about is replaced by the plain
+   * opening line (model-gateway opened-record.ts). Grants nothing.
+   */
+  readonly openedRecord?:
+    | {
+        readonly page: string;
+        readonly id: string;
+        readonly name: string | null;
+      }
+    | undefined;
+  /**
    * RECOVERY-2026-10 B6: what the turn's words point at ("the second one",
    * "compare those two", "him"), bound by code to records the person
    * already saw (their page, Q's lists, the conversation's focus), as one

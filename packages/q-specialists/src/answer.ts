@@ -209,6 +209,7 @@ import {
   ordinalRecallShortcut,
   ordinalShortcutCard,
 } from "./ordinal-shortcut.js";
+import { withMoveWithAnswer } from "./opened-record.js";
 import { randomUUID } from "node:crypto";
 import {
   cardsOnScreen,
@@ -705,10 +706,10 @@ export function createSpecialistQAnswer(
       const moves = movesWithQuestion.get(request.runId);
       movesWithQuestion.delete(request.runId);
       if (moves === undefined) return answerPath.answer(request);
-      const outcome = await answerPath.answer({
-        ...request,
-        leadBlocks: [...(request.leadBlocks ?? []), ...moves.blocks],
-      });
+      // C10: the record the move opens is the answer's subject.
+      const outcome = await answerPath.answer(
+        withMoveWithAnswer(request, moves),
+      );
       // A3: the move was asked for and authorised; the rest of the ask was
       // not answered. Said plainly, with the move, never left as silence
       // or as a bare "Opening …" that implies the rest was done. A run
