@@ -2536,3 +2536,12 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - contradiction screen;
   - model-free financial-document path.
 - Next in the queue, item 3: the A11/A12 journey audit as the fictional investor and founder.
+
+## 6 Dec 2026, 08:55 Lagos — integration lead (Claude)
+
+- Released `d0cf5c5d7` (gate PASS; all four services SUCCESS 07:49 UTC; rollback `024dfd4c9`; no migration): A8 founder contradiction screen (worker `62cf3d78b`).
+- Two gate failures fixed on the way:
+  - Company page went over its bundle budget, so the section is loaded lazily (`275330b3d`).
+  - Missing Arabic for three labels (`d0cf5c5d7`).
+- Live check (Tarmacly fictional founder): deck tab renders; section correctly hidden because no clashing pair exists in production. Not yet live-verified: recording a clashing pair and settling it.
+- A8 left: founder publish route; model-free financial-document path.
