@@ -2473,3 +2473,17 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - The "further along" reading.
   - Ordinal pre-reader shortcuts.
   - Audit items 9, 15 and 16.
+
+## 6 Dec 2026, 01:25 Lagos — integration lead (Claude)
+
+- Released `ca3e04e8b`: gate PASS; all four services SUCCESS 00:11 UTC; rollback `9c747be44`; no migration.
+  - TURN_READER v105 `compare.basis` (PROGRESS | FIT): a progress comparison reads no fit profile.
+  - Ordinal pre-reader closed set (`ordinal-shortcut.ts`). Demonstratives and pronouns now go to the reader.
+- Live (Savanna, typed):
+  - PASS "which of them is further along?" (after "tell me about Watchly and Ledgerfold"). Ledgerfold is ahead on evidence: ~$38k monthly revenue and a $410k loan book vs Watchly $8.5k. Both seed. Q noted the figures are from different dates. No fit ranking.
+  - "open that one" opened Ledgerfold (the record the previous answer favoured). Defect, open: the same answer said "I can't open Watchly's website from here" and described Watchly, so the text disagreed with the record it opened.
+  - Seen: "tell me about Watchly and Ledgerfold" answers with mandate-fit cards. Debatable, since it was not a fit question; left as is.
+- Next:
+  - Open-record text vs the opened record.
+  - Documents by name (`documentAskOf`) before the reader.
+  - Audit items 9, 15 and 16.

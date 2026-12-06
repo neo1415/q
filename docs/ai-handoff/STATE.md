@@ -2,7 +2,7 @@
 
 ## CURRENT — 5 December 2026, 12:40 UTC (integration lead, Claude)
 
-- Production = `9c747be44` (21:44 UTC 5 Dec; gate PASS); rollback point `338648f87`. Hosted migrations 322, none pending.
+- Production = `ca3e04e8b` (00:11 UTC 6 Dec; gate PASS); rollback point `9c747be44`. Hosted migrations 322, none pending.
 - C10 audit item 1 is live-verified, with the saved-list regression fixed: a set the reading names (saved, passed, pipeline, Discover) moves to the set's page, and the answer model's own record moves are refused on such a turn. "Show me my pipeline" offering the page is owner rule N1 (4 Nov), unchanged.
 - Open observation: answering "the companies I passed on", Q said Savanna's "current Discover feed has no companies showing", while Discover listed 20 that morning. To check.
 - Next C10 slices: audit items 5–16 (attached-document intent, platform vs company, one-fact lookups, name candidates, maps, the pipeline early lead, reference binding, follow-up freshness, arrival follow-ups, prefetches).
