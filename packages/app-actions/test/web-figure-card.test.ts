@@ -194,3 +194,27 @@ describe("a figure from a public page, on the figure card", () => {
     ).toBe(false);
   });
 });
+
+describe("a public-page figure card the founder drops or edits (A8 slice 1)", () => {
+  it("dropped: preparing and showing the card writes nothing", async () => {
+    const { ports: p, written } = ports();
+    const input = await webFigureCardInput(p, founder, {
+      companyId: COMPANY,
+      figure,
+      web,
+    });
+    action?.card(input);
+    expect(written).toEqual([]);
+  });
+
+  it("a payload naming another page than the one fetched records nothing", async () => {
+    const { ports: p, written } = ports();
+    const input = await webFigureCardInput(p, founder, {
+      companyId: COMPANY,
+      figure,
+      web: { ...web, url: "https://elsewhere.example.org/made-up" },
+    });
+    await expect(action?.run(p, context(), input)).rejects.toThrow();
+    expect(written).toEqual([]);
+  });
+});
