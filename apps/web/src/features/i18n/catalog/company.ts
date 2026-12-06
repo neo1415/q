@@ -416,4 +416,8 @@ export const COMPANY_AR: Readonly<Record<string, string>> = {
     "المعرّف من 3 إلى 30 حرفاً لاتينياً صغيراً أو رقماً أو شرطة مفردة، ولا يبدأ بشرطة ولا ينتهي بها.",
   "That change couldn't be made.": "تعذّر إجراء هذا التغيير.",
   "Enter a handle first.": "أدخل معرّفاً أولاً.",
+  // A8: the founder's figures that disagree.
+  "Figures that disagree": "أرقام متعارضة",
+  "Keep this value": "اعتمد هذه القيمة",
+  "Let both stand": "أبقِ القيمتين",
 };
