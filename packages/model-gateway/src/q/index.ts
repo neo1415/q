@@ -620,6 +620,8 @@ import {
   comparisonRedone,
   keepsPreparedCompare,
   progressComparisonAsked,
+  codeFitCardsAsked,
+  withCompareBasisRead,
 } from "./compare-table.js";
 import {
   answerChart,
@@ -5238,7 +5240,8 @@ export function createModelGatewayQAnswer(
         warming.delete(oldest);
       }
     },
-    answer: async (request: QAnswerRequest): Promise<QAnswerOutcome> => {
+    answer: async (asked: QAnswerRequest): Promise<QAnswerOutcome> => {
+      const request = withCompareBasisRead(asked); // fit-asked.ts
       last = undefined;
       /**
        * Where a turn's seconds go.
@@ -12510,14 +12513,12 @@ export function createModelGatewayQAnswer(
               )
             : block,
         );
-        // Zino live 2026-10-07: a list with scores came back with no cards.
-        // When the model wrote none and this run's tools computed two or
-        // more fits, code lays them out from those fits (deterministic,
-        // the platform's own scores and reasons).
+        // Zino 2026-10-07: 2+ fits, no model cards: code lays them out, for
+        // its sweep or a fit the reading asked (fit-asked.ts), never else.
         const fitsRead = runFits.take(request.runId);
         const fitCards =
           (modelBlocks ?? []).some((block) => block.kind === "ANSWER_CARDS") ||
-          progressComparisonAsked(request)
+          !codeFitCardsAsked(request, sweep !== null)
             ? null
             : fitAnswerCardsBlock(fitsRead, content, {
                 // Fits code read for a plain list question, or with a

@@ -18,6 +18,7 @@ import {
 } from "./card-subjects.js";
 import { restatesVerdict } from "./compare-answer.js";
 import {
+  OVERVIEW_INSTRUCTION,
   PROGRESS_ALWAYS_SHOWN,
   PROGRESS_INSTRUCTION,
   PROGRESS_ROWS,
@@ -306,7 +307,7 @@ export function comparisonTableBlock(input: {
    */
   readonly shown?: readonly string[] | undefined;
   /** v105: what the reading weighs them on (compare-basis.ts). */
-  readonly basis?: "FIT" | "PROGRESS" | null | undefined;
+  readonly basis?: "FIT" | "PROGRESS" | "OVERVIEW" | null | undefined;
 }): QResultBlock | null {
   if (!(input.compareAsked ?? asksToCompare(input.question))) return null;
   const fitById = new Map(input.fits.map((fit) => [fit.companyId, fit]));
@@ -589,7 +590,7 @@ export function comparisonFactStatement(
   /** This run's computed fits, for the one verdict (see verdictLine). */
   fits: readonly RunFit[] = [],
   /** v105: a PROGRESS comparison is spoken without fit (compare-basis.ts). */
-  basis: "FIT" | "PROGRESS" | null | undefined = null,
+  basis: "FIT" | "PROGRESS" | "OVERVIEW" | null | undefined = null,
 ): string | null {
   if (block.kind !== "TABLE") return null;
   const names = block.columns.map((column) => column.label);
@@ -604,7 +605,7 @@ export function comparisonFactStatement(
   );
   const records = `COMPARED SIDE BY SIDE (Capital Q shows this table on their screen): ${names.join(" vs ")}. These are Capital Q's own records of ${names.join(" and ")}: a public web page about another company or thing of the same name is not them, so never describe them from one.`;
   if (progressComparison({ basis })) {
-    return `${records} ${PROGRESS_INSTRUCTION}\n${lines.join("\n")}`.slice(
+    return `${records} ${basis === "OVERVIEW" ? OVERVIEW_INSTRUCTION : PROGRESS_INSTRUCTION}\n${lines.join("\n")}`.slice(
       0,
       7_900,
     );
@@ -854,3 +855,5 @@ export {
   keepsPreparedCompare,
   progressComparisonAsked,
 } from "./compare-basis.js";
+// Live 2026-12-06: computed-fit cards only when the reading asked for fit.
+export { codeFitCardsAsked, withCompareBasisRead } from "./fit-asked.js";

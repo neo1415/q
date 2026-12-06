@@ -16,14 +16,23 @@
  */
 
 type Compared =
-  { readonly basis?: "FIT" | "PROGRESS" | null | undefined } | null | undefined;
+  | {
+      readonly basis?: "FIT" | "PROGRESS" | "OVERVIEW" | null | undefined;
+    }
+  | null
+  | undefined;
 
-/** The reading asked how far along the companies are, not how they fit. */
+/**
+ * The comparison leaves their mandate out: PROGRESS (the reading asked how
+ * far along the companies are), or OVERVIEW (code's, fit-asked.ts: a
+ * comparison heard with no basis on a turn that asks about each company,
+ * never to weigh them). Neither reads, shows or ranks on fit.
+ */
 export function progressComparison(compare: Compared): boolean {
-  return compare?.basis === "PROGRESS";
+  return compare?.basis === "PROGRESS" || compare?.basis === "OVERVIEW";
 }
 
-/** A turn whose reading compares progress: never a fit set to sweep. */
+/** A turn whose comparison leaves fit out: never a fit set to sweep. */
 export function progressComparisonAsked(request: {
   readonly compare?: Compared;
 }): boolean {
@@ -107,3 +116,7 @@ export const PROGRESS_ALWAYS_SHOWN: ReadonlySet<string> = new Set([
 /** How the answer is spoken from a PROGRESS table (the writer's fact). */
 export const PROGRESS_INSTRUCTION =
   "They asked how far along each company is as a business, not how it fits their mandate. Answer from the Stage, Traction, Team and What they do rows only, each fact with its own label as given (company-stated or from their deck: never verified, never called verified). A cell that says not known is not on record for that company: say so, never fill, estimate or infer it, and never read it as being behind. Say which is further along only where those rows show it, and on what; when they do not settle it, say what each shows and what is missing. Never mention mandate fit, a fit score or a ranking, and never call either company better.";
+
+/** How the answer is spoken from an OVERVIEW table (fit-asked.ts). */
+export const OVERVIEW_INSTRUCTION =
+  "They asked about each of these companies, not to weigh them against each other or against their mandate. Give a short overview of each in turn -- what it does, where it is based, its stage, its traction and its team -- from these rows only, each fact with its own label as given (company-stated or from their deck: never verified, never called verified). A cell that says not known is not on record for that company: say so, never fill, estimate or infer it. Never mention mandate fit, a fit score or a ranking, and never call either company better.";

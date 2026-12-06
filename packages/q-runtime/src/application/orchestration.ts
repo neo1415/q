@@ -656,8 +656,11 @@ export type QAnswerRequest = QOrchestrationSubjectContext & {
          * PROGRESS: how far along each is as a business -- code reads no
          * fit and shows no fit verdict, row or cards. FIT: their mandate.
          * Absent or null: no basis named (fit verdict, as before v105).
+         * OVERVIEW is never the reader's: code sets it for a comparison
+         * heard with no basis on a turn that asks about each company and
+         * weighs nothing (model-gateway fit-asked.ts); it reads no fit.
          */
-        readonly basis?: "FIT" | "PROGRESS" | null | undefined;
+        readonly basis?: "FIT" | "PROGRESS" | "OVERVIEW" | null | undefined;
       }
     | undefined;
   /**
