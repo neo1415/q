@@ -2552,3 +2552,10 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
 - Smoke: Tarmacly founder deck tab loads. The new path is not live-verified; that needs a spreadsheet upload as a fictional founder.
 - Founder publish route: nothing exists; proposed design awaits the owner (it widens visibility of founder data, needs an ADR and a migration).
 - A8 is now blocked on owner decisions only. Next queue item: A11/A12 journey audit.
+
+## 6 Dec 2026, 14:00 Lagos — integration lead (Claude)
+
+- Released `8738c7f97` (gate PASS; all four services SUCCESS 12:48 UTC; rollback `6286f5308`; no migration): A11 D4 and Work draft Drop as a Q control (worker `b4adce660`).
+- Two gate failures were mine and are fixed: `work-inbox.tsx` grew past its baseline, so helpers moved to `work-inbox-parts.ts` (`94b492571`); the capability-parity matrix was then stale (`8738c7f97`).
+- Live at phone size: D4 PASS, with Accept and Decline clear of the opened briefing.
+- Next queue item: B4/B5/B12 (GateQ application → interview → inbox).
