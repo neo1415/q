@@ -15,6 +15,7 @@ import {
   interviewOptionsOf,
   type GateqInterviewOptionsPort,
   type GateqVideoPlanPort,
+  type InterviewApplicationRef,
 } from "../interview/interview-modes.js";
 
 /**
@@ -121,6 +122,8 @@ export type GateqVideoSessionRow = {
   readonly roomReadyAt: string | null;
   /** Q is in the room and the cap is running; null before. */
   readonly liveAt: string | null;
+  /** The provider was asked for a room (it may bill from here); null before. */
+  readonly providerRequestAt: string | null;
 };
 
 /** Why video is not offered right now; typing is always offered. */
@@ -190,10 +193,24 @@ export type GateqVideoSessionStore = {
   readonly markInRoom: (id: string) => Promise<GateqVideoSessionRow | null>;
   /**
    * Stamp the moment the provider is asked for a room, once, while the
-   * session is starting: settlement bills from here, never from our own
-   * earlier setup (live 2026-10-16: 93 s settled for 84 s in the room).
+   * session is starting and before its end: settlement bills from here,
+   * never from our own earlier setup (live 2026-10-16: 93 s settled for
+   * 84 s in the room). True only when this call stamped it; false means
+   * the sweep closed (or is entitled to close) the session, so the
+   * provider must not be asked (decision 116).
    */
-  readonly markProviderRequest: (id: string) => Promise<void>;
+  readonly markProviderRequest: (id: string) => Promise<boolean>;
+  /**
+   * Decision 116: close a stale starting session whose provider was never
+   * asked (no stamp, no room, past its end), in one conditional update, so
+   * a late start can no longer stamp it. Returns the closed row and its
+   * application (for handing the plan unit back), or null when the
+   * session was stamped or ended meanwhile.
+   */
+  readonly closeUnrequested: (id: string) => Promise<{
+    readonly row: GateqVideoSessionRow;
+    readonly application: InterviewApplicationRef;
+  } | null>;
   readonly byEventsTokenHash: (
     hash: string,
   ) => Promise<GateqVideoSessionRow | null>;
@@ -281,6 +298,9 @@ export type GateqVideoSessionView = {
 const sha256 = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 
+/** The plan unit's idempotency key: one unit per session it pays for. */
+const planKeyOf = (sessionId: string) => `gateq-video-session:${sessionId}`;
+
 export function createGateqVideoInterview(deps: {
   readonly config: GateqVideoConfig;
   readonly store: GateqVideoSessionStore;
@@ -302,6 +322,18 @@ export function createGateqVideoInterview(deps: {
    * given back when the provider fails before a room exists.
    */
   readonly videoPlan?: GateqVideoPlanPort | undefined;
+  /**
+   * Decision 116: what the sweep did with a stale session's plan unit
+   * (returned; kept because the provider may have billed; or a return
+   * that failed). For the operator's log only.
+   */
+  readonly onSweptUnit?:
+    | ((event: {
+        readonly kind: "RETURNED" | "KEPT" | "RETURN_FAILED";
+        readonly sessionId: string;
+        readonly tenantId: string;
+      }) => void)
+    | undefined;
   /** The fund's public display name, for Q's tile (never authority). */
   readonly fundFor?:
     ((gatewayId: string) => Promise<string | null>) | undefined;
@@ -484,7 +516,7 @@ export function createGateqVideoInterview(deps: {
       // to start, keyed by the session it pays for (a retried consume is
       // the same unit). A reconnect to an open room takes nothing.
       const plan = deps.videoPlan;
-      const planKey = `gateq-video-session:${sessionId}`;
+      const planKey = planKeyOf(sessionId);
       if (plan !== undefined) {
         const open = await deps.store.openForApplication(guest.application.id);
         if (open !== null) return view(open);
@@ -549,7 +581,11 @@ export function createGateqVideoInterview(deps: {
             ? null
             : await deps.fundFor(guest.application.gatewayId).catch(() => null);
         // From here the provider may bill: settlement counts from now.
-        await deps.store.markProviderRequest(row.id);
+        // Decision 116: only while still starting and unswept (one short
+        // conditional update, committed before the provider call). A sweep
+        // that closed it has returned the unit; no room may follow.
+        if (!(await deps.store.markProviderRequest(row.id)))
+          throw new Error("video session closed before the provider was asked");
         const room = await deps.provider.createRoom({
           sessionId: row.id,
           fund,
@@ -680,19 +716,77 @@ export function createGateqVideoInterview(deps: {
       return { kind: "ACCEPTED", liveAt: after.liveAt };
     },
 
-    /** Ends sessions past their end; safe to run on every replica. */
-    sweep: async (limit = 20): Promise<{ ended: number; failed: number }> => {
+    /**
+     * Ends sessions past their end; safe to run on every replica.
+     *
+     * Decision 116: a start that took a plan unit and then died before
+     * asking the provider leaves a starting session with no stamp. The
+     * sweep closes it (conditionally, so an in-flight start that stamps
+     * first wins and is left alone this pass) and hands the unit back,
+     * keyed by the session, so a repeat sweep or the start's own hand-back
+     * returns it once. A session whose provider WAS asked keeps its unit,
+     * room or not: the provider may have billed.
+     */
+    sweep: async (
+      limit = 20,
+    ): Promise<{ ended: number; failed: number; returned: number }> => {
       let ended = 0;
       let failed = 0;
+      let returned = 0;
+      const report = (
+        kind: "RETURNED" | "KEPT" | "RETURN_FAILED",
+        row: GateqVideoSessionRow,
+      ) => {
+        try {
+          deps.onSweptUnit?.({
+            kind,
+            sessionId: row.id,
+            tenantId: row.tenantId,
+          });
+        } catch {
+          // A log hook never stops the sweep.
+        }
+      };
       for (const row of await deps.store.expired(limit)) {
         try {
+          if (
+            row.status === "STARTING" &&
+            row.providerRequestAt === null &&
+            row.providerConversationId === null
+          ) {
+            const closed = await deps.store.closeUnrequested(row.id);
+            // Stamped meanwhile: a start is asking the provider now. Leave
+            // it; a later pass ends it with its unit kept.
+            if (closed === null) continue;
+            ended++;
+            if (deps.videoPlan === undefined) continue;
+            try {
+              await deps.videoPlan.release({
+                application: closed.application,
+                idempotencyKey: planKeyOf(row.id),
+                reason: "video session swept before the provider was asked",
+              });
+              returned++;
+              report("RETURNED", row);
+            } catch {
+              failed++;
+              report("RETURN_FAILED", row);
+            }
+            continue;
+          }
           await endRow(row, row.status === "STARTING" ? "SWEPT" : "TIME_LIMIT");
           ended++;
+          if (
+            deps.videoPlan !== undefined &&
+            row.status === "STARTING" &&
+            row.providerConversationId === null
+          )
+            report("KEPT", row);
         } catch {
           failed++;
         }
       }
-      return { ended, failed };
+      return { ended, failed, returned };
     },
   };
 }

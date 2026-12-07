@@ -99,6 +99,56 @@ describe("the video session store", () => {
     expect(insert).toContain("now() + make_interval(secs => ?)");
   });
 
+  it("decision 116: stamps the provider request only while starting and before the end", async () => {
+    const stamped = recording(() => [{ id: input.id }]);
+    expect(await stamped.store.markProviderRequest(input.id)).toBe(true);
+    expect(stamped.calls[0]).toContain(
+      "status = 'STARTING' and provider_request_at is null and ends_at > now()",
+    );
+    const closed = recording(() => []);
+    expect(await closed.store.markProviderRequest(input.id)).toBe(false);
+  });
+
+  it("decision 116: the sweep closes only an unstamped, roomless, stale session, with its own application", async () => {
+    const empty = recording(() => []);
+    expect(await empty.store.closeUnrequested(input.id)).toBeNull();
+    const q = empty.calls[0] ?? "";
+    expect(q).toContain("status = 'STARTING' and provider_request_at is null");
+    expect(q).toContain(
+      "provider_conversation_id is null and ends_at <= now()",
+    );
+    expect(q).toContain(
+      "a.id = closed.application_id and a.tenant_id = closed.tenant_id",
+    );
+    const one = recording(() => [
+      {
+        id: input.id,
+        tenant_id: TENANT,
+        application_id: APP,
+        status: "ENDED",
+        ended_reason: "SWEPT",
+        provider_conversation_id: null,
+        join_url_sealed: null,
+        guest_credential_sealed: "sealed",
+        max_seconds: 180,
+        created_at: "2026-10-15T09:00:00Z",
+        ends_at: "2026-10-15T09:03:00Z",
+        provider_request_at: null,
+        gateway_id: "00000000-0000-4000-8000-0000000000d1",
+        gateway_version_id: "00000000-0000-4000-8000-0000000000d2",
+      },
+    ]);
+    expect(await one.store.closeUnrequested(input.id)).toMatchObject({
+      row: { status: "ENDED", endedReason: "SWEPT", providerRequestAt: null },
+      application: {
+        id: APP,
+        tenantId: TENANT,
+        gatewayId: "00000000-0000-4000-8000-0000000000d1",
+        gatewayVersionId: "00000000-0000-4000-8000-0000000000d2",
+      },
+    });
+  });
+
   it("finds a bridge session only by a well-formed hash", async () => {
     const { store, calls } = recording(() => []);
     expect(await store.byBridgeTokenHash("not-a-hash")).toBeNull();

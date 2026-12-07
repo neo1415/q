@@ -142,6 +142,13 @@ function composeGateqVideo(deps: GateqInterviewsDependencies, ports: Ports) {
     // B12: the version's permitted modes and the organisation's plan.
     interviewOptions: ports.options,
     videoPlan: ports.videoPlan,
+    // Decision 116: a unit kept by the sweep (the provider was asked) or
+    // a failed return is for the operator to reconcile.
+    onSweptUnit: (event) => {
+      if (event.kind === "RETURNED")
+        logger.info(event, "gateq video: swept session's plan unit returned");
+      else logger.warn(event, "gateq video: swept session's plan unit kept");
+    },
     // Q's tile names the fund it interviews for (its public display name).
     fundFor: async (gatewayId) => {
       const gateway = await deps.gateways.findById(gatewayId as GatewayId);

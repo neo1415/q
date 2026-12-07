@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { DatabaseExecutor, TransactionManager } from "@capital-q/database";
 
+import { ApplicationSchema } from "../contracts/index.js";
+
 import type {
   GateqVideoSessionRow,
   GateqVideoSessionStore,
@@ -29,6 +31,19 @@ const Row = z.object({
   // Optional: a row read before 20261227150000 had neither column.
   room_ready_at: z.coerce.date().nullable().optional(),
   live_at: z.coerce.date().nullable().optional(),
+  // Optional: a row read before 20261227221500 had no stamp.
+  provider_request_at: z.coerce.date().nullable().optional(),
+});
+
+const ApplicationRef = ApplicationSchema.pick({
+  id: true,
+  tenantId: true,
+  gatewayId: true,
+  gatewayVersionId: true,
+});
+const ApplicationRefColumns = z.object({
+  gateway_id: z.string().uuid(),
+  gateway_version_id: z.string().uuid(),
 });
 
 const toRow = (raw: unknown): GateqVideoSessionRow => {
@@ -47,6 +62,7 @@ const toRow = (raw: unknown): GateqVideoSessionRow => {
     endsAt: r.ends_at.toISOString(),
     roomReadyAt: r.room_ready_at?.toISOString() ?? null,
     liveAt: r.live_at?.toISOString() ?? null,
+    providerRequestAt: r.provider_request_at?.toISOString() ?? null,
   };
 };
 
@@ -157,10 +173,43 @@ export function createPostgresGateqVideoSessions(deps: {
       return rows[0] === undefined ? null : toRow(rows[0]);
     },
     markProviderRequest: async (id) => {
-      await sql`
+      // One autocommitted statement, before any provider call: a session
+      // the sweep closed, or past its end (the sweep's to close), is not
+      // stamped, and the caller must not ask the provider (decision 116).
+      const rows = await sql`
         update gateq.application_video_sessions
            set provider_request_at = now()
-         where id = ${id} and status = 'STARTING' and provider_request_at is null`;
+         where id = ${id} and status = 'STARTING' and provider_request_at is null
+           and ends_at > now()
+         returning id`;
+      return rows.length === 1;
+    },
+    closeUnrequested: async (id) => {
+      // The same conditions markProviderRequest refuses on, in one
+      // statement: whichever commits first wins; never both.
+      const rows = await sql`
+        with closed as (
+          update gateq.application_video_sessions
+             set status = 'ENDED', ended_reason = 'SWEPT', ended_at = now()
+           where id = ${id} and status = 'STARTING' and provider_request_at is null
+             and provider_conversation_id is null and ends_at <= now()
+           returning *)
+        select closed.*, a.gateway_id, a.gateway_version_id
+          from closed
+          join gateq.applications a
+            on a.id = closed.application_id and a.tenant_id = closed.tenant_id`;
+      if (rows[0] === undefined) return null;
+      const row = toRow(rows[0]);
+      const ref = ApplicationRefColumns.parse(rows[0]);
+      return {
+        row,
+        application: ApplicationRef.parse({
+          id: row.applicationId,
+          tenantId: row.tenantId,
+          gatewayId: ref.gateway_id,
+          gatewayVersionId: ref.gateway_version_id,
+        }),
+      };
     },
     markInRoom: async (id) => {
       // Q is in the room: the cap runs from now, never later than the
