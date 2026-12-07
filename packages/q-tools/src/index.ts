@@ -711,9 +711,12 @@ export { Q_TOOL_GATES } from "./default-tools.js";
 export {
   CAPABILITY_PLAN_FEATURES,
   CAPABILITY_PROJECTION_VERSION,
+  cachedCapabilityPlan,
   capabilityProjectionRecord,
   projectCapabilities,
   readCapabilityPlan,
+  type CachedCapabilityPlanReader,
+  type CapabilityPlanCacheOptions,
   type QCapabilityPlanEntry,
   type QCapabilityPlanRead,
   type QCapabilityPlanStanding,
