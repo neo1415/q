@@ -50,7 +50,9 @@ describe("published figures are never scored (ADR 0083)", () => {
     const claimsQuery = queries.find(
       (text) =>
         text.includes("from evidence.claims") &&
-        text.includes("visibility_scope in ('network_visible', 'public_external')"),
+        text.includes(
+          "visibility_scope in ('network_visible', 'public_external')",
+        ),
     );
     expect(claimsQuery).toBeDefined();
     expect(claimsQuery).toMatch(/and not company_published/);

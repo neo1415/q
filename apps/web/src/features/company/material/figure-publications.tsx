@@ -309,7 +309,11 @@ export function FigurePublishing({
  * Capital Q) and never part of any score. Nothing renders when there are
  * none or they cannot be read.
  */
-export function PublishedFigures({ companyId }: { readonly companyId: string }) {
+export function PublishedFigures({
+  companyId,
+}: {
+  readonly companyId: string;
+}) {
   const t = useT();
   const sectionRef = useRef<HTMLElement | null>(null);
   const [figures, setFigures] = useState<readonly PublishedFigureDto[]>([]);

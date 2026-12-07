@@ -338,7 +338,10 @@ describe("recording a kept figure through the document-figure path", () => {
     expect(
       calls.filter((c) => c.method === "link").map((c) => c.input),
     ).toContainEqual(
-      expect.objectContaining({ claimId: deck.id, relationship: "CONTRADICTS" }),
+      expect.objectContaining({
+        claimId: deck.id,
+        relationship: "CONTRADICTS",
+      }),
     );
   });
 

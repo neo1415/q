@@ -88,9 +88,7 @@ export type PublishFigureRequest = z.infer<typeof PublishFigureRequestSchema>;
 export const WithdrawFigureRequestSchema = z
   .object({ claimId: UuidSchema })
   .strict();
-export type WithdrawFigureRequest = z.infer<
-  typeof WithdrawFigureRequestSchema
->;
+export type WithdrawFigureRequest = z.infer<typeof WithdrawFigureRequestSchema>;
 
 export const FigurePublicationResponseSchema = z
   .object({

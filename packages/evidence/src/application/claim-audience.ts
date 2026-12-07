@@ -94,7 +94,8 @@ export function publishableFigure(claim: Claim): boolean {
     claim.subjectType === "COMPANY" &&
     claim.lifecycleStatus === "CURRENT" &&
     claim.truthClass === "USER_CLAIM" &&
-    (claim.companyPublished === true || PRIVATE_SCOPES.has(claim.visibilityScope))
+    (claim.companyPublished === true ||
+      PRIVATE_SCOPES.has(claim.visibilityScope))
   );
 }
 

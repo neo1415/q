@@ -209,7 +209,10 @@ const problem = (out: FigurePublicationOutcome) =>
 async function namedFigure(
   ports: AppActionPorts,
   context: AppActionContext,
-  tool: { readonly metric: PublishToolInput["metric"]; readonly period: string | null },
+  tool: {
+    readonly metric: PublishToolInput["metric"];
+    readonly period: string | null;
+  },
   published: boolean,
 ) {
   const companyId = await ownCompany(ports, context.actor);
@@ -307,7 +310,8 @@ export const PUBLISH_COMPANY_FIGURE = defineAppAction<
           : input.audience.scope === "network_visible"
             ? "Done. Investors who can see your company now see that figure, labelled as stated by your company."
             : `Done. ${input.recipientName ?? "They"} can now see that figure, labelled as stated by your company.`,
-  succeeded: (out) => out.outcome === "PUBLISHED" || out.outcome === "ALREADY_PUBLISHED",
+  succeeded: (out) =>
+    out.outcome === "PUBLISHED" || out.outcome === "ALREADY_PUBLISHED",
   http: {
     method: "POST",
     path: COMPANY_FIGURE_PUBLISH_PATH,
@@ -327,12 +331,10 @@ export const PUBLISH_COMPANY_FIGURE = defineAppAction<
     scopes: ["COMPANY_PROFILE"],
     purposes: ["OWN_COMPANY_QUESTION"],
     eval: {
-      say: [
-        "Show our October MRR to investors.",
-        "Share our ARR with {name}.",
-      ],
+      say: ["Show our October MRR to investors.", "Share our ARR with {name}."],
       names: "RELATIONSHIP",
-      orSays: "couldn't find that figure|settle which is right|cash, burn|isn't on your company",
+      orSays:
+        "couldn't find that figure|settle which is right|cash, burn|isn't on your company",
     },
     toCanonical: async (tool, context, ports) => {
       const named = await namedFigure(ports, context, tool, false);

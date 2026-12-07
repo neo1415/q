@@ -100,14 +100,12 @@ const audienceOf = (claim: Claim): PublishAudience | null =>
         }
       : { scope: "network_visible" };
 
-const sameAudience = (
-  a: PublishAudience | null,
-  b: PublishAudience,
-): boolean =>
+const sameAudience = (a: PublishAudience | null, b: PublishAudience): boolean =>
   a !== null &&
   a.scope === b.scope &&
   (a.scope !== "relationship_shared" ||
-    (b.scope === "relationship_shared" && a.relationshipId === b.relationshipId));
+    (b.scope === "relationship_shared" &&
+      a.relationshipId === b.relationshipId));
 
 /** Does `claim` reach `audience`? A network figure reaches every relationship too. */
 function reaches(claim: Claim, audience: PublishAudience): boolean {
@@ -138,14 +136,19 @@ export function figurePublicationRefusal(
   const asOf = claimDate(claim);
   const open = claims.some((other) => {
     if (other.id === claim.id) return false;
-    if (other.lifecycleStatus !== "CURRENT" && other.lifecycleStatus !== "CONTRADICTORY") {
+    if (
+      other.lifecycleStatus !== "CURRENT" &&
+      other.lifecycleStatus !== "CONTRADICTORY"
+    ) {
       return false;
     }
     if (figureSeriesKey(other.claimKey) !== series) return false;
     if (claimDate(other) !== asOf) return false;
     const otherValue = figureValueOf(other);
     return (
-      otherValue !== null && value !== null && valueKey(otherValue) !== valueKey(value)
+      otherValue !== null &&
+      value !== null &&
+      valueKey(otherValue) !== valueKey(value)
     );
   });
   if (open) return CONFLICT;
@@ -167,12 +170,10 @@ export function figurePublicationRefusal(
                 )
                 .map((other) => other.sharedRelationshipId as string),
             ),
-          ].map(
-            (relationshipId): PublishAudience => ({
-              scope: "relationship_shared",
-              relationshipId,
-            }),
-          ),
+          ].map((relationshipId): PublishAudience => ({
+            scope: "relationship_shared",
+            relationshipId,
+          })),
         ]
       : [audience];
   for (const target of audiences) {
@@ -183,7 +184,9 @@ export function figurePublicationRefusal(
       if (otherKind !== undefined && otherKind !== kind) shown.add(otherKind);
     }
     if (shown.size > 0) {
-      const already = [...shown].map((one) => LIQUIDITY_WORDS[one]).join(" and ");
+      const already = [...shown]
+        .map((one) => LIQUIDITY_WORDS[one])
+        .join(" and ");
       return `Capital Q doesn't show cash in the bank, burn and runway together: any two of them reveal the third. Investors there can already see your ${already}, so your ${LIQUIDITY_WORDS[kind]} stays private.`;
     }
   }
@@ -203,12 +206,18 @@ export async function listOwnFigures(
   const out: OwnFigure[] = [];
   for (const claim of claims) {
     if (!COMPANY_FIGURE_CLAIM_KEY.test(claim.claimKey)) continue;
-    if (claim.lifecycleStatus !== "CURRENT" && claim.lifecycleStatus !== "CONTRADICTORY") {
+    if (
+      claim.lifecycleStatus !== "CURRENT" &&
+      claim.lifecycleStatus !== "CONTRADICTORY"
+    ) {
       continue;
     }
     // Figures already shown to the network some other way (a seeded
     // listing) are not the founder's to publish or withdraw here.
-    if (claim.companyPublished !== true && NETWORK_SCOPES.has(claim.visibilityScope)) {
+    if (
+      claim.companyPublished !== true &&
+      NETWORK_SCOPES.has(claim.visibilityScope)
+    ) {
       continue;
     }
     if (claim.truthClass !== "USER_CLAIM") continue;
@@ -331,7 +340,10 @@ export async function publishFigure(
   if (sameAudience(audienceOf(claim), audience) && bound(claim, binding)) {
     return { outcome: "ALREADY_PUBLISHED", ...none };
   }
-  if (claim.currentRevisionId !== binding.revisionId || !bound(claim, binding)) {
+  if (
+    claim.currentRevisionId !== binding.revisionId ||
+    !bound(claim, binding)
+  ) {
     return { outcome: "CHANGED", ...none };
   }
   const claims = await evidence.listClaims({

@@ -96,7 +96,7 @@ function service(seed: readonly Claim[]) {
           throw new ClaimNotFoundError();
         }
         return { claim: found, revisions: [], evidence: [] };
-      }) as ReturnType<FigurePublicationEvidence["getClaim"]>,
+      }),
     reviseClaimAudience: (command: {
       readonly actor: ActorContext;
       readonly input: ReviseClaimAudienceInput;
@@ -250,7 +250,7 @@ describe("publishing a company figure (ADR 0083)", () => {
     expect(writes).toEqual([]);
   });
 
-  it("refuses showing two of cash, burn and runway to one audience, in plain words", async () => {
+  it("refuses showing two of cash, burn and runway to one audience, in plain words", () => {
     const cash = claim("900000", {
       claimKey: "financial.cash_balance",
       companyPublished: true,

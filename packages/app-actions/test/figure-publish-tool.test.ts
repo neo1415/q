@@ -166,9 +166,9 @@ describe("Q prepares showing a figure to investors", () => {
       asOf: "2026-10-31",
       audience: { scope: "network_visible" as const },
     };
-    expect(await publish?.refuse?.(input, ports([cash, burn]), context)).toMatch(
-      /any two of them reveal the third/,
-    );
+    expect(
+      await publish?.refuse?.(input, ports([cash, burn]), context),
+    ).toMatch(/any two of them reveal the third/);
   });
 
   it("refuses another company, and a relationship that is not theirs, on authorize", async () => {
@@ -215,7 +215,10 @@ describe("Q prepares showing a figure to investors", () => {
         (a) => a.name,
       ),
     ).toEqual(
-      expect.arrayContaining(["company.figure.publish", "company.figure.withdraw"]),
+      expect.arrayContaining([
+        "company.figure.publish",
+        "company.figure.withdraw",
+      ]),
     );
   });
 
