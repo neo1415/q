@@ -13,6 +13,7 @@ import type { QToolExecutionContext, QToolFocus } from "@capital-q/q-runtime";
 import {
   createDefaultQTools,
   createQToolRegistry,
+  Q_TURN_TOOLS_MAX,
   toolAreaOf,
   type QToolPorts,
   type QToolRecord,
@@ -300,10 +301,23 @@ describe("tool budget: what a turn is shown, before and after", () => {
     (turn) => {
       const { focus, was, now } = measure(turn);
       const shown = new Set(names(now));
-      // Never a tool the old offer did not have (the plan decides).
-      for (const tool of shown) expect(names(was)).toContain(tool);
       const context = contextOf(turn.purpose, focus);
       const loadable = new Set(names(registry.available(context)));
+      // Never a tool the old offer did not have (the plan decides). The old
+      // offer is itself cut at the model's tool bound (A8, 7 Dec: a
+      // founder's own-company list reached it, and review_meeting_proposals
+      // fell off the old offer while a question still shows it), so a tool
+      // past that bound counts when the plan offers it and it is loadable.
+      const wasNames = new Set(names(was));
+      for (const tool of shown) {
+        if (wasNames.has(tool)) continue;
+        expect(was.length, tool).toBe(Q_TURN_TOOLS_MAX);
+        expect(
+          registry.offeredByProviderName(context, tool),
+          tool,
+        ).toBeDefined();
+        expect(loadable, tool).toContain(tool);
+      }
       for (const tool of names(was).filter((name) => !shown.has(name))) {
         expect(
           registry.offeredByProviderName(context, tool),
