@@ -536,3 +536,15 @@ Core Seven remains the governing assessment framework. The new directive authori
         - C2 questions (hide gated tools from the model; cache; persist the projection).
         - The decline-path live test.
         - Whether to run a paid video interview test.
+
+117.  **Owner, 2026-12-07 (07:28 and 09:39 UTC): the rest of the 6 Dec questions, and help when stuck.**
+      - **Research figure cards:** turn them on. `CQ_RESEARCH_FIGURE_CARDS=on` was set on q-api at 07:30 UTC (q-api redeployed on `f671d7cd5`).
+      - **Q's plan check (C2):** "do what makes the most sense". The lead decided:
+        - the plan-gated tools stay visible to the model, so its plain "your plan doesn't include that" refusal stays reachable;
+        - a 60-second per-account cache for the two plan reads (`cachedCapabilityPlan`, `2bd1dd13b`); the tool gates still read the plan fresh;
+        - the projection stays logged, not persisted (no migration).
+      - **Decline test:** approved ("test the declining interest stuff"). It was run on a fully fictional pair (Cape Meridian Growth → Milla Africa), not on The Vaultlyne, whose only member is a real account. PASS (HANDOFF-LOG, 7 Dec 07:45 UTC).
+      - **Interviews:** instead of a paid video run from the cloud, the owner asked for a prompt to test the voice and video interviews from a local session on their own machine. The prompt is in `HANDOFF-2026-12-07.md` §4.3. No paid video run was made.
+      - **Database changes:** the owner asked why none were being made. They were only waiting for their code; the order stays gate → migration → deploy.
+      - **When stuck (09:39 UTC):** the next account may use short bursts of the stronger "Fable" model to get past a blocker. Refer to it by that product name only; model identifier strings stay out of the repository.
+      - This settles decision 116's "Still open" list, except whether to run a paid video interview test (the owner chose the local test).
