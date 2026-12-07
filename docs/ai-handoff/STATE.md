@@ -1,6 +1,13 @@
 # Capital Q — Current shared engineering state
 
-## CURRENT — 5 December 2026, 12:40 UTC (integration lead, Claude)
+## CURRENT — 7 December 2026, ~10:00 UTC (integration lead, Claude; handover to the next account)
+
+- Production = `62adac64e` (gate PASS 09:53:07Z; promoted ~09:55 UTC 7 Dec); rollback point `f671d7cd5`. Migration `20261231600700` (A8 figure publication) applied before the deploy; hosted migrations 323, none pending.
+- In it: the A8 founder publish route (decision 116, ADR 0083), the C2 60 s plan cache, and the B12 credit return (`d1a05b179`). **Live verification of the publish route is pending** (the lead is doing it; see `HANDOFF-LOG.md`).
+- q-api has `CQ_RESEARCH_FIGURE_CARDS=on` since 07:30 UTC (decision 117).
+- **Full handover: [`HANDOFF-2026-12-07.md`](HANDOFF-2026-12-07.md).**
+
+## PREVIOUS — 6 December 2026, 21:10 UTC (integration lead, Claude)
 
 - Production = `f671d7cd5` (21:10 UTC 6 Dec; gate PASS); rollback point `527168fde`. Hosted migrations 322, none pending.
 - C10 audit item 1 is live-verified, with the saved-list regression fixed: a set the reading names (saved, passed, pipeline, Discover) moves to the set's page, and the answer model's own record moves are refused on such a turn. "Show me my pipeline" offering the page is owner rule N1 (4 Nov), unchanged.

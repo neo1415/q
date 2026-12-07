@@ -8,8 +8,8 @@ The owner's directive is in [`directives/2026-11-13-consolidated-execution-gateq
 - It fires into this session (`session_01Wncmn73d4XJWmh1N9ECao7`).
 - It inspects running gates and deploys before starting anything, and resumes the queue below.
 
-**Production:** `3743dc48b` (receipt 21:10:23Z, 12 Nov).
-**Integration branch:** `418e2d203`, gating.
+**Production:** `62adac64e` (gate PASS 09:53:07Z; promoted ~09:55 UTC, 7 Dec 2026); rollback point `f671d7cd5`. Migration `20261231600700` applied (hosted 323). Live verification of the A8 publish route is pending.
+**Integration branch:** `62adac64e` (same as production). Rows and queue below are partly stale: see `HANDOFF-2026-12-07.md` §3.2 and §5.
 
 ## Part A — demo completion
 
