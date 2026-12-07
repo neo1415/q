@@ -2619,3 +2619,18 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - the projection stays logged, not persisted.
 - **In flight:** the A8 publish-route worker (it carries a migration); the C2 cache worker.
 - **Next:** merge both, then gate, migrate, deploy and live-verify.
+
+## 2026-12-07 ~10:40 UTC: release 62adac64e live; investor-view fix pending; handover to the next account
+
+- **Production `62adac64e`** on all four services (SUCCESS at 09:54:38Z). It holds:
+  - the C2 60-second plan cache;
+  - the A8 founder publish route (ADR 0083), with migration `20261231600700` applied before the deploy (hosted count 323);
+  - the B12 credit-return fix `d1a05b179`;
+  - the tool-budget test baseline fix.
+  - Gate PASS at 09:53:07Z. Rollback point `f671d7cd5`.
+- **Live check:**
+  - Founder publish works: Tarmacly's `1,450 trips` is shared with Savanna only (claim `c4ef36a1`).
+  - The investor view did not show it, because the section was mounted in an unused component.
+  - The fix is `c7ea64904`, committed but not gated or deployed.
+  - The figure is left published for the re-check.
+- **Handover:** `HANDOFF-2026-12-07.md`. One agent wrote it, a second audited it, and the first counter-audited it. Its top "FINAL STATUS" box gives the exact next steps.
