@@ -23,8 +23,10 @@ import {
   requireActorContextHook,
   type ActorContextDependencies,
 } from "../security/actor-context.js";
+import type { PublishedFiguresReader } from "../published-figures.js";
 
 import { registerFigureContradictionRoutes } from "./figure-contradictions.js";
+import { registerFigurePublicationRoutes } from "./figure-publications.js";
 
 /**
  * `/v1/documents` — the secure upload boundary (doc 22 §64, doc 15 §25).
@@ -58,6 +60,8 @@ export type DocumentRoutesDependencies = ActorContextDependencies & {
         readonly scanned: boolean;
       }>)
     | undefined;
+  /** ADR 0083: an investor's read of a company's published figures. */
+  readonly publishedFigures?: PublishedFiguresReader | undefined;
 };
 
 /** P3: an opaque keyset cursor, (updatedAt, id); never an offset. */
@@ -115,6 +119,8 @@ export function registerDocumentRoutes(
   const service = dependencies.evidence;
   // A8: the founder's figures that disagree, read through the same service.
   registerFigureContradictionRoutes(app, dependencies);
+  // ADR 0083: the founder's figures to publish, and an investor's read.
+  registerFigurePublicationRoutes(app, dependencies);
   const sessionById = `${DOCUMENT_UPLOAD_SESSIONS_PATH}/:uploadSessionId`;
 
   // Starting, completing and cancelling an upload are generated from the

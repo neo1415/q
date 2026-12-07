@@ -3529,6 +3529,7 @@ const appActionPorts: OwnReadPorts = {
   // A founder withdraws a claim, or settles figures that disagree (A8), on approval.
   claimWithdrawals: researchComposition.evidence,
   figureContradictions: researchComposition.evidence,
+  figurePublications: researchComposition.evidence,
   // F4: the GateQ inbox (triage, drafts, star, label, assign, pass, reply).
   gateqInbox,
   // B6/B7: their gateway's look, embed sites, paused or open.

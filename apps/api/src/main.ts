@@ -17,6 +17,7 @@ import {
 } from "@capital-q/q-knowledge";
 
 import { createOnboardingCoverageReader } from "./onboarding-coverage.js";
+import { createPublishedFiguresReader } from "./published-figures.js";
 import { boardPipelineTasks } from "./pipeline-import.js";
 import {
   createCompanyClaims,
@@ -348,6 +349,7 @@ import {
   DocumentNotFoundError,
   DocumentIdSchema,
   createPostgresClaimQueryPort,
+  createPostgresPublishedFigureQueryPort,
   createPostgresDataRoom,
   createPostgresDocumentReadingNotes,
 } from "@capital-q/evidence";
@@ -3680,6 +3682,26 @@ const { app, logger } = createApp(config, security, {
   onboardingNudges: createOnboardingNudges({ sql: database.sql }),
   onboardingCoverage: createOnboardingCoverageReader({ sql: database.sql }),
   evidence,
+  // ADR 0083: an investor's read of a company's published figures.
+  publishedFigures: createPublishedFiguresReader({
+    canView: async (actor, companyId) =>
+      (
+        await disclosure.canDisclose({
+          principal: actorPrincipal(actor),
+          resource: { type: "company", id: CompanyIdSchema.parse(companyId) },
+          requestedAccess: "view",
+        })
+      ).outcome === "ALLOW",
+    investorOrganisationOf: ownInvestorOrganisationIdOf,
+    relationshipIdOf: async (companyId, investorOrganisationId) =>
+      (
+        await relationships.findByParties(
+          CompanyIdSchema.parse(companyId),
+          InvestorOrganisationIdSchema.parse(investorOrganisationId),
+        )
+      )?.id ?? null,
+    figures: createPostgresPublishedFigureQueryPort({ sql: database.sql }),
+  }),
   // P3: the owner's own file from the documents page. The route has
   // already authorised the owner; Evidence checks the object (active, the
   // version belongs, scan state under ADR 0042) and signs a 60 s read.

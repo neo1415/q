@@ -503,6 +503,7 @@ export type ApiModules = {
   readonly evidence?: DocumentRoutesDependencies["evidence"] | undefined;
   /** P3: the owner's own file, a short-lived link (needs storage). */
   readonly documentFileLink?: DocumentRoutesDependencies["fileLink"];
+  readonly publishedFigures?: DocumentRoutesDependencies["publishedFigures"];
   readonly media?: MediaRoutesDependencies["media"] | undefined;
   /** CQ-VERIFY-001: a founder asks and reads; nothing here decides. */
   readonly verification?:
@@ -952,6 +953,7 @@ export function createApp(
             // authorises (their organisation's subject, evidence.record).
             claimWithdrawals: modules.evidence,
             figureContradictions: modules.evidence,
+            figurePublications: modules.evidence,
           }),
       ...(modules.qWork === undefined ? {} : { qWork: modules.qWork }),
       ...(modules.workforceJobs === undefined
@@ -1362,6 +1364,7 @@ export function createApp(
       ...(modules.documentFileLink === undefined
         ? {}
         : { fileLink: modules.documentFileLink }),
+      publishedFigures: modules.publishedFigures,
     });
   }
 

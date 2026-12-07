@@ -21,7 +21,8 @@ import type {
  *                 (listed companies only; never the capital objective)
  *   founders      core.founder_background_entries with
  *                 visibility_scope = 'network_visible'
- *   claims        evidence.claims scoped network_visible / public_external
+ *   claims        evidence.claims scoped network_visible / public_external,
+ *                 never one the company published (ADR 0083: never scored)
  * The deck (offered to all investors, confirmed sections only) arrives
  * through an injected port from the composition root.
  *
@@ -196,6 +197,9 @@ export function createPostgresInvestabilityStore(options: {
              and subject_type = 'COMPANY'
              and subject_id = ${companyId}::uuid
              and visibility_scope in ('network_visible', 'public_external')
+             -- ADR 0083: a figure the company published is company-stated,
+             -- shown to investors but never scored.
+             and not company_published
              and lifecycle_status <> 'SUPERSEDED'
            order by claim_key, id
            limit 200`,
