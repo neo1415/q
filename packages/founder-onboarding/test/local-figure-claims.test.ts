@@ -160,8 +160,8 @@ describe("the figure a founder kept, as a dated company claim", () => {
   it("dates a month's figure its last day, on the measure's own series", () => {
     expect(documentFigureClaimInput(provenance(), "51500", TODAY)).toEqual({
       figure: {
+        // Owner decision 116: one series with the deck's "Revenue".
         metric: "REVENUE",
-        claimKey: "financial.monthly_revenue",
         value: { kind: "MONEY", amount: "51500", currency: "USD" },
         asOf: "2026-09-30",
         said: "51.5",
@@ -302,7 +302,7 @@ describe("recording a kept figure through the document-figure path", () => {
       metadata: { via: "local_figures", documentVersionId: VERSION },
     });
     expect(calls.find((c) => c.method === "claim")?.input).toMatchObject({
-      claimKey: "financial.monthly_revenue",
+      claimKey: "financial.revenue",
       truthClass: "USER_CLAIM",
       evidenceStatus: "DOCUMENT_SUPPORTED",
       lifecycleStatus: "CURRENT",
@@ -328,6 +328,22 @@ describe("recording a kept figure through the document-figure path", () => {
     });
   });
 
+  it("links the deck's Revenue for the same month as CONTRADICTS (one series, decision 116)", async () => {
+    const deck = {
+      ...existing("50000", "2026-09-30"),
+      claimKey: "financial.revenue",
+    } as Claim;
+    const { evidence, calls } = fake([deck]);
+    await keep(evidence);
+    expect(
+      calls.filter((c) => c.method === "link").map((c) => c.input),
+    ).toContainEqual(
+      expect.objectContaining({ claimId: deck.id, relationship: "CONTRADICTS" }),
+    );
+  });
+
+  // `existing` rows carry the legacy `financial.monthly_revenue` key: they
+  // are still read as the same series, never rewritten.
   it("keeps a different figure for the same month beside it, linked CONTRADICTS; another month is history", async () => {
     const clash = existing("50000", "2026-09-30");
     const history = existing("48000", "2026-08-31");
@@ -394,5 +410,69 @@ describe("recording a kept figure through the document-figure path", () => {
       supportingClaimIds: ["88888888-8888-4888-8888-888888888888"],
       truthClassProposal: "USER_CLAIM",
     });
+  });
+});
+
+describe("a figure the founder changed before keeping it (decision 116)", () => {
+  const edited = documentFigureClaimInput(provenance(), "52000", TODAY, {
+    edited: true,
+  });
+  const keepEdited = (evidence: DocumentFigureClaimEvidence) =>
+    recordKeptDocumentFigure(evidence, {
+      actor,
+      companyId: COMPANY,
+      input: edited ?? (undefined as never),
+      correlationId: "cor_test_local_claims",
+    });
+
+  it("is their own SELF_REPORTED claim; the cell is context only, never evidence", async () => {
+    expect(edited).toMatchObject({
+      edited: true,
+      figure: { said: "Entered by the founder: 52000" },
+    });
+    const { evidence, calls } = fake();
+    await expect(keepEdited(evidence)).resolves.toBe(
+      "88888888-8888-4888-8888-888888888888",
+    );
+    expect(calls.find((c) => c.method === "source")?.input).toMatchObject({
+      sourceType: "USER_STATEMENT",
+      reliabilityClass: "USER_STATEMENT",
+      visibilityScope: "founder_private",
+      metadata: { edited: true, replacedSheet: "P&L", replacedCell: "D4" },
+    });
+    expect(calls.find((c) => c.method === "claim")?.input).toMatchObject({
+      claimKey: "financial.revenue",
+      truthClass: "USER_CLAIM",
+      evidenceStatus: "SELF_REPORTED",
+      visibilityScope: "founder_private",
+      structuredValue: { kind: "MONEY", amount: "52000", currency: "USD" },
+    });
+    const item = calls.find((c) => c.method === "item")?.input;
+    expect(item).toMatchObject({
+      evidenceStatus: "SELF_REPORTED",
+      locator: { kind: "statement" },
+    });
+    expect(JSON.stringify(item?.["locator"])).not.toMatch(/D4|cell|sheet/);
+  });
+
+  it("links a different value already recorded for that month as CONTRADICTS", async () => {
+    const clash = existing("51500", "2026-09-30");
+    const { evidence, calls } = fake([clash]);
+    await keepEdited(evidence);
+    expect(
+      calls.filter((c) => c.method === "link").map((c) => c.input),
+    ).toContainEqual(
+      expect.objectContaining({
+        claimId: clash.id,
+        relationship: "CONTRADICTS",
+      }),
+    );
+  });
+
+  it("records the same value once", async () => {
+    const same = existing("52000", "2026-09-30");
+    const { evidence, calls } = fake([same]);
+    await expect(keepEdited(evidence)).resolves.toBe(same.id);
+    expect(calls.some((c) => c.method === "claim")).toBe(false);
   });
 });

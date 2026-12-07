@@ -298,6 +298,8 @@ describe("investor-facing reads after a withdrawal", () => {
       evidence_status: c.evidenceStatus,
       lifecycle_status: c.lifecycleStatus,
       visibility_scope: "network_visible",
+      company_published: false,
+      shared_relationship_id: null,
       sensitivity_class: c.sensitivityClass,
       current_revision_id: c.currentRevisionId,
       current_revision_number: c.currentRevisionNumber,

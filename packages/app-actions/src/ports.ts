@@ -26,6 +26,7 @@ import type { InteractionSignalService } from "@capital-q/discovery";
 import type {
   ClaimWithdrawalEvidence,
   FigureContradictionEvidence,
+  FigurePublicationEvidence,
   DocumentFigureEvidence,
   EvidenceService,
   StatedFigureEvidence,
@@ -227,6 +228,8 @@ export type AppActionPorts = {
     (ClaimWithdrawalEvidence & Pick<EvidenceService, "listClaims">) | undefined;
   /** A8: their company's figures that disagree, settled by them (revisions only). */
   readonly figureContradictions?: FigureContradictionEvidence | undefined;
+  /** A8 / ADR 0083: their company's figures shown to investors, or withdrawn (revisions only). */
+  readonly figurePublications?: FigurePublicationEvidence | undefined;
   /** Q.03/Q.04: their own company's readiness, plan and follow-ups (founder-private). */
   readonly readiness?: ReadinessService | undefined;
   /** G1/G2: the person's company or firm as a team (invitations, roles). */

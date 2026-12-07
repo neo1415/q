@@ -298,6 +298,8 @@ export const APP_ACTION_CONSEQUENCES = [
   "TERMS",
   "MONEY",
   "COMMITMENT",
+  // ADR 0083: showing the company's own figures to investors.
+  "DISCLOSURE",
 ] as const;
 export type AppActionConsequence = (typeof APP_ACTION_CONSEQUENCES)[number];
 

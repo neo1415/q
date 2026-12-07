@@ -438,6 +438,17 @@ describe("the action registry", () => {
         "propose_settle_company_figures",
         "CONSEQUENTIAL",
       ],
+      // A8 / ADR 0083: a founder shows a figure to investors, or withdraws it.
+      [
+        "company.figure.publish",
+        "propose_publish_company_figure",
+        "CONSEQUENTIAL",
+      ],
+      [
+        "company.figure.withdraw",
+        "propose_withdraw_company_figure_publication",
+        "CONSEQUENTIAL",
+      ],
       // Decision 107: a download of their own data (deletion is page-only).
       ["person.data.export.request", "request_my_data_download", "INSTANT"],
     ]);
@@ -656,6 +667,7 @@ describe("delegation: what Q may do on its own", () => {
     "capital.commitment.step",
     "capital.commitment.confirm_received",
     "disclosure.raise.share",
+    "company.figure.publish",
     "relationship.outcome.change",
     "relationship.outcome.pass",
     "relationship.deal.change",
