@@ -47,6 +47,16 @@ const FigureConflicts = dynamic(
   () => import("./figure-conflicts").then((m) => m.FigureConflicts),
   { ssr: false },
 );
+// ADR 0083: sharing figures (founder) and the figures shared (investor),
+// loaded with the deck tab too.
+const FigurePublishing = dynamic(
+  () => import("./figure-publications").then((m) => m.FigurePublishing),
+  { ssr: false },
+);
+const PublishedFigures = dynamic(
+  () => import("./figure-publications").then((m) => m.PublishedFigures),
+  { ssr: false },
+);
 
 /**
  * The Pitch deck tab (overnight plan A4-A6; design-a "deck-*" and "coach-*").
@@ -289,6 +299,7 @@ export function DeckForReaders({
         owner={owner}
         autoOpen={autoOpen}
       />
+      {owner ? null : <PublishedFigures companyId={companyId} />}
       {extraction === null ? (
         <p className="cq-body-sm rounded-lg bg-(--cq-surface-subtle) p-4 text-(--cq-text-secondary)">
           {owner
@@ -560,6 +571,7 @@ export function DeckCoach({
             documents wait here too, beside the deck they are set against. */}
         <DocumentFiguresReview />
         <FigureConflicts companyId={companyId} />
+        <FigurePublishing companyId={companyId} />
         {message === null ? null : (
           <p role="status" className="cq-body-sm text-(--cq-text-secondary)">
             {message}

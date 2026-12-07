@@ -515,7 +515,10 @@ select is(
                             'is_relationship_side_member',
                             -- Recovery K: any active membership, for knowledge.company_profiles RLS
                             -- (network_visible is for participants; search_path '', boolean only).
-                            'is_network_participant')),
+                            'is_network_participant',
+                            -- ADR 0083: cq_app reads of evidence.claims (the owner's own company, and an
+                            -- investor's published figures); search_path '', boolean only, membership-based.
+                            'cq_active_member', 'cq_owns_company', 'cq_reads_published_figure')),
   '',
   'the set of SECURITY DEFINER helpers is exactly the reviewed set (new ones are listed on failure)');
 

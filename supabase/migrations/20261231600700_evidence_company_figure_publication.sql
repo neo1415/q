@@ -151,6 +151,25 @@ create trigger claims_publication_through_revision
 -- own claims (private.cq_claim_*).
 -- ---------------------------------------------------------------------------
 
+-- The transaction's person is an active member of the transaction's
+-- organisation in its tenant: a revoked or departed membership reads
+-- nothing, whatever claims the transaction carries.
+create function private.cq_active_member()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from identity.organisation_memberships m
+     where m.user_id = private.cq_claim_user_id()
+       and m.organisation_id = private.cq_claim_organisation_id()
+       and m.tenant_id = private.cq_claim_tenant_id()
+       and m.membership_status = 'active'
+       and m.left_at is null)
+$$;
+
 -- The actor's organisation owns this company.
 create function private.cq_owns_company(p_company_id uuid)
 returns boolean
@@ -164,6 +183,7 @@ as $$
      where c.id = p_company_id
        and c.tenant_id = private.cq_claim_tenant_id()
        and c.organisation_id = private.cq_claim_organisation_id())
+    and private.cq_active_member()
 $$;
 
 -- An investor may read this published figure: network_visible for a
@@ -196,11 +216,13 @@ as $$
          and r.company_id = p_company_id
          and io.organisation_id = private.cq_claim_organisation_id())
     else false
-  end
+  end and private.cq_active_member()
 $$;
 
+revoke all on function private.cq_active_member() from public;
 revoke all on function private.cq_owns_company(uuid) from public;
 revoke all on function private.cq_reads_published_figure(uuid, text, uuid) from public;
+grant execute on function private.cq_active_member() to cq_app;
 grant execute on function private.cq_owns_company(uuid) to cq_app;
 grant execute on function private.cq_reads_published_figure(uuid, text, uuid) to cq_app;
 

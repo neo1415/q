@@ -420,4 +420,25 @@ export const COMPANY_AR: Readonly<Record<string, string>> = {
   "Figures that disagree": "أرقام متعارضة",
   "Keep this value": "اعتمد هذه القيمة",
   "Let both stand": "أبقِ القيمتين",
+  // A8 / ADR 0083: figures shared with investors.
+  "Share figures with investors": "مشاركة الأرقام مع المستثمرين",
+  "Your figures are private until you share one. Investors see a shared figure labelled as stated by your company; it is never used to score or rank you. You can withdraw it at any time.":
+    "أرقامك خاصة حتى تشارك أحدها. يرى المستثمرون الرقم المشارك موسوماً بأنه مُعلَن من شركتك، ولا يُستخدم أبداً لتقييمك أو ترتيبك. يمكنك سحبه في أي وقت.",
+  "Share with investors": "شارك مع المستثمرين",
+  "Stop sharing": "أوقف المشاركة",
+  "Who sees it": "من يراه",
+  "Investors on Capital Q who can see your company":
+    "المستثمرون على Capital Q الذين يمكنهم رؤية شركتك",
+  "Private to your company": "خاص بشركتك",
+  "Shown to investors on Capital Q": "معروض للمستثمرين على Capital Q",
+  "Shown to one investor": "معروض لمستثمر واحد",
+  "Done. That figure is private to your company again.":
+    "تم. أصبح هذا الرقم خاصاً بشركتك مرة أخرى.",
+  "Done. Investors see that figure labelled as stated by your company.":
+    "تم. يرى المستثمرون هذا الرقم موسوماً بأنه مُعلَن من شركتك.",
+  "Figures the company shared": "أرقام شاركتها الشركة",
+  "Company-stated: the company's own figures, not verified by Capital Q and never part of any score.":
+    "مُعلَن من الشركة: أرقام الشركة نفسها، لم تتحقق منها Capital Q ولا تدخل في أي تقييم.",
+  "Company-stated": "مُعلَن من الشركة",
+  "Shared with you only": "مشارك معك فقط",
 };
