@@ -330,10 +330,21 @@ export function createReviseClaim(dependencies: EvidenceServiceDependencies) {
           throw new EvidenceSourceNotFoundError();
         }
       }
+      // ADR 0083: a published figure whose content changes is withdrawn in
+      // the same revision (a changed value needs its own approval).
+      const contentChanged =
+        next.statement !== claim.statement ||
+        JSON.stringify(next.structuredValue) !==
+          JSON.stringify(claim.structuredValue) ||
+        next.truthClass !== claim.truthClass ||
+        next.evidenceStatus !== claim.evidenceStatus ||
+        next.validFrom !== claim.validFrom ||
+        next.validTo !== claim.validTo;
       const revised = await repositories.claims.revise(tx, {
         tenantId: actor.tenantId,
         claimId: claim.id,
         expectedRevisionNumber: claim.currentRevisionNumber,
+        withdrawPublication: claim.companyPublished === true && contentChanged,
         ...next,
         changeReason: input.changeReason,
         changedByType: actor.actorType === "HUMAN" ? "USER" : "SYSTEM",
@@ -494,7 +505,7 @@ export type GetClaimQuery = {
   readonly claimId: ClaimId;
 };
 
-async function visibleClaim(
+export async function visibleClaim(
   dependencies: EvidenceServiceDependencies,
   actor: ActorContext,
   claimId: ClaimId,

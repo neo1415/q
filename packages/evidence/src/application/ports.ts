@@ -340,10 +340,29 @@ export type ClaimRevisionInput = ClaimContent & {
   readonly tenantId: TenantId;
   readonly claimId: ClaimId;
   readonly expectedRevisionNumber: number;
+  /** ADR 0083: the content of a published figure changed, so it is withdrawn too. */
+  readonly withdrawPublication?: boolean | undefined;
   readonly changeReason: string | null;
   readonly changedByType: ClaimAsserterType;
   readonly changedById: string;
   readonly sourceId: EvidenceSourceId | null;
+};
+
+/**
+ * ADR 0083: a revision that changes only who may read the claim (a
+ * company's publication of its figure, or its withdrawal). The content
+ * is carried over from the current revision unchanged.
+ */
+export type ClaimAudienceRevisionInput = {
+  readonly tenantId: TenantId;
+  readonly claimId: ClaimId;
+  readonly expectedRevisionNumber: number;
+  readonly visibilityScope: DisclosureScope;
+  readonly sharedRelationshipId: string | null;
+  readonly companyPublished: boolean;
+  readonly changeReason: string;
+  readonly changedByType: ClaimAsserterType;
+  readonly changedById: string;
 };
 
 export type ClaimRepository = {
@@ -353,6 +372,11 @@ export type ClaimRepository = {
   readonly revise: (
     tx: TransactionContext,
     input: ClaimRevisionInput,
+  ) => Promise<Claim | null>;
+  /** ADR 0083: appends a revision changing only the audience; null when stale. */
+  readonly reviseAudience: (
+    tx: TransactionContext,
+    input: ClaimAudienceRevisionInput,
   ) => Promise<Claim | null>;
   readonly findById: (
     executor: DatabaseExecutor,

@@ -1,3 +1,4 @@
+import { createReviseClaimAudience } from "./claim-audience.js";
 import { createPostgresEvidenceRepositories } from "../infrastructure/postgres-repositories.js";
 import {
   createCreateClaim,
@@ -97,6 +98,8 @@ export type EvidenceService = {
   >;
   readonly createClaim: ReturnType<typeof createCreateClaim>;
   readonly reviseClaim: ReturnType<typeof createReviseClaim>;
+  /** ADR 0083: a company publishes or withdraws one of its figures. */
+  readonly reviseClaimAudience: ReturnType<typeof createReviseClaimAudience>;
   readonly linkClaimEvidence: ReturnType<typeof createLinkClaimEvidence>;
   readonly getClaim: ReturnType<typeof createGetClaim>;
   readonly listClaims: ReturnType<typeof createListClaims>;
@@ -164,6 +167,7 @@ export function createEvidenceService(
     completeDocumentProcessing: createCompleteDocumentProcessing(dependencies),
     createClaim: createCreateClaim(dependencies),
     reviseClaim: createReviseClaim(dependencies),
+    reviseClaimAudience: createReviseClaimAudience(dependencies),
     linkClaimEvidence: createLinkClaimEvidence(dependencies),
     getClaim: createGetClaim(dependencies),
     listClaims: createListClaims(dependencies),

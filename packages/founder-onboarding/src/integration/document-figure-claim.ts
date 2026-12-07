@@ -3,8 +3,12 @@ import {
   DocumentIdSchema,
   EvidenceSourceIdSchema,
   recordDocumentFigure,
+  statedFigureClashes,
+  statedFigureKey,
   StatedFigureSchema,
   statedFigurePeriod,
+  statedFigureStructuredValue,
+  statedFigureWords,
   type EvidenceService,
   type StatedFigure,
   type StatedFigureMetric,
@@ -26,9 +30,10 @@ import type { LocalFigureProvenance } from "../local-figures/provenance.js";
  *   CURRENT beside it, linked CONTRADICTS; the same value is recorded once.
  *
  * The founder's Keep is the approval: nothing here runs before it. A
- * changed figure is their statement, not the document's, so it is not
- * recorded as document-supported (it stays their knowledge, as before).
- * Only a month's figure is bridged: a quarter or a year is not the monthly
+ * figure they changed before keeping it is their statement, not the
+ * document's (owner decision 116): a USER_CLAIM / SELF_REPORTED company
+ * claim, its evidence their own entry, never the cell; the cell it
+ * replaced is named on the source as context only. Only a month's figure is bridged: a quarter or a year is not the monthly
  * series the other paths keep, and would read as a false contradiction.
  * A projection never reaches here (the reader offers actuals only) and a
  * date still ahead is refused again. No model is involved at any step.
@@ -43,9 +48,12 @@ const FIGURE_OF: Readonly<
     >
   >
 > = {
-  // The measure's own series (the onboarding knowledge key, the chart's
-  // monthly-revenue key), not "revenue" or "MRR": the label is not kept.
-  monthly_revenue: { metric: "REVENUE", claimKey: "financial.monthly_revenue" },
+  // Owner decision 116: a month's revenue in a spreadsheet and a deck's
+  // "Revenue" are one measure, on one series (`financial.revenue`), so a
+  // different value for the same month links as a contradiction. Rows
+  // recorded earlier under `financial.monthly_revenue` are read as the
+  // same series (figureSeriesKey), never rewritten.
+  monthly_revenue: { metric: "REVENUE" },
   net_burn: { metric: "BURN" },
   cash_balance: { metric: "CASH" },
   runway_months: { metric: "RUNWAY" },
@@ -64,6 +72,12 @@ export type DocumentFigureClaimAt = {
 export type DocumentFigureClaimInput = {
   readonly figure: StatedFigure;
   readonly at: DocumentFigureClaimAt;
+  /**
+   * Owner decision 116: the founder changed the figure before keeping it.
+   * The claim is then their own statement (SELF_REPORTED); `at` is the
+   * cell it replaced, kept on the source as context, never as evidence.
+   */
+  readonly edited?: true | undefined;
 };
 
 /**
@@ -75,7 +89,9 @@ export function documentFigureClaimInput(
   figure: LocalFigureProvenance,
   amount: string,
   today: string,
+  options: { readonly edited?: boolean | undefined } = {},
 ): DocumentFigureClaimInput | null {
+  const edited = options.edited === true;
   const mapped = FIGURE_OF[figure.measure];
   if (mapped === undefined || figure.period.granularity !== "MONTH") {
     return null;
@@ -101,11 +117,13 @@ export function documentFigureClaimInput(
     metric: mapped.metric,
     value,
     asOf,
-    said: figure.cellAt.text,
+    // Their own entry when they changed it; the cell's own text otherwise.
+    said: edited ? `Entered by the founder: ${amount}` : figure.cellAt.text,
     ...(mapped.claimKey === undefined ? {} : { claimKey: mapped.claimKey }),
   });
   if (!parsed.success) return null;
   return {
+    ...(edited ? { edited: true as const } : {}),
     figure: parsed.data,
     at: {
       documentId: figure.documentId,
@@ -152,6 +170,12 @@ export async function recordKeptDocumentFigure(
     .getDocument({ actor, documentId: documentId.data })
     .catch(() => null);
   if (document?.companyId !== companyId) return null;
+  if (input.edited === true) {
+    return recordEditedDocumentFigure(evidence, {
+      ...command,
+      documentTitle: document.title.slice(0, 200),
+    });
+  }
   const source = await evidence.registerEvidenceSource({
     actor,
     correlationId,
@@ -189,4 +213,106 @@ export async function recordKeptDocumentFigure(
     correlationId,
   });
   return outcome.claimId;
+}
+
+/**
+ * Owner decision 116: a figure the founder changed before keeping it is
+ * their own statement about the company (USER_CLAIM / SELF_REPORTED,
+ * founder_private), its evidence their entry (a statement, no locator).
+ * The document and the cell it replaced are named on the source's
+ * metadata as context only: the edited value was never in that cell.
+ * A different value already recorded for the same figure and date stays
+ * CURRENT beside it, linked CONTRADICTS; the same value is recorded once.
+ */
+async function recordEditedDocumentFigure(
+  evidence: DocumentFigureClaimEvidence,
+  command: {
+    readonly actor: ActorContext;
+    readonly companyId: string;
+    readonly input: DocumentFigureClaimInput;
+    readonly correlationId: CorrelationId;
+    readonly documentTitle: string;
+  },
+): Promise<string | null> {
+  const { actor, companyId, correlationId, input } = command;
+  const figure = StatedFigureSchema.parse(input.figure);
+  const { same, clashes } = await statedFigureClashes(
+    evidence,
+    actor,
+    companyId,
+    figure,
+  );
+  if (same !== null) return same.id;
+  const metric = statedFigureKey(figure);
+  const subject = { subjectType: "COMPANY" as const, subjectId: companyId };
+  const source = await evidence.registerEvidenceSource({
+    actor,
+    correlationId,
+    input: {
+      sourceType: "USER_STATEMENT",
+      subject,
+      title: "Figure the founder changed from their financial document",
+      externalReference: `${LOCAL_FIGURE_DOCUMENT_REFERENCE_PREFIX}${input.at.documentVersionId}:edited`,
+      reliabilityClass: "USER_STATEMENT",
+      visibilityScope: "founder_private",
+      sensitivityClass: "CONFIDENTIAL",
+      metadata: {
+        via: "local_figures",
+        edited: true,
+        // Context only: where the figure they replaced was read.
+        documentId: input.at.documentId,
+        documentVersionId: input.at.documentVersionId,
+        documentTitle: command.documentTitle,
+        ...(input.at.sheet === null ? {} : { replacedSheet: input.at.sheet }),
+        ...(input.at.cell === null ? {} : { replacedCell: input.at.cell }),
+        ...(input.at.page === null ? {} : { replacedPage: input.at.page }),
+      },
+    },
+  });
+  const sourceId = EvidenceSourceIdSchema.parse(source.id);
+  const structuredValue = statedFigureStructuredValue(figure);
+  const validFrom =
+    figure.asOf === null ? null : `${figure.asOf}T00:00:00.000Z`;
+  const claim = await evidence.createClaim({
+    actor,
+    correlationId,
+    input: {
+      subject,
+      claimType: metric.claimType,
+      claimKey: metric.claimKey,
+      statement: `The company's ${statedFigureWords(figure)}, as the founder stated it, changing the figure read from their document "${command.documentTitle}" (self-reported).`,
+      structuredValue,
+      truthClass: "USER_CLAIM",
+      evidenceStatus: "SELF_REPORTED",
+      lifecycleStatus: "CURRENT",
+      validFrom,
+      sourceId,
+      visibilityScope: "founder_private",
+    },
+  });
+  const item = await evidence.createEvidenceItem({
+    actor,
+    correlationId,
+    input: {
+      sourceId,
+      evidenceType: `${metric.claimType}.stated`,
+      summary: figure.said,
+      structuredValue,
+      locator: { kind: "statement" },
+      validFrom,
+      evidenceStatus: "SELF_REPORTED",
+      reliabilityClass: "USER_STATEMENT",
+    },
+  });
+  for (const [claimId, relationship] of [
+    [claim.id, "SUPPORTS"],
+    ...clashes.map((clash) => [clash.id, "CONTRADICTS"] as const),
+  ] as const) {
+    await evidence.linkClaimEvidence({
+      actor,
+      correlationId,
+      input: { claimId, evidenceItemId: item.id, relationship },
+    });
+  }
+  return claim.id;
 }

@@ -159,6 +159,9 @@ export {
 export {
   claimDate,
   companyFigureKeys,
+  FIGURE_SERIES_ALIASES,
+  figureSeriesKey,
+  figureSeriesKeys,
   correctStatedFigure,
   recordStatedFigure,
   saidByThem,
@@ -213,6 +216,34 @@ export {
   type ClaimWithdrawalEvidence,
   type ClaimWithdrawalOutcome,
 } from "./interpretation/claim-withdrawal.js";
+export {
+  ClaimAudienceSchema,
+  COMPANY_FIGURE_CLAIM_KEY,
+  publishableFigure,
+  ReviseClaimAudienceInputSchema,
+  type ClaimAudience,
+  type ReviseClaimAudienceCommand,
+  type ReviseClaimAudienceInput,
+} from "./application/claim-audience.js";
+export {
+  figurePublicationRefusal,
+  listOwnFigures,
+  ownFigureOf,
+  OWN_FIGURES_MAX,
+  publishFigure,
+  withdrawFigurePublication,
+  type FigurePublicationBinding,
+  type FigurePublicationEvidence,
+  type FigurePublicationOutcome,
+  type OwnFigure,
+  type PublishAudience,
+} from "./interpretation/figure-publication.js";
+export {
+  createPostgresPublishedFigureQueryPort,
+  PUBLISHED_FIGURES_MAX,
+  type PublishedFigure,
+  type PublishedFigureQueryPort,
+} from "./infrastructure/postgres-published-figures.js";
 export {
   figureContradictionGroups,
   figureContradictionOf,

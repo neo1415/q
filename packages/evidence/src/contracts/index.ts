@@ -515,6 +515,14 @@ export type Claim = {
   readonly currentRevisionId: ClaimRevisionId;
   readonly currentRevisionNumber: number;
   readonly createdAt: UtcTimestamp;
+  /**
+   * ADR 0083: a figure the company itself published (network_visible or
+   * one relationship). Investors see it as company-stated; investor
+   * scoring never reads it. Absent where a reader does not select it.
+   */
+  readonly companyPublished?: boolean | undefined;
+  /** ADR 0083: the one relationship a relationship_shared publication is for. */
+  readonly sharedRelationshipId?: string | null | undefined;
 };
 
 export type ClaimRevision = {
@@ -534,6 +542,13 @@ export type ClaimRevision = {
   readonly changedById: string;
   readonly sourceId: EvidenceSourceId | null;
   readonly createdAt: UtcTimestamp;
+  /**
+   * ADR 0083: the audience this revision set or carried; null on revisions
+   * written before the audience was recorded.
+   */
+  readonly visibilityScope?: DisclosureScope | null | undefined;
+  readonly sharedRelationshipId?: string | null | undefined;
+  readonly companyPublished?: boolean | null | undefined;
 };
 
 export type EvidenceItem = {

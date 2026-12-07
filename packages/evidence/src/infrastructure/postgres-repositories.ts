@@ -753,6 +753,8 @@ const ClaimRow = z.object({
   current_revision_id: ClaimRevisionIdSchema,
   current_revision_number: z.number().int().min(1),
   created_at: Timestamp,
+  company_published: z.boolean(),
+  shared_relationship_id: z.string().uuid().nullable(),
 });
 
 function toClaim(row: unknown): Claim {
@@ -779,6 +781,8 @@ function toClaim(row: unknown): Claim {
     currentRevisionId: r.current_revision_id,
     currentRevisionNumber: r.current_revision_number,
     createdAt: r.created_at,
+    companyPublished: r.company_published,
+    sharedRelationshipId: r.shared_relationship_id,
   };
 }
 
@@ -799,6 +803,9 @@ const RevisionRow = z.object({
   changed_by_id: z.string(),
   source_id: EvidenceSourceIdSchema.nullable(),
   created_at: Timestamp,
+  visibility_scope: DisclosureScopeSchema.nullable(),
+  shared_relationship_id: z.string().uuid().nullable(),
+  company_published: z.boolean().nullable(),
 });
 
 function toRevision(row: unknown): ClaimRevision {
@@ -820,6 +827,9 @@ function toRevision(row: unknown): ClaimRevision {
     changedById: r.changed_by_id,
     sourceId: r.source_id,
     createdAt: r.created_at,
+    visibilityScope: r.visibility_scope,
+    sharedRelationshipId: r.shared_relationship_id,
+    companyPublished: r.company_published,
   };
 }
 
@@ -828,7 +838,8 @@ function selectClaims(executor: DatabaseExecutor) {
     select c.id, c.tenant_id, c.subject_type, c.subject_id, c.claim_type, c.claim_key, c.statement,
            c.structured_value, c.asserted_by_type, c.asserted_by_id, c.asserted_at, c.valid_from,
            c.valid_to, c.truth_class, c.evidence_status, c.lifecycle_status, c.visibility_scope,
-           c.sensitivity_class, c.current_revision_id, c.current_revision_number, c.created_at
+           c.sensitivity_class, c.current_revision_id, c.current_revision_number, c.created_at,
+           c.company_published, c.shared_relationship_id
       from evidence.claims c`;
 }
 
@@ -836,7 +847,8 @@ function selectRevisions(executor: DatabaseExecutor) {
   return executor`
     select r.id, r.tenant_id, r.claim_id, r.revision_number, r.statement, r.structured_value,
            r.truth_class, r.evidence_status, r.lifecycle_status, r.valid_from, r.valid_to,
-           r.change_reason, r.changed_by_type, r.changed_by_id, r.source_id, r.created_at
+           r.change_reason, r.changed_by_type, r.changed_by_id, r.source_id, r.created_at,
+           r.visibility_scope, r.shared_relationship_id, r.company_published
       from evidence.claim_revisions r`;
 }
 
@@ -878,11 +890,12 @@ export function createPostgresClaimRepository(): ClaimRepository {
         insert into evidence.claim_revisions
           (id, tenant_id, claim_id, revision_number, statement, structured_value, truth_class,
            evidence_status, lifecycle_status, valid_from, valid_to, change_reason, changed_by_type,
-           changed_by_id, source_id)
+           changed_by_id, source_id, visibility_scope, shared_relationship_id, company_published)
         values (${claim.current_revision_id}, ${input.tenantId}, ${claim.id}, 1, ${input.statement},
                 ${structured === null ? null : tx.sql.json(structured)}::jsonb, ${input.truthClass}, ${input.evidenceStatus},
                 ${input.lifecycleStatus}, ${input.validFrom}, ${input.validTo}, null,
-                ${input.changedByType}, ${input.changedById}, ${input.sourceId})`;
+                ${input.changedByType}, ${input.changedById}, ${input.sourceId},
+                ${input.visibilityScope}, null, false)`;
       const created = await findById(tx.sql, input.tenantId, claim.id);
       if (created === null) {
         throw new Error("claim insert did not return a row");
@@ -892,15 +905,22 @@ export function createPostgresClaimRepository(): ClaimRepository {
     revise: async (tx, input) => {
       const structured = input.structuredValue;
       const nextNumber = input.expectedRevisionNumber + 1;
+      // ADR 0083: a published figure whose content changes is withdrawn in
+      // the same revision; a changed value is never shown without a new
+      // approval of exactly it.
+      const withdraw = input.withdrawPublication === true;
       const revisionRows = await tx.sql`
         insert into evidence.claim_revisions
           (tenant_id, claim_id, revision_number, statement, structured_value, truth_class,
            evidence_status, lifecycle_status, valid_from, valid_to, change_reason, changed_by_type,
-           changed_by_id, source_id)
+           changed_by_id, source_id, visibility_scope, shared_relationship_id, company_published)
         select ${input.tenantId}, c.id, ${nextNumber}, ${input.statement}, ${structured === null ? null : tx.sql.json(structured)}::jsonb,
                ${input.truthClass}, ${input.evidenceStatus}, ${input.lifecycleStatus},
                ${input.validFrom}, ${input.validTo}, ${input.changeReason}, ${input.changedByType},
-               ${input.changedById}, ${input.sourceId}
+               ${input.changedById}, ${input.sourceId},
+               case when ${withdraw}::boolean then 'founder_private' else c.visibility_scope end,
+               case when ${withdraw}::boolean then null else c.shared_relationship_id end,
+               case when ${withdraw}::boolean then false else c.company_published end
           from evidence.claims c
          where c.id = ${input.claimId}
            and c.tenant_id = ${input.tenantId}
@@ -921,6 +941,49 @@ export function createPostgresClaimRepository(): ClaimRepository {
                lifecycle_status = ${input.lifecycleStatus},
                valid_from = ${input.validFrom},
                valid_to = ${input.validTo},
+               visibility_scope = case when ${withdraw}::boolean then 'founder_private' else c.visibility_scope end,
+               shared_relationship_id = case when ${withdraw}::boolean then null else c.shared_relationship_id end,
+               company_published = case when ${withdraw}::boolean then false else c.company_published end,
+               current_revision_id = ${revisionId},
+               current_revision_number = ${nextNumber}
+         where c.id = ${input.claimId}
+           and c.tenant_id = ${input.tenantId}
+           and c.current_revision_number = ${input.expectedRevisionNumber}
+        returning c.id`;
+      if (updated.length === 0) {
+        return null;
+      }
+      return findById(tx.sql, input.tenantId, input.claimId);
+    },
+    reviseAudience: async (tx, input) => {
+      const nextNumber = input.expectedRevisionNumber + 1;
+      // The content is carried over from the current projection: only the
+      // audience changes (ADR 0083), and the revision records it.
+      const revisionRows = await tx.sql`
+        insert into evidence.claim_revisions
+          (tenant_id, claim_id, revision_number, statement, structured_value, truth_class,
+           evidence_status, lifecycle_status, valid_from, valid_to, change_reason, changed_by_type,
+           changed_by_id, source_id, visibility_scope, shared_relationship_id, company_published)
+        select ${input.tenantId}, c.id, ${nextNumber}, c.statement, c.structured_value,
+               c.truth_class, c.evidence_status, c.lifecycle_status, c.valid_from, c.valid_to,
+               ${input.changeReason}, ${input.changedByType}, ${input.changedById}, null,
+               ${input.visibilityScope}, ${input.sharedRelationshipId}, ${input.companyPublished}
+          from evidence.claims c
+         where c.id = ${input.claimId}
+           and c.tenant_id = ${input.tenantId}
+           and c.current_revision_number = ${input.expectedRevisionNumber}
+        returning id`;
+      if (revisionRows.length === 0) {
+        return null;
+      }
+      const { id: revisionId } = z
+        .object({ id: ClaimRevisionIdSchema })
+        .parse(revisionRows[0]);
+      const updated = await tx.sql`
+        update evidence.claims c
+           set visibility_scope = ${input.visibilityScope},
+               shared_relationship_id = ${input.sharedRelationshipId},
+               company_published = ${input.companyPublished},
                current_revision_id = ${revisionId},
                current_revision_number = ${nextNumber}
          where c.id = ${input.claimId}

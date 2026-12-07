@@ -209,6 +209,31 @@ export function statedFigureKey(figure: {
   return { claimKey: own, claimType, label: tail.replaceAll("_", " ") };
 }
 
+/**
+ * Decision 116: one measure, one series. Keys recorded before a series was
+ * named once, read as that series (for clashes and contradictions); the
+ * stored rows are never rewritten. A spreadsheet's monthly revenue was
+ * `financial.monthly_revenue`; it is the deck's and Q's `financial.revenue`.
+ */
+export const FIGURE_SERIES_ALIASES: Readonly<Record<string, string>> = {
+  "financial.monthly_revenue": "financial.revenue",
+};
+
+/** The series a figure claim's key belongs to (itself unless an older spelling). */
+export function figureSeriesKey(claimKey: string): string {
+  return FIGURE_SERIES_ALIASES[claimKey] ?? claimKey;
+}
+
+/** Every key a series is stored under: its own first, then older spellings. */
+export function figureSeriesKeys(claimKey: string): readonly string[] {
+  return [
+    claimKey,
+    ...Object.entries(FIGURE_SERIES_ALIASES)
+      .filter(([, series]) => series === claimKey)
+      .map(([older]) => older),
+  ];
+}
+
 /** Lower-case word stems: "Licensed seats" -> licensed, seat. */
 function stemsOf(text: string): Set<string> {
   return new Set(
@@ -308,7 +333,9 @@ const dayOf = (raw: unknown): string | null =>
   typeof raw === "string" ? (DAY.exec(raw)?.[1] ?? null) : null;
 
 /** The date a recorded figure is for: its value's own date, else the claim's. */
-export function claimDate(claim: Claim): string | null {
+export function claimDate(
+  claim: Pick<Claim, "structuredValue" | "validFrom">,
+): string | null {
   return dayOf(claim.structuredValue?.["asOf"]) ?? dayOf(claim.validFrom);
 }
 
@@ -462,11 +489,17 @@ export async function statedFigureClashes(
   readonly clashes: readonly Claim[];
 }> {
   const metric = statedFigureKey(figure);
-  const claims = await evidence.listClaims({
-    actor,
-    subject: { subjectType: "COMPANY", subjectId: companyId },
-    claimKey: metric.claimKey,
-  });
+  const claims = (
+    await Promise.all(
+      figureSeriesKeys(metric.claimKey).map((claimKey) =>
+        evidence.listClaims({
+          actor,
+          subject: { subjectType: "COMPANY", subjectId: companyId },
+          claimKey,
+        }),
+      ),
+    )
+  ).flat();
   const onDate = claims.filter(
     (claim) =>
       claim.lifecycleStatus === "CURRENT" && claimDate(claim) === figure.asOf,
@@ -658,7 +691,7 @@ export async function correctStatedFigure(
   if (
     claim.subjectType !== "COMPANY" ||
     claim.subjectId !== companyId ||
-    claim.claimKey !== metric.claimKey
+    figureSeriesKey(claim.claimKey) !== metric.claimKey
   ) {
     throw new Error("STATED_FIGURE_CORRECTION_SUBJECT");
   }

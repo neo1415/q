@@ -12,6 +12,7 @@ import {
 import { ClaimRevisionConflictError } from "../domain/errors.js";
 import {
   claimDate,
+  figureSeriesKey,
   STATED_FIGURE_METRICS,
   statedFigureAmountWords,
   statedFigureDateWords,
@@ -94,7 +95,9 @@ const LIVE: ReadonlySet<LifecycleStatus> = new Set<LifecycleStatus>([
 const COMPANY_FIGURE_KEY = /^(?:traction|financial)\.[a-z][a-z0-9_]{0,62}$/u;
 
 /** A stored figure value, as the figure paths write it; null for anything else. */
-export function figureValueOf(claim: Claim): StatedFigureValue | null {
+export function figureValueOf(
+  claim: Pick<Claim, "structuredValue">,
+): StatedFigureValue | null {
   const stored = claim.structuredValue;
   if (stored === null) return null;
   const kind = stored["kind"];
@@ -114,7 +117,7 @@ export function figureValueOf(claim: Claim): StatedFigureValue | null {
 }
 
 /** Two readings agree when they are the same amount in the same unit. */
-function valueKey(value: StatedFigureValue): string {
+export function valueKey(value: StatedFigureValue): string {
   return value.kind === "MONEY"
     ? `MONEY:${value.currency}:${String(Number(value.amount))}`
     : `${value.kind}:${String(value.value)}`;
@@ -210,9 +213,11 @@ export async function figureContradictionGroups(
     const value = figureValueOf(claim);
     if (value === null) continue;
     const asOf = claimDate(claim);
-    const key = `${claim.claimKey}|${asOf ?? ""}`;
+    // Decision 116: an older spelling of a series is the same measure.
+    const series = figureSeriesKey(claim.claimKey);
+    const key = `${series}|${asOf ?? ""}`;
     const group = groups.get(key) ?? {
-      claimKey: claim.claimKey,
+      claimKey: series,
       asOf,
       claims: [],
     };

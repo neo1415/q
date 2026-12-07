@@ -87,8 +87,9 @@ export type FinancialClaim = {
         readonly validFrom: string;
         readonly validTo: string;
         /**
-         * A8: kept unchanged, the figure as the company's dated claim the
-         * document supports (document-figure-claim.ts); absent otherwise.
+         * A8: the figure as the company's dated claim: the document's when
+         * kept unchanged, the founder's own (SELF_REPORTED) when they
+         * changed it first (document-figure-claim.ts).
          */
         readonly claim?: DocumentFigureClaimInput | undefined;
       }
@@ -233,16 +234,15 @@ function documentFigureClaim(
         ),
       validFrom: bounds.from,
       validTo: bounds.to,
-      ...(confirmed.edited
-        ? {}
-        : {
-            claim:
-              documentFigureClaimInput(
-                figure,
-                amount,
-                new Date().toISOString().slice(0, 10),
-              ) ?? undefined,
-          }),
+      // Kept unchanged: the document's claim. Changed first (owner
+      // decision 116): their own SELF_REPORTED claim, the cell as context.
+      claim:
+        documentFigureClaimInput(
+          figure,
+          amount,
+          new Date().toISOString().slice(0, 10),
+          { edited: confirmed.edited },
+        ) ?? undefined,
     },
   };
 }
@@ -408,8 +408,9 @@ export function createFinancialKnowledgeRecorder({
           validFrom: claim.fromDocument?.validFrom ?? now,
         },
       });
-      // A8: a figure kept unchanged from their financial document is also
-      // the company's claim the document supports; the knowledge cites it.
+      // A8: a figure kept from their financial document is also the
+      // company's claim (the document's, or theirs when they changed it);
+      // the knowledge cites it.
       const claimInput = claim.fromDocument?.claim;
       const claimId =
         claimInput === undefined

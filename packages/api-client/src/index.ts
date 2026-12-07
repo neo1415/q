@@ -139,6 +139,7 @@ export {
   renameDocument,
 } from "./documents.js";
 export * from "./claim-withdrawal.js";
+export * from "./figure-publications.js";
 
 export {
   authorisePitchDownload,
