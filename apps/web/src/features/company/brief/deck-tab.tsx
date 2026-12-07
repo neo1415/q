@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
@@ -25,6 +26,13 @@ import type { PitchProfileSection } from "../pitch-profile";
 import { useBrief } from "./brief-context";
 import { plural } from "./model";
 import { BriefGrid, ClaimLine, Hatch, QMark, QReadCard } from "./parts";
+
+// Loaded with the deck tab, never in the page's first bundle.
+const PublishedFigures = dynamic(
+  () =>
+    import("../material/figure-publications").then((m) => m.PublishedFigures),
+  { ssr: false },
+);
 
 const longDay = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", {
@@ -260,6 +268,9 @@ export function DeckBrief({
           </p>
         </QReadCard>
       )}
+      {/* ADR 0083: the figures the company shared, labelled company-stated;
+          the API decides which this investor may see. */}
+      {investor ? <PublishedFigures companyId={companyId} /> : null}
     </>
   );
 
