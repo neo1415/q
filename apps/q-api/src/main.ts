@@ -616,6 +616,7 @@ import {
 import { Q_ACTION_EVENTS } from "@capital-q/q-actions/events";
 import { createContextFirewall } from "@capital-q/q-firewall";
 import {
+  cachedCapabilityPlan,
   createQTools,
   findRecordByName,
   ownDocumentQUse,
@@ -5589,7 +5590,10 @@ const qIntelligence = composeQIntelligence({
   askerSide: askerSideOfActor,
   organisationRole: organisationRoleOf,
   // C2: the plan narrows what Q offers (read for the actor's own account).
-  entitlements: createQEntitlementPort(entitlements),
+  // Cached per billing account for 60 s so repeated turns do not re-query;
+  // plans change in apps/api, so the TTL bounds how long a change takes.
+  // The tool gates read billing uncached and stay authoritative.
+  entitlements: cachedCapabilityPlan(createQEntitlementPort(entitlements)),
   readCache: qReadCache,
   conversationEvidence: qConversationEvidence,
   // Situation-first planning (S5, S6): the reader's planAsk starts the plan

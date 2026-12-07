@@ -17,6 +17,8 @@ const OTHER_APP = "00000000-0000-4000-8000-0000000000a2";
 const TENANT = "00000000-0000-4000-8000-0000000000b1";
 const TOKEN = "gqs_applicant_token_000000000000001";
 const OTHER_TOKEN = "gqs_applicant_token_000000000000002";
+const GATEWAY = "00000000-0000-4000-8000-0000000000d1";
+const GATEWAY_VERSION = "00000000-0000-4000-8000-0000000000d2";
 
 function memoryStore(clock: () => number): GateqVideoSessionStore & {
   rows: GateqVideoSessionRow[];
@@ -75,6 +77,7 @@ function memoryStore(clock: () => number): GateqVideoSessionStore & {
         endsAt: new Date(now + input.maxSeconds * 1000).toISOString(),
         roomReadyAt: null,
         liveAt: null,
+        providerRequestAt: null,
       };
       rows.push(row);
       hashes.set(input.bridgeTokenHash, row.id);
@@ -101,11 +104,45 @@ function memoryStore(clock: () => number): GateqVideoSessionStore & {
       return Promise.resolve(live);
     },
     requested,
+    // As the database: one conditional update, starting and before its end.
     markProviderRequest: (id) => {
-      const row = rows.find((r) => r.id === id);
-      if (row?.status === "STARTING" && !requested.has(id))
-        requested.set(id, clock());
-      return Promise.resolve();
+      const i = rows.findIndex((r) => r.id === id);
+      const row = rows[i];
+      if (
+        row?.status !== "STARTING" ||
+        row.providerRequestAt !== null ||
+        Date.parse(row.endsAt) <= clock()
+      )
+        return Promise.resolve(false);
+      requested.set(id, clock());
+      rows[i] = { ...row, providerRequestAt: new Date(clock()).toISOString() };
+      return Promise.resolve(true);
+    },
+    closeUnrequested: (id) => {
+      const i = rows.findIndex((r) => r.id === id);
+      const row = rows[i];
+      if (
+        row?.status !== "STARTING" ||
+        row.providerRequestAt !== null ||
+        row.providerConversationId !== null ||
+        Date.parse(row.endsAt) > clock()
+      )
+        return Promise.resolve(null);
+      const closed: GateqVideoSessionRow = {
+        ...row,
+        status: "ENDED",
+        endedReason: "SWEPT",
+      };
+      rows[i] = closed;
+      return Promise.resolve({
+        row: closed,
+        application: {
+          id: closed.applicationId,
+          tenantId: closed.tenantId,
+          gatewayId: GATEWAY,
+          gatewayVersionId: GATEWAY_VERSION,
+        } as never,
+      });
     },
     markInRoom: (id) => {
       const i = rows.findIndex((r) => r.id === id);
@@ -172,7 +209,7 @@ function world(
   config: Partial<GateqVideoConfig> = {},
   extra: Pick<
     Parameters<typeof createGateqVideoInterview>[0],
-    "interviewOptions" | "videoPlan"
+    "interviewOptions" | "videoPlan" | "onSweptUnit"
   > = {},
 ) {
   let now = Date.parse("2026-10-15T09:00:00Z");
@@ -691,9 +728,17 @@ describe("the provider bridge", () => {
     await w.video.start({ token: TOKEN, correlationId: "c" });
     w.advance(211_000);
     w.provider.endRoom.mockRejectedValueOnce(new Error("provider down"));
-    expect(await w.video.sweep()).toEqual({ ended: 0, failed: 1 });
+    expect(await w.video.sweep()).toEqual({
+      ended: 0,
+      failed: 1,
+      returned: 0,
+    });
     expect(w.store.rows[0]?.status).toBe("LIVE");
-    expect(await w.video.sweep()).toEqual({ ended: 1, failed: 0 });
+    expect(await w.video.sweep()).toEqual({
+      ended: 1,
+      failed: 0,
+      returned: 0,
+    });
     expect(w.store.rows[0]).toMatchObject({
       status: "ENDED",
       endedReason: "TIME_LIMIT",
@@ -928,5 +973,168 @@ describe("B12: simultaneous starts never overspend the plan", () => {
     // Each start may have taken a unit; the one without a room gave it back.
     expect(plan.used()).toBe(1);
     expect(w.store.rows).toHaveLength(1);
+  });
+});
+
+/**
+ * Decision 116 (7 Dec): a unit taken by a start that never asked the
+ * provider for a room is returned by the sweep, once; a start the sweep
+ * has closed never asks the provider; a session whose provider was asked
+ * keeps its unit (it may have billed).
+ */
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+const flush = async () => {
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+};
+
+describe("decision 116: the sweep returns a unit no room was made for", () => {
+  it("a start that died before asking the provider: the sweep returns the unit exactly once", async () => {
+    const plan = planMeter(5);
+    const events: string[] = [];
+    const w = world(
+      {},
+      {
+        interviewOptions: VIDEO_PERMITTED,
+        videoPlan: plan.port,
+        onSweptUnit: (e) => events.push(`${e.kind}:${e.sessionId}`),
+      },
+    );
+    // The process "dies" while composing the opening: never resolves.
+    w.conversation.openingFor.mockImplementationOnce(
+      () => new Promise<string>(() => undefined),
+    );
+    void w.video.start({ token: TOKEN, correlationId: "c" });
+    await flush();
+    expect(plan.used()).toBe(1);
+    const id = w.store.rows[0]?.id ?? "";
+    // Not yet stale: the sweep leaves it alone.
+    expect(await w.video.sweep()).toEqual({ ended: 0, failed: 0, returned: 0 });
+    w.advance(181_000);
+    expect(await w.video.sweep()).toEqual({ ended: 1, failed: 0, returned: 1 });
+    expect(w.store.rows[0]).toMatchObject({
+      status: "ENDED",
+      endedReason: "SWEPT",
+    });
+    expect(plan.used()).toBe(0);
+    expect(plan.units.get(`gateq-video-session:${id}`)).toBe("RELEASED");
+    expect(plan.port.release).toHaveBeenCalledTimes(1);
+    expect(plan.port.release.mock.calls[0]?.[0]).toMatchObject({
+      idempotencyKey: `gateq-video-session:${id}`,
+      application: { id: APP, tenantId: TENANT },
+    });
+    // A repeat sweep is a no-op.
+    expect(await w.video.sweep()).toEqual({ ended: 0, failed: 0, returned: 0 });
+    expect(plan.port.release).toHaveBeenCalledTimes(1);
+    expect(events).toEqual([`RETURNED:${id}`]);
+    expect(w.provider.createRoom).not.toHaveBeenCalled();
+  });
+
+  it("the sweep wins the race: the late start never calls the provider", async () => {
+    const plan = planMeter(5);
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    const opening = deferred<string>();
+    w.conversation.openingFor.mockImplementationOnce(() => opening.promise);
+    const started = w.video.start({ token: TOKEN, correlationId: "c" });
+    await flush();
+    w.advance(181_000);
+    expect(await w.video.sweep()).toMatchObject({ ended: 1, returned: 1 });
+    // The start resumes after the sweep closed its session.
+    opening.resolve("Hello, I'm Q.");
+    await expect(started).rejects.toMatchObject({
+      reason: "PROVIDER_UNAVAILABLE",
+    });
+    expect(w.provider.createRoom).not.toHaveBeenCalled();
+    expect(plan.used()).toBe(0);
+    expect(w.store.rows[0]).toMatchObject({
+      status: "ENDED",
+      endedReason: "SWEPT",
+    });
+  });
+
+  it("the start wins the race: a sweep that read the row before the stamp leaves it alone", async () => {
+    const plan = planMeter(5);
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    const room = deferred<{ conversationId: string; joinUrl: string }>();
+    w.provider.createRoom.mockImplementationOnce(() => room.promise);
+    const started = w.video.start({ token: TOKEN, correlationId: "c" });
+    await flush();
+    expect(w.store.rows[0]?.providerRequestAt).not.toBeNull();
+    // The sweep's read happened before the stamp (a stale snapshot).
+    const snapshot = { ...w.store.rows[0], providerRequestAt: null };
+    vi.spyOn(w.store, "expired").mockResolvedValueOnce([
+      snapshot as GateqVideoSessionRow,
+    ]);
+    expect(await w.video.sweep()).toEqual({ ended: 0, failed: 0, returned: 0 });
+    room.resolve({ conversationId: "c1", joinUrl: "https://x.test/c1" });
+    expect(await started).toMatchObject({ status: "LIVE" });
+    expect(w.provider.createRoom).toHaveBeenCalledTimes(1);
+    expect(plan.used()).toBe(1);
+    expect(plan.port.release).not.toHaveBeenCalled();
+  });
+
+  it("the provider was asked but no room came back: the unit is kept and reported", async () => {
+    const plan = planMeter(5);
+    const events: string[] = [];
+    const w = world(
+      {},
+      {
+        interviewOptions: VIDEO_PERMITTED,
+        videoPlan: plan.port,
+        onSweptUnit: (e) => events.push(e.kind),
+      },
+    );
+    // The process "dies" while the provider is creating the room.
+    w.provider.createRoom.mockImplementationOnce(
+      () => new Promise<never>(() => undefined),
+    );
+    void w.video.start({ token: TOKEN, correlationId: "c" });
+    await flush();
+    w.advance(181_000);
+    expect(await w.video.sweep()).toEqual({ ended: 1, failed: 0, returned: 0 });
+    expect(w.store.rows[0]).toMatchObject({
+      status: "ENDED",
+      endedReason: "SWEPT",
+    });
+    expect(plan.used()).toBe(1);
+    expect(plan.port.release).not.toHaveBeenCalled();
+    expect(events).toEqual(["KEPT"]);
+  });
+
+  it("returns only the stale session's own unit, never another application's", async () => {
+    const plan = planMeter(5);
+    const w = world(
+      {},
+      { interviewOptions: VIDEO_PERMITTED, videoPlan: plan.port },
+    );
+    w.conversation.openingFor.mockImplementationOnce(
+      () => new Promise<string>(() => undefined),
+    );
+    void w.video.start({ token: TOKEN, correlationId: "c" });
+    await flush();
+    w.advance(100_000);
+    const other = await w.video.start({
+      token: OTHER_TOKEN,
+      correlationId: "c",
+    });
+    w.advance(81_000);
+    expect(await w.video.sweep()).toMatchObject({ returned: 1 });
+    expect(plan.port.release).toHaveBeenCalledTimes(1);
+    expect(plan.port.release.mock.calls[0]?.[0]).toMatchObject({
+      application: { id: APP },
+    });
+    expect(plan.units.get(`gateq-video-session:${other.id}`)).toBe("TAKEN");
+    expect(w.store.rows.find((r) => r.id === other.id)?.status).toBe("LIVE");
   });
 });

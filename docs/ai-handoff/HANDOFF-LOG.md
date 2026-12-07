@@ -2602,3 +2602,20 @@ Evidence stage: **merged into `speed/q-oct20` (1c2751ec3) and local gates passed
   - B12 sweep fix.
   - Decline-path live test on a demo interest.
   - `CQ_RESEARCH_FIGURE_CARDS`.
+
+## 2026-12-07 07:45 UTC: research figure cards on; decline path live-verified
+
+- **`CQ_RESEARCH_FIGURE_CARDS=on`** is set on the q-api Railway service (owner asked). q-api redeployed on `f671d7cd5`: SUCCESS 07:30 UTC. Production code is unchanged.
+- **Decline path, live, fictional pair only.**
+  - Not The Vaultlyne: its one member is a real gmail account, so it was not touched.
+  - Used Cape Meridian Growth → Milla Africa (both sides `@fictional.capitalq.local`, marked synthetic). Interest `c9ef18ef`.
+  - Milla's founder declined on `/company/interest`.
+  - Result: one `network.interest_responses` row, `DECLINED` by `COMPANY`. One appended `interest_declined` event (07:32:53 UTC); the earlier events are intact.
+  - Founder side: "Nothing waiting for you".
+  - Investor side (`/relationships/company/010c8a02…`): "Not taken forward", no reason shown.
+- **C2 decision (owner: "do what makes the most sense"):**
+  - gated tools stay visible to the model, so the plain refusal stays reachable;
+  - a ~60 s per-account cache for the two plan reads (worker branch `w/c2-plan-cache`);
+  - the projection stays logged, not persisted.
+- **In flight:** the A8 publish-route worker (it carries a migration); the C2 cache worker.
+- **Next:** merge both, then gate, migrate, deploy and live-verify.

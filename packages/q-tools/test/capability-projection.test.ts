@@ -5,6 +5,7 @@ import type { ActorContext } from "@capital-q/security";
 import {
   CAPABILITY_PLAN_FEATURES,
   CAPABILITY_PROJECTION_VERSION,
+  cachedCapabilityPlan,
   capabilityProjectionRecord,
   createDefaultQTools,
   eligibleCapabilities,
@@ -248,5 +249,120 @@ describe("the capability projection (C2)", () => {
       }),
     );
     expect(fromGates).toEqual(CAPABILITY_PLAN_FEATURES);
+  });
+});
+
+describe("the projection's plan cache (C2)", () => {
+  const counting = () => {
+    const reads: string[] = [];
+    let fail = false;
+    const port: Pick<QEntitlementPort, "summary"> = {
+      summary: (actor: ActorContext) => {
+        reads.push(actor.userId);
+        if (fail) return Promise.reject(new Error("billing down"));
+        return Promise.resolve({
+          planName: `plan of ${actor.organisationId ?? actor.userId}`,
+          source: "LAUNCH_DEFAULT",
+          endsAt: null,
+          features: [feature("q.research")],
+        });
+      },
+    };
+    return {
+      port,
+      reads,
+      failing: (value: boolean) => {
+        fail = value;
+      },
+    };
+  };
+  // An injected clock: no test reads the wall clock.
+  const clock = () => {
+    let at = 1_000_000;
+    return {
+      now: () => at,
+      advance: (ms: number) => {
+        at += ms;
+      },
+    };
+  };
+
+  it("serves a repeated read from the cache within the TTL", async () => {
+    const source = counting();
+    const time = clock();
+    const cache = cachedCapabilityPlan(source.port, { now: time.now });
+    const first = await cache.summary(actorA);
+    time.advance(59_999);
+    const second = await cache.summary(actorA);
+    expect(second).toBe(first);
+    expect(source.reads).toHaveLength(1);
+  });
+
+  it("re-reads once the TTL has passed, so a plan change shows", async () => {
+    const source = counting();
+    const time = clock();
+    const cache = cachedCapabilityPlan(source.port, {
+      now: time.now,
+      ttlMs: 60_000,
+    });
+    await cache.summary(actorA);
+    time.advance(60_000);
+    await cache.summary(actorA);
+    expect(source.reads).toHaveLength(2);
+  });
+
+  it("never serves one account's plan to another", async () => {
+    const source = counting();
+    const time = clock();
+    const cache = cachedCapabilityPlan(source.port, { now: time.now });
+    const a = await cache.summary(actorA);
+    const b = await cache.summary(actorB);
+    expect(a.planName).toBe(`plan of ${String(actorA.organisationId)}`);
+    expect(b.planName).toBe(`plan of ${String(actorB.organisationId)}`);
+    // The same person acting personally is a different billing account.
+    const personal: ActorContext = {
+      userId: actorA.userId,
+      tenantId: actorA.tenantId,
+      actorType: actorA.actorType,
+    };
+    const own = await cache.summary(personal);
+    expect(own.planName).toBe(`plan of ${actorA.userId}`);
+    // The same organisation id under another tenant is not shared either.
+    await cache.summary({ ...actorA, tenantId: actorB.tenantId });
+    expect(source.reads).toHaveLength(4);
+  });
+
+  it("holds at most maxEntries accounts, dropping the least recently used", async () => {
+    const source = counting();
+    const time = clock();
+    const cache = cachedCapabilityPlan(source.port, {
+      now: time.now,
+      maxEntries: 2,
+    });
+    const third: ActorContext = { ...actorA, tenantId: actorB.tenantId };
+    await cache.summary(actorA);
+    await cache.summary(actorB);
+    await cache.summary(actorA); // A is now the most recently used
+    await cache.summary(third); // evicts B
+    expect(source.reads).toHaveLength(3);
+    await cache.summary(actorA);
+    await cache.summary(third);
+    expect(source.reads).toHaveLength(3);
+    await cache.summary(actorB);
+    expect(source.reads).toHaveLength(4);
+  });
+
+  it("never caches a failed read, and invalidates on demand", async () => {
+    const source = counting();
+    const time = clock();
+    const cache = cachedCapabilityPlan(source.port, { now: time.now });
+    source.failing(true);
+    expect((await readCapabilityPlan(cache, actorA)).kind).toBe("FAILED");
+    source.failing(false);
+    expect((await readCapabilityPlan(cache, actorA)).kind).toBe("READ");
+    expect((await readCapabilityPlan(cache, actorA)).kind).toBe("READ");
+    cache.invalidate(actorA);
+    await cache.summary(actorA);
+    expect(source.reads).toHaveLength(3);
   });
 });
