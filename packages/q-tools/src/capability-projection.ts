@@ -181,6 +181,83 @@ export function projectCapabilities(
   };
 }
 
+type QPlanSummary = Awaited<ReturnType<QEntitlementPort["summary"]>>;
+
+/** The plan read the projection takes, cached per billing account. */
+export type CachedCapabilityPlanReader = Pick<QEntitlementPort, "summary"> & {
+  /** Drop this actor's account entry, so the next read goes to the port. */
+  readonly invalidate: (actor: ActorContext) => void;
+};
+
+export type CapabilityPlanCacheOptions = {
+  /** How long a read stands (default 60 s): a plan change shows within it. */
+  readonly ttlMs?: number;
+  /** Most accounts held at once; the least recently used is dropped. */
+  readonly maxEntries?: number;
+  /** The clock, in epoch milliseconds (injected by tests). */
+  readonly now?: () => number;
+};
+
+/**
+ * The billing account a summary belongs to, mirroring the billing
+ * package's accountKeyOf (the organisation's plan when acting for one,
+ * else the person's own), scoped by tenant. Never coarser than the account
+ * the port reads, so one account's plan is never served to another.
+ */
+function planCacheKeyOf(actor: ActorContext): string {
+  const account =
+    actor.organisationId === undefined
+      ? `p:${actor.userId}`
+      : `o:${actor.organisationId}`;
+  return `${actor.tenantId}|${account}`;
+}
+
+/**
+ * C2: a short in-process cache in front of the projection's plan read, so
+ * repeated turns (and the reads within one turn) do not re-query billing.
+ * Only the projection uses it: the tool gates' check and consume stay
+ * uncached and authoritative, so a stale AVAILABLE still meets the gate's
+ * plain refusal. A failed read is never cached. Concurrent reads for one
+ * account share the one in-flight read.
+ */
+export function cachedCapabilityPlan(
+  entitlements: Pick<QEntitlementPort, "summary">,
+  options: CapabilityPlanCacheOptions = {},
+): CachedCapabilityPlanReader {
+  const ttlMs = options.ttlMs ?? 60_000;
+  const maxEntries = Math.max(1, options.maxEntries ?? 500);
+  const now = options.now ?? (() => Date.now());
+  const entries = new Map<
+    string,
+    { readonly at: number; readonly read: Promise<QPlanSummary> }
+  >();
+  return {
+    summary: (actor) => {
+      const key = planCacheKeyOf(actor);
+      const at = now();
+      const held = entries.get(key);
+      entries.delete(key);
+      if (held !== undefined && at - held.at < ttlMs) {
+        entries.set(key, held); // the most recently used goes last
+        return held.read;
+      }
+      const entry = { at, read: entitlements.summary(actor) };
+      entries.set(key, entry);
+      entry.read.catch(() => {
+        if (entries.get(key) === entry) entries.delete(key);
+      });
+      for (const oldest of entries.keys()) {
+        if (entries.size <= maxEntries) break;
+        entries.delete(oldest);
+      }
+      return entry.read;
+    },
+    invalidate: (actor) => {
+      entries.delete(planCacheKeyOf(actor));
+    },
+  };
+}
+
 /** The projection as a run's log line records it (no plan counts). */
 export function capabilityProjectionRecord(projection: QCapabilityProjection) {
   return {
