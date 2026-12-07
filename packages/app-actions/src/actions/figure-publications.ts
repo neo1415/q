@@ -259,7 +259,7 @@ export const PUBLISH_COMPANY_FIGURE = defineAppAction<
   consequence: "DISCLOSURE",
   supersedes: true,
   supersedeKey: (input) => input.claimId,
-  does: "Shows one of their own company's figures to investors on Capital Q, or to one investor they have a relationship with, labelled as company-stated and never scored. A figure with a conflicting value, or one that would show two of cash, burn and runway together, is refused.",
+  does: "Shows one of their own company's figures to investors on Capital Q, or to one investor they have a relationship with, labelled company-stated and never scored. Refused while it conflicts, or when it would show two of cash, burn and runway.",
   input: PublishInput,
   output: z.custom<FigurePublicationOutcome>(),
   authorize: async (ports, context, input) => {
@@ -325,7 +325,7 @@ export const PUBLISH_COMPANY_FIGURE = defineAppAction<
     input: PublishTool,
     references: { investor: "RELATIONSHIP" },
     scopes: ["COMPANY_PROFILE"],
-    purposes: ["OWN_COMPANY_QUESTION", "ACTION_PREPARATION"],
+    purposes: ["OWN_COMPANY_QUESTION"],
     eval: {
       say: [
         "Show our October MRR to investors.",
@@ -455,7 +455,7 @@ export const WITHDRAW_COMPANY_FIGURE = defineAppAction<
     input: WithdrawTool,
     references: {},
     scopes: ["COMPANY_PROFILE"],
-    purposes: ["OWN_COMPANY_QUESTION", "ACTION_PREPARATION"],
+    purposes: ["OWN_COMPANY_QUESTION"],
     eval: {
       say: [
         "Stop showing our October MRR to investors.",

@@ -969,6 +969,13 @@ const ROUTE_COVERAGE: Readonly<Record<string, Coverage>> = {
   // readings through its declared action's tool (company.figure.settle).
   "api/http/figure-contradictions.ts GET COMPANY_FIGURE_CONTRADICTIONS_PATH":
     cap("tool.propose_settle_company_figures"),
+  // ADR 0083: the founder's figures to share; Q finds the same figure and
+  // prepares the card through company.figure.publish's tool.
+  "api/http/figure-publications.ts GET COMPANY_FIGURE_PUBLICATIONS_PATH":
+    cap("tool.propose_publish_company_figure"),
+  "api/http/figure-publications.ts GET COMPANY_PUBLISHED_FIGURES_PATH": exempt(
+    "an investor reading the figures a company chose to show them, on the company's deck tab; Q reads the same network-visible figures in its company sections",
+  ),
   // end BILLING-2 block
   // MEET-HOST (ADR 0037): Recall's live events, signed per meeting.
   "q-api/http/meeting-host.ts POST MEETING_HOST_WEBHOOK_PATH": WEBHOOK,
