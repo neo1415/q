@@ -516,3 +516,23 @@ Core Seven remains the governing assessment framework. The new directive authori
 114.  **Owner, 2026-11-20: GPT stays first.** Shown the Claude-first cost (about $350/month against about $57/month on GPT at current traffic), the owner reversed decision 112's routing part: GPT goes first. Migration `20261231599800` is withdrawn and was never applied. The Anthropic spend-cap failover (a refused Claude call falls over to the next model with no error) stays.
 
 115.  **Owner, 2026-12-04: GateQ video-interview limits confirmed.** Monthly video interviews per plan: Free 3, Founder Pro 10, Launch 60, Investor Pro 60, Fund 200 (migration `20261231600400`, live since `9351323a5`). Voice and typed interviews are not counted. The owner also asked to move the web-only Q endpoints behind q-api for the mobile app.
+
+116.  **Owner, 2026-12-07: answers to the 6 Dec open questions.**
+      - **Revoked raise (A5):** when a founder revokes a shared raise, the deck's raise stays hidden too. This keeps the current "hidden stays hidden" behaviour; no code change.
+      - **Founder publish route (A8):** approved as proposed.
+        - `company.figure.publish`: a consequential action, confirmed with a button, with an idempotency key.
+        - The audience is `network_visible` or one relationship.
+        - A revision changes only visibility, keeping history.
+        - Withdrawing is a new revision.
+        - CONTRADICTORY claims are refused.
+        - Investors see "company-stated", never scored.
+        - It needs an ADR, a migration, RLS and pgTAP.
+      - **Spreadsheet and deck revenue:** treated as the same measure, so they are linked as contradictions.
+      - **A figure the founder edits before keeping it:** recorded as a SELF_REPORTED company claim.
+      - **Video credits (B12):** a unit taken by a start that never created a room is returned (after the `start()` fix). The brief "limit reached" on a double click with one unit left is acceptable.
+      - **Saved and passed:** a passed company stays on the saved list; a pass may be temporary.
+      - **Still open:**
+        - `CQ_RESEARCH_FIGURE_CARDS`.
+        - C2 questions (hide gated tools from the model; cache; persist the projection).
+        - The decline-path live test.
+        - Whether to run a paid video interview test.
